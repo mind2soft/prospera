@@ -20,7 +20,8 @@ class StoreBudgetRequest extends FormRequest
     {
         return [
             'profile_id' => ['required', 'integer'],
-            'currency' => ['required', 'string', 'size:3', 'alpha'],
+            // A stale client must not think its chosen denomination was saved.
+            'currency' => ['missing'],
         ];
     }
 }

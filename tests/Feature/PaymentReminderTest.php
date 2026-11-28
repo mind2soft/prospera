@@ -53,16 +53,16 @@ final class PaymentReminderTest extends TestCase
 
         $this->owner = User::factory()->create(['name' => 'Owner']);
         $this->member = User::factory()->create(['name' => 'Member']);
-        $this->profile = FinancialProfile::createOwnedBy($this->owner, 'Family');
+        $this->profile = FinancialProfile::createOwnedBy($this->owner, 'Family', currency: 'CAD');
         $this->profile->members()->attach($this->member->id, ['is_owner' => false]);
         $this->envelope = $this->owner->envelopes()->create(['name' => 'Rent & food', 'type' => 'expense']);
         $this->publish($this->profile, $this->envelope);
     }
 
-    private function publish(FinancialProfile $profile, Envelope $envelope, string $currency = 'CAD'): Budget
+    private function publish(FinancialProfile $profile, Envelope $envelope): Budget
     {
         $budget = Budget::create([
-            'profile_id' => $profile->id, 'currency' => $currency,
+            'profile_id' => $profile->id,
             'effective_year' => 2026, 'effective_month' => 6, 'published_at' => now(),
         ]);
         $budget->envelopes()->create(['envelope_id' => $envelope->id, 'type' => 'fixed', 'amount' => -1000]);
@@ -403,6 +403,32 @@ final class PaymentReminderTest extends TestCase
         $this->assertSame([$this->owner->id], array_column(array_slice($this->queued(), 2), 2));
     }
 
+    public function test_shared_schedule_with_ambiguous_currency_reminds_without_an_amount(): void
+    {
+        // Equal currency codes still do not identify one profile context.
+        $other = FinancialProfile::createOwnedBy($this->owner, 'Business', currency: 'CAD');
+        $this->publish($other, $this->envelope);
+        $this->schedule();
+        $this->remindOn('2026-06-12');
+
+        $body = $this->deliver(Mail::queued(PaymentReminder::class)->first());
+        $this->assertNotNull($body);
+        $this->assertStringContainsString('is due on June 15, 2026.', $body);
+        $this->assertStringNotContainsString('Amount:', $body);
+    }
+
+    public function test_reminder_preserves_two_decimal_places_for_jpy(): void
+    {
+        // Set up the fixture as if it had been created in JPY.
+        $this->profile->update(['currency' => 'JPY']);
+        $this->schedule();
+        $this->remindOn('2026-06-12');
+
+        $body = $this->deliver(Mail::queued(PaymentReminder::class)->first());
+        $this->assertNotNull($body);
+        $this->assertStringContainsString('Amount: ¥123.45', $body);
+    }
+
     public function test_recipients_are_deduplicated_across_referencing_profiles(): void
     {
         $other = FinancialProfile::createOwnedBy($this->owner, 'Business');
@@ -413,7 +439,7 @@ final class PaymentReminderTest extends TestCase
         $outsider = User::factory()->create();
         $drafts = FinancialProfile::createOwnedBy($outsider, 'Drafts');
         Budget::create([
-            'profile_id' => $drafts->id, 'currency' => 'CAD', 'effective_year' => 0, 'effective_month' => 0,
+            'profile_id' => $drafts->id, 'effective_year' => 0, 'effective_month' => 0,
         ])->envelopes()->create(['envelope_id' => $this->envelope->id, 'type' => 'fixed', 'amount' => -1000]);
 
         $this->schedule();

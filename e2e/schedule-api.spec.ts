@@ -11,6 +11,7 @@ async function csrfHeaders(page: Page): Promise<Record<string, string>> {
     return {
         Accept: 'application/json',
         'X-XSRF-TOKEN': decodeURIComponent(token?.value ?? ''),
+        'X-Prospera-Finance-Version': '1',
     };
 }
 
@@ -98,5 +99,23 @@ test('schedule writes require CSRF protection', async ({ page }) => {
         data: { period: 'once', start_date: '2090-01-01', amount: 1 },
     });
     expect(response.status()).toBe(419);
+    expect((await (await page.request.get(url)).json()).schedules).toEqual([]);
+});
+
+test('a session from before the currency cutover cannot write schedule amounts', async ({
+    page,
+}) => {
+    await login(page);
+    const url = await schedulesUrl(page);
+    const headers = await csrfHeaders(page);
+    delete headers['X-Prospera-Finance-Version'];
+    const response = await page.request.post(url, {
+        headers,
+        data: { period: 'once', start_date: '2090-01-01', amount: 1 },
+    });
+    expect(response.status()).toBe(428);
+    await expect(response.json()).resolves.toMatchObject({
+        message: 'Reload this page before saving financial changes.',
+    });
     expect((await (await page.request.get(url)).json()).schedules).toEqual([]);
 });

@@ -47,7 +47,7 @@ class ContributorTransactionNotificationTest extends TestCase
         $this->owner = User::factory()->create();
         $this->actor = User::factory()->create();
 
-        $this->profile = FinancialProfile::createOwnedBy($this->owner, 'Family');
+        $this->profile = FinancialProfile::createOwnedBy($this->owner, 'Family', currency: 'CAD');
         $this->profile->members()->attach($this->actor->id, ['is_owner' => false]);
 
         $this->ledger = Ledger::create([
@@ -135,7 +135,6 @@ class ContributorTransactionNotificationTest extends TestCase
     {
         $budget = Budget::create([
             'profile_id' => $this->profile->id,
-            'currency' => 'CAD',
             'effective_year' => 2026,
             'effective_month' => 6,
             'published_at' => now(),
@@ -340,9 +339,8 @@ class ContributorTransactionNotificationTest extends TestCase
         $this->assertStringNotContainsString('$', $body);
     }
 
-    public function test_an_owner_with_envelope_viewer_sees_the_decrypted_amount(): void
+    public function test_an_owner_with_envelope_viewer_sees_the_amount_in_profile_currency_without_a_budget(): void
     {
-        $this->publishedBudget();
         $this->envelope->permissions()->create([
             'user_id' => $this->owner->id,
             'permission' => EnvelopePermission::PERMISSION_VIEWER,
@@ -353,7 +351,7 @@ class ContributorTransactionNotificationTest extends TestCase
         $body = $this->lastDeliveredBody();
 
         $this->assertNotNull($body);
-        // Positive, in the published budget's currency (CAD), two decimals.
+        // Positive, in the profile's currency (CAD), two decimals.
         $this->assertStringContainsString('42.50', $body);
         $this->assertStringContainsString('CA$', $body);
     }

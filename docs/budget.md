@@ -30,7 +30,6 @@ because budget assignments do not store fractional units.
 type Budget = {
     id: number; // PK
     profile_id: number; // FK financial_profiles.id
-    currency: string; // 3-letter ISO 4217 code, e.g. "CAD"
     effective_year: number; // e.g. 2026; 0 while draft
     effective_month: number; // 1..12 (January..December); 0 while draft
     created_at: string; // ISO date time
@@ -67,7 +66,10 @@ type BudgetEnvelope = {
 Budgets are created within the **current profile** (`profile_id`) and are
 visible to the profile's members per resource permissions — members have
 read-only visibility by default and escalate via the Share drawer (see
-[Shared Finances](shared-finances.md)).
+[Shared Finances](shared-finances.md)). All amounts use that profile's
+currency; budgets do not store or accept a separate currency.
+Older clients sending a budget `currency` field on create or clone get a
+validation error rather than a successful write in an unexpected currency.
 
 ### Amount sign convention
 
@@ -150,8 +152,7 @@ is not silently overwritten.
   budget, and a double-submitted publish runs once. Two concurrent adds of
   the same envelope resolve to one assignment and a validation error.
 - **"New Budget"** on a published budget creates a **clone** of it in draft mode
-  (same currency and same envelope assignments). The clone dialog asks for
-  confirmation (and the currency, pre-filled from the source budget).
+  (same envelope assignments). The clone dialog asks for confirmation.
 - The app always shows the **latest** budget by default — newest `created_at` first.
   A dropdown lists all budgets (draft first, then published, newest first).
 
@@ -217,7 +218,7 @@ All endpoints require authentication (session + CSRF). The frontend consumes the
 | Method   | Path                                           | Description                                                                                                                                                  |
 | -------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `GET`    | `/api/budgets`                                 | List budgets of the given `profile_id` (optional query param; the current profile is tracked client-side) — without it, budgets of all the caller's profiles |
-| `POST`   | `/api/budgets`                                 | Create a draft in the current profile (`currency` required; profile owner only)                                                                              |
+| `POST`   | `/api/budgets`                                 | Create a draft in the current profile (`profile_id` required; profile owner only) |
 | `GET`    | `/api/budgets/{budget}`                        | Budget detail with envelopes and shares                                                                                                                      |
 | `DELETE` | `/api/budgets/{budget}`                        | Delete the budget (owner only; cascades shares and envelope assignments)                                                                                     |
 | `POST`   | `/api/budgets/{budget}/publish`                | Publish draft (budget owner **and** profile owner); optional `timezone` (IANA) and `month` (`Y-m`, must be the current month there) — see Budget lifecycle  |
@@ -236,7 +237,7 @@ All endpoints require authentication (session + CSRF). The frontend consumes the
 ### No budgets
 
 The empty state shows a screen asking the user to create a new one. Creating a budget
-inserts a draft and asks for the **currency** (picker in the confirmation dialog).
+inserts a draft after confirmation, using the profile's currency.
 
 ### Budget selector
 

@@ -80,6 +80,8 @@
             "deleteProfile": "Delete profile",
             "namePlaceholder": "e.g. Family",
             "createDescription": "A profile groups people — budgets and ledgers are shared within it.",
+            "currency": "Currency",
+            "currencyHint": "The whole profile uses this currency. You can't change it after creating the profile.",
             "createProfile": "Create profile",
             "deleteConfirmTitle": "Delete this profile?",
             "deleteConfirmDescription": "“{name}” will be permanently deleted. This is blocked while the profile still has budgets or ledgers.",

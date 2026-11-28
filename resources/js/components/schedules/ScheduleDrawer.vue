@@ -23,14 +23,13 @@ import {
     SheetTitle,
 } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useBudgets } from '@/composables/budgetQueries';
 import {
     useDeleteSchedule,
     useEnvelopeSchedules,
 } from '@/composables/scheduleQueries';
+import { useCurrentProfile } from '@/composables/useCurrentProfile';
 import { useLocale } from '@/composables/useLocale';
 import { errorMessage } from '@/lib/api';
-import { latestPublishedCurrency } from '@/lib/budget';
 import {
     describeAffected,
     describeSchedule,
@@ -56,13 +55,10 @@ const { locale } = useLocale();
 const schedulesQuery = useEnvelopeSchedules(
     computed(() => props.envelope?.id ?? null),
 );
-const budgetsQuery = useBudgets();
 const remove = useDeleteSchedule();
 
-/** The profile's latest published budget currency, like the Ledger's. */
-const currency = computed(() =>
-    latestPublishedCurrency(budgetsQuery.data.value ?? []),
-);
+const { currentProfile } = useCurrentProfile();
+const currency = computed(() => currentProfile.value?.currency ?? '');
 
 const rows = computed(() =>
     (schedulesQuery.data.value ?? []).map((schedule) => ({

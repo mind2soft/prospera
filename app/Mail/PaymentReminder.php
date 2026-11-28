@@ -8,6 +8,7 @@ use App\Mail\Concerns\RetriesDelivery;
 use App\Models\Budget;
 use App\Models\Envelope as EnvelopeModel;
 use App\Models\EnvelopeSchedule;
+use App\Models\FinancialProfile;
 use App\Models\User;
 use App\Services\ResourcePermissions;
 use App\Services\Schedules\ScheduleOccurrenceResolver;
@@ -173,10 +174,8 @@ class PaymentReminder extends Mailable implements ShouldBeEncrypted, ShouldQueue
     /**
      * The amount, positive (sign convention — docs/budget.md), decrypted
      * from the schedule model only for recipients holding at least `viewer`
-     * permission on the envelope. Formatted with the currency of the
-     * latest published budget assigning the envelope in one of the
-     * recipient's profiles (the occurrence month's budget first), else of
-     * any profile referencing it, else USD.
+     * permission on the envelope. While schedules are still envelope-wide,
+     * only give an amount if exactly one of the recipient's profiles is in scope.
      */
     private function amountLabel(): ?string
     {
@@ -187,27 +186,23 @@ class PaymentReminder extends Mailable implements ShouldBeEncrypted, ShouldQueue
             return null;
         }
 
-        $amount = Money::fromMinorUnits(abs($schedule->amount));
         $currency = $this->currency($envelope->id, $recipient->id);
+        if ($currency === null) {
+            return null;
+        }
 
-        return Number::currency($amount, $currency, app()->getLocale()) ?: number_format($amount, 2);
+        $amount = Money::fromMinorUnits(abs($schedule->amount));
+
+        return Number::currency($amount, $currency, app()->getLocale(), precision: 2) ?: number_format($amount, 2);
     }
 
-    private function currency(int $envelopeId, int $recipientId): string
+    private function currency(int $envelopeId, int $recipientId): ?string
     {
-        $date = ScheduleRule::parseDate($this->occurrence);
-        $budgets = Budget::publishedAssigning($envelopeId)
-            ->orderByRaw(
-                'CASE WHEN effective_year = ? AND effective_month = ? THEN 0 ELSE 1 END',
-                [$date->year, $date->month],
-            )
-            ->orderByDesc('published_at')
-            ->orderByDesc('id');
+        $currencies = FinancialProfile::query()
+            ->whereIn('id', DB::table('financial_profile_user')->where('user_id', $recipientId)->select('profile_id'))
+            ->whereIn('id', Budget::publishedAssigning($envelopeId)->select('profile_id'))
+            ->limit(2)->pluck('currency');
 
-        $currency = (clone $budgets)
-            ->whereIn('profile_id', DB::table('financial_profile_user')->where('user_id', $recipientId)->select('profile_id'))
-            ->value('currency') ?? $budgets->value('currency');
-
-        return is_string($currency) && $currency !== '' ? $currency : 'USD';
+        return $currencies->count() === 1 ? (string) $currencies->first() : null;
     }
 }

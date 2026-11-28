@@ -26,8 +26,6 @@ class CloneBudgetRequest extends BudgetRequest
      */
     public function rules(): array
     {
-        return [
-            'currency' => ['sometimes', 'string', 'size:3', 'alpha'],
-        ];
+        return ['currency' => ['missing']];
     }
 }

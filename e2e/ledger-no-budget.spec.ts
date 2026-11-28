@@ -46,8 +46,8 @@ test('transactions can be recorded with envelopes only (no budget)', async ({
 
     const row = page.locator('tbody tr', { hasText: 'Groceries' });
     await expect(row).toBeVisible();
-    // No published budget → no currency symbol, plain integer formatting.
-    await expect(row).toContainText('(35)');
+    // No published budget is needed to show the profile's USD currency.
+    await expect(row).toContainText('($35.00)');
 
     // No published budget for the month → no "remaining allocated" value.
     await expect(row.locator('td:nth-child(4)')).toContainText('—');

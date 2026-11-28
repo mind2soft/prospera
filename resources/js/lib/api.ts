@@ -97,6 +97,10 @@ type ApiOptions = {
  */
 const keepaliveBudget = createKeepaliveBudget();
 
+// Compiled into the client so an already-open old tab cannot negotiate its
+// way into a write without actually reloading the financial interface.
+const financeWriteHeaders = { 'X-Prospera-Finance-Version': '1' } as const;
+
 /**
  * Calls a JSON endpoint. The target is a generated Wayfinder route
  * definition (`@/routes/...`), which carries both the URL and the HTTP
@@ -120,7 +124,10 @@ export async function api<T>(
     const method = route.method.toUpperCase();
     const { body, signal, unload } = options;
 
-    const headers: Record<string, string> = { Accept: 'application/json' };
+    const headers: Record<string, string> = {
+        Accept: 'application/json',
+        ...(method === 'GET' ? {} : financeWriteHeaders),
+    };
     if (body !== undefined) {
         headers['Content-Type'] = 'application/json';
     }

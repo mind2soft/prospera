@@ -4,6 +4,8 @@ The dashboard is the app's "financial pulse at a glance": a configurable
 widget grid, per financial profile, privacy-aware. Amount aggregates are
 computed **server-side** and envelope-permission masking is respected — raw
 amounts never reach a client that is not allowed to see them.
+The dashboard formats visible amounts in the selected financial profile's
+currency, whether or not the profile has any published budgets.
 
 ## Concepts
 

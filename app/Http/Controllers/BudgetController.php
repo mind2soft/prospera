@@ -75,11 +75,10 @@ class BudgetController extends Controller
      */
     public function store(StoreBudgetRequest $request): JsonResponse
     {
-        $validated = $request->validated();
         $profile = $request->profile();
         $user = $this->currentUser($request);
 
-        $budget = DB::transaction(function () use ($user, $profile, $validated): Budget {
+        $budget = DB::transaction(function () use ($user, $profile): Budget {
             $profile = FinancialProfile::query()->whereKey($profile->id)->lockForUpdate()->firstOrFail();
             $this->authorize('manage', $profile);
             app(AmountKeyRing::class)->forget($profile->id);
@@ -98,7 +97,6 @@ class BudgetController extends Controller
 
             $budget = Budget::create([
                 'profile_id' => $profile->id,
-                'currency' => strtoupper($validated['currency']),
                 'effective_year' => 0,
                 'effective_month' => 0,
             ]);
@@ -216,10 +214,9 @@ class BudgetController extends Controller
      */
     public function clone(CloneBudgetRequest $request, Budget $budget): JsonResponse
     {
-        $validated = $request->validated();
         $user = $this->currentUser($request);
 
-        $draft = DB::transaction(function () use ($user, $budget, $validated): Budget {
+        $draft = DB::transaction(function () use ($user, $budget): Budget {
             FinancialProfile::query()->whereKey($budget->profile_id)->lockForUpdate()->firstOrFail();
             app(AmountKeyRing::class)->forget($budget->profile_id);
             $budget = Budget::query()->whereKey($budget->id)->sharedLock()->firstOrFail();
@@ -232,7 +229,6 @@ class BudgetController extends Controller
 
             $draft = Budget::create([
                 'profile_id' => $budget->profile_id,
-                'currency' => strtoupper($validated['currency'] ?? $budget->currency),
                 'effective_year' => 0,
                 'effective_month' => 0,
             ]);
@@ -540,7 +536,6 @@ class BudgetController extends Controller
         return [
             'id' => $budget->id,
             'profile_id' => $budget->profile_id,
-            'currency' => $budget->currency,
             'effective_year' => $budget->effective_year,
             'effective_month' => $budget->effective_month,
             'published_at' => $budget->published_at?->toISOString(),

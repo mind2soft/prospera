@@ -42,7 +42,6 @@ class HardeningTest extends TestCase
     {
         $budget = Budget::create([
             'profile_id' => $this->profile->id,
-            'currency' => 'CAD',
             'effective_year' => $published ? now()->year : 0,
             'effective_month' => $published ? now()->month : 0,
             'published_at' => $published ? now() : null,
@@ -154,7 +153,7 @@ class HardeningTest extends TestCase
         $here->envelopes()->create(['envelope_id' => $envelope->id, 'amount' => -100, 'type' => 'fixed']);
 
         $other = FinancialProfile::createOwnedBy($this->member, 'Mine');
-        $elsewhere = Budget::create(['profile_id' => $other->id, 'currency' => 'CAD', 'effective_year' => 0, 'effective_month' => 0]);
+        $elsewhere = Budget::create(['profile_id' => $other->id, 'effective_year' => 0, 'effective_month' => 0]);
         $elsewhere->envelopes()->create(['envelope_id' => $envelope->id, 'amount' => -100, 'type' => 'fixed']);
 
         $this->actingAs($this->member)->deleteJson("/api/profiles/{$this->profile->id}/members/{$this->member->id}")

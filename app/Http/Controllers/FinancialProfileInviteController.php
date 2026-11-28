@@ -172,13 +172,16 @@ class FinancialProfileInviteController extends Controller
     {
         abort_if(FinancialProfileInvite::findByKey($inviteKey) === null, 404);
 
-        $profile = $this->grantMembership($inviteKey, $this->currentUser($request));
+        $user = $this->currentUser($request);
+        $profile = $this->grantMembership($inviteKey, $user);
 
         return response()->json([
             'profile' => [
                 'id' => $profile->id,
                 'name' => $profile->name,
+                'currency' => $profile->currency,
                 'is_owner' => false,
+                'is_default' => $profile->isDefaultFor($user),
             ],
         ]);
     }

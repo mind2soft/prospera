@@ -339,8 +339,9 @@ viewers never get the item; the API refuses them anyway.
   before", pluralized) and the
   API's next dates. Dates, weekday/month names, lists and numbers use the
   active locale's `Intl` formatters. The amount is shown with `Currency.vue`
-  in the profile's latest published budget currency (minor units ÷ 100,
-  display only). Edit and delete icon buttons, an **Add schedule** button and
+  in the active profile's currency (minor units ÷ 100, display only).
+  Schedule definitions and edits remain envelope-wide; switching profiles
+  does not convert the shared amount. Edit and delete icon buttons, an **Add schedule** button and
   an empty state complete the drawer; load errors offer a retry.
 - **Dialog** (`ScheduleDialog.vue`) — amount, repeat period, start (or the
   one-off date), optional end date, weekday toggles (weekly/bi-weekly),
@@ -449,11 +450,12 @@ that the recipient is still eligible (above) and verified, and the
 - **Amount masking.** The recipient's envelope permission is resolved at
   send time. Below `viewer` (`none`, metadata-only profile members) the email
   shows the envelope name and the date only — no amount line at all.
-- **Amount.** Decrypted in PHP from `EnvelopeSchedule::amount` (exact minor
-  units) only once masking passed, shown positive and formatted with the
-  currency of the latest published budget assigning the envelope in one of
-  the recipient's profiles — the occurrence month's budget first — else of
-  any referencing profile, else USD. No SQL touches the encrypted column.
+- **Amount.** Shown positive in the profile currency only when exactly one
+  of the recipient's profiles has a published assignment for the envelope.
+  Otherwise the reminder gives the name and date only, even if several
+  profiles use the same currency. The server decrypts `EnvelopeSchedule::amount`
+  only after the permission and currency checks; SQL does not compute on
+  encrypted amounts.
 - **Localization.** Subject and plain-text body follow `users.locale`
   (fallback `en`), from `lang/{en,fr}/mail.php` (`payment_reminder`). The
   text view prints with `{!! !!}` (no `&amp;`) and ends with the "Manage your

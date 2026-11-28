@@ -22,7 +22,6 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useBudgets } from '@/composables/budgetQueries';
 import {
     useDashboardWidgets,
     useRemoveDashboardWidget,
@@ -47,6 +46,7 @@ defineOptions({
 const { t } = useI18n();
 const {
     profileId,
+    currentProfile,
     isError: profilesError,
     refetch: refetchProfiles,
 } = useCurrentProfile();
@@ -66,20 +66,7 @@ const retryLoad = (): void => {
 };
 const removeWidget = useRemoveDashboardWidget();
 
-const budgetsQuery = useBudgets();
-
-/** The latest published budget's currency — budgets are for reporting only. */
-const currency = computed(() => {
-    const published = (budgetsQuery.data.value ?? [])
-        .filter((b) => b.published_at !== null)
-        .sort(
-            (a, b) =>
-                new Date(b.published_at ?? '').getTime() -
-                new Date(a.published_at ?? '').getTime(),
-        );
-
-    return published[0]?.currency ?? '';
-});
+const currency = computed(() => currentProfile.value?.currency ?? '');
 
 const DEFAULT_VIEWS: Record<DashboardWidgetType, DashboardWidgetViewType> = {
     envelope_spending: 'single',

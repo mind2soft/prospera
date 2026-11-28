@@ -55,7 +55,7 @@ final class FinancialLockProtocolTest extends TestCase
     private function budget(?FinancialProfile $profile = null, bool $published = false): Budget
     {
         $budget = Budget::create([
-            'profile_id' => ($profile ?? $this->profile)->id, 'currency' => 'CAD',
+            'profile_id' => ($profile ?? $this->profile)->id,
             'effective_year' => $published ? 2026 : 0, 'effective_month' => $published ? 3 : 0,
             'published_at' => $published ? now() : null,
         ]);
@@ -214,7 +214,7 @@ final class FinancialLockProtocolTest extends TestCase
         User::retrieved(function (User $user) use ($stale, $profile, &$injected): void {
             if (! $injected && $user->id === $stale->id) {
                 $injected = true;
-                Budget::create(['profile_id' => $profile->id, 'currency' => 'CAD', 'effective_year' => 0, 'effective_month' => 0]);
+                Budget::create(['profile_id' => $profile->id, 'effective_year' => 0, 'effective_month' => 0]);
             }
         });
         $this->artisan('users:prune-unverified')->expectsOutput('0 unverified account(s) deleted.')->assertSuccessful();
@@ -390,7 +390,7 @@ final class FinancialLockProtocolTest extends TestCase
             }
         });
         $url = $operation === 'store' ? '/api/budgets' : "/api/budgets/{$budget->id}/{$operation}";
-        $payload = $operation === 'store' ? ['profile_id' => $this->profile->id, 'currency' => 'CAD'] : [];
+        $payload = $operation === 'store' ? ['profile_id' => $this->profile->id] : [];
         $this->actingAs($this->user)->postJson($url, $payload)->assertForbidden();
         $this->assertTrue($changed);
         $this->assertSame(1, Budget::query()->where('profile_id', $this->profile->id)->count());

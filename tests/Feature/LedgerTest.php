@@ -84,7 +84,6 @@ class LedgerTest extends TestCase
     {
         $budget = Budget::create(array_merge([
             'profile_id' => $this->profile->id,
-            'currency' => 'CAD',
             'effective_year' => now()->year,
             'effective_month' => now()->month,
             'published_at' => $published ? now() : null,
@@ -1145,7 +1144,6 @@ class LedgerTest extends TestCase
         // Published budget for June 2026: Rent allocated -200.
         $june = Budget::create([
             'profile_id' => $this->profile->id,
-            'currency' => 'CAD',
         ]);
         $june->forceFill([
             'published_at' => '2026-06-01 00:00:00',
@@ -1157,7 +1155,6 @@ class LedgerTest extends TestCase
         // Published budget for July 2026: Rent allocated -300.
         $july = Budget::create([
             'profile_id' => $this->profile->id,
-            'currency' => 'CAD',
         ]);
         $july->forceFill([
             'published_at' => '2026-07-01 00:00:00',
@@ -1221,7 +1218,6 @@ class LedgerTest extends TestCase
     {
         $budget = Budget::create([
             'profile_id' => $this->profile->id,
-            'currency' => 'CAD',
         ]);
         $budget->forceFill([
             'published_at' => sprintf('%04d-%02d-01 00:00:00', $year, $month),

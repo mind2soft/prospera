@@ -102,7 +102,7 @@ export function useCreateProfile() {
     const invalidateAll = useInvalidateAll();
 
     return useMutation({
-        mutationFn: (name: string) => profileApi.create(name),
+        mutationFn: profileApi.create,
         onSuccess: () => invalidateAll(),
     });
 }

@@ -39,7 +39,6 @@ class FinancialProfileTest extends TestCase
     {
         $budget = Budget::create([
             'profile_id' => $profile->id,
-            'currency' => 'CAD',
             'effective_year' => 0,
             'effective_month' => 0,
         ]);
@@ -70,6 +69,7 @@ class FinancialProfileTest extends TestCase
 
         $family = $profiles->get($this->profile->id);
         $this->assertEquals('Family', $family['name']);
+        $this->assertSame('USD', $family['currency']);
         $this->assertTrue($family['is_owner']);
         $this->assertFalse($family['is_default']);
 
@@ -87,7 +87,7 @@ class FinancialProfileTest extends TestCase
             'name' => 'Business',
         ]);
 
-        $response->assertCreated();
+        $response->assertCreated()->assertJsonPath('profile.currency', 'USD');
         $profile = FinancialProfile::where('name', 'Business')->firstOrFail();
         $this->assertTrue($profile->isOwner($this->stranger));
         // A new profile never becomes the creator's default implicitly.
@@ -98,6 +98,31 @@ class FinancialProfileTest extends TestCase
     {
         $this->actingAs($this->owner)->postJson('/api/profiles', [])
             ->assertUnprocessable()->assertJsonValidationErrors('name');
+    }
+
+    public function test_profiles_default_to_owner_locale_and_allow_a_supported_override(): void
+    {
+        $owner = User::factory()->withDefaultProfile()->create(['locale' => 'fr']);
+        $this->assertSame('EUR', $owner->profiles()->sole()->currency);
+
+        $this->actingAs($owner)->postJson('/api/profiles', ['name' => 'Voyage'])
+            ->assertCreated()->assertJsonPath('profile.currency', 'EUR');
+        $created = $this->postJson('/api/profiles', ['name' => 'Japan', 'currency' => 'JPY']);
+        $created->assertCreated()->assertJsonPath('profile.currency', 'JPY');
+        $this->getJson('/api/profiles/'.$created->json('profile.id'))
+            ->assertOk()->assertJsonPath('profile.currency', 'JPY');
+        $this->postJson('/api/profiles', ['name' => 'Invalid', 'currency' => 'ZZZ'])
+            ->assertUnprocessable()->assertJsonValidationErrors('currency');
+    }
+
+    public function test_rename_cannot_relabel_the_currency(): void
+    {
+        $this->actingAs($this->owner)->patchJson("/api/profiles/{$this->profile->id}", [
+            'name' => 'New name',
+            'currency' => 'EUR',
+        ])->assertUnprocessable()->assertJsonValidationErrors('currency');
+
+        $this->assertDatabaseHas('financial_profiles', ['id' => $this->profile->id, 'name' => 'Family', 'currency' => 'USD']);
     }
 
     public function test_guests_cannot_access_the_api(): void
@@ -193,10 +218,11 @@ class FinancialProfileTest extends TestCase
 
         // Deleting their only profile seeds a fresh default profile (the
         // old row-flag deletion guard is gone — issue #41).
-        $this->actingAs($solo)->deleteJson("/api/profiles/{$default->id}")
+        $this->actingAs($solo)->withHeader('Accept-Language', 'fr')->deleteJson("/api/profiles/{$default->id}")
             ->assertNoContent();
 
         $replacement = FinancialProfile::where('name', FinancialProfile::DEFAULT_NAME)->sole();
+        $this->assertSame('EUR', $replacement->currency);
         $this->assertDatabaseHas('financial_profile_user', [
             'profile_id' => $replacement->id,
             'user_id' => $solo->id,
@@ -414,10 +440,11 @@ class FinancialProfileTest extends TestCase
         $shared = FinancialProfile::createOwnedBy($this->owner, 'Shared');
         $shared->members()->attach($invitee->id, ['is_owner' => false]);
 
-        $this->actingAs($invitee)->deleteJson("/api/profiles/{$shared->id}/members/{$invitee->id}")
+        $this->actingAs($invitee)->withHeader('Accept-Language', 'fr')->deleteJson("/api/profiles/{$shared->id}/members/{$invitee->id}")
             ->assertNoContent();
 
         $default = FinancialProfile::where('name', FinancialProfile::DEFAULT_NAME)->sole();
+        $this->assertSame('EUR', $default->currency);
         $this->assertDatabaseHas('financial_profile_user', [
             'profile_id' => $default->id,
             'user_id' => $invitee->id,
@@ -444,10 +471,11 @@ class FinancialProfileTest extends TestCase
         $shared = FinancialProfile::createOwnedBy($this->owner, 'Shared');
         $shared->members()->attach($invitee->id, ['is_owner' => false]);
 
-        $this->actingAs($this->owner)->deleteJson("/api/profiles/{$shared->id}")
+        $this->actingAs($this->owner)->withHeader('Accept-Language', 'fr')->deleteJson("/api/profiles/{$shared->id}")
             ->assertNoContent();
 
         $default = FinancialProfile::where('name', FinancialProfile::DEFAULT_NAME)->sole();
+        $this->assertSame('USD', $default->currency, 'The owner’s browser locale must not affect another member.');
         $this->assertDatabaseHas('financial_profile_user', [
             'profile_id' => $default->id,
             'user_id' => $invitee->id,

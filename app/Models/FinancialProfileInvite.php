@@ -239,9 +239,9 @@ class FinancialProfileInvite extends Model
      * settings page releases the reservation then) — the
      * account is seeded with its own default profile here to keep it usable.
      */
-    public static function completePendingFor(User $user): void
+    public static function completePendingFor(User $user, ?string $requestLocale = null): void
     {
-        retry(3, fn () => DB::transaction(function () use ($user): void {
+        retry(3, fn () => DB::transaction(function () use ($user, $requestLocale): void {
             $ids = self::completionProfileIds($user->id);
             $lockedIds = FinancialProfile::query()->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->pluck('id')->all();
             // Serialize concurrent completions for the same account (two
@@ -265,7 +265,7 @@ class FinancialProfileInvite extends Model
                 ->first();
 
             if ($invite === null) {
-                FinancialProfile::ensureDefaultFor($user);
+                FinancialProfile::ensureDefaultFor($user, $requestLocale);
 
                 return;
             }
@@ -288,7 +288,7 @@ class FinancialProfileInvite extends Model
             // profile becomes their default (their only membership —
             // issue #41, completing #39's intent); every other case seeds
             // a personal default profile to keep the account usable.
-            FinancialProfile::ensureDefaultFor($user);
+            FinancialProfile::ensureDefaultFor($user, $requestLocale);
 
             $invite->consume();
 

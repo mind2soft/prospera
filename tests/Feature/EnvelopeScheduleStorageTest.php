@@ -99,7 +99,7 @@ final class EnvelopeScheduleStorageTest extends TestCase
         $transaction = $ledger->transactions()->create([
             'envelope_id' => $this->envelope->id, 'event_at' => '2026-01-01', 'amount' => -12.34,
         ]);
-        $budget = Budget::create(['profile_id' => $this->profile->id, 'currency' => 'CAD', 'effective_year' => 2026, 'effective_month' => 1]);
+        $budget = Budget::create(['profile_id' => $this->profile->id, 'effective_year' => 2026, 'effective_month' => 1]);
         $assignment = $budget->envelopes()->create(['envelope_id' => $this->envelope->id, 'amount' => -100, 'type' => 'fixed']);
 
         $this->assertSame(500, $ledger->fresh()->toArray()['starting_balance']);

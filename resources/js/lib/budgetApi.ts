@@ -23,7 +23,6 @@ export type AddEnvelopeInput = {
 
 export type CreateBudgetInput = {
     profile_id: number;
-    currency: string;
 };
 
 export const budgetApi = {
@@ -49,10 +48,8 @@ export const budgetApi = {
 
     destroy: (id: number): Promise<void> => api(budgets.destroy(id)),
 
-    clone: (id: number, currency?: string): Promise<{ budget: BudgetDetail }> =>
-        api(budgets.clone(id), {
-            body: currency ? { currency } : undefined,
-        }),
+    clone: (id: number): Promise<{ budget: BudgetDetail }> =>
+        api(budgets.clone(id)),
 
     addEnvelope: (
         id: number,

@@ -8,6 +8,7 @@ export type EnvelopePermission = ResourcePermission | 'none';
 export type FinancialProfile = {
     id: number;
     name: string;
+    currency: string;
     is_owner: boolean;
     /** The caller's default membership flag — exactly one per user. */
     is_default: boolean;
@@ -100,7 +101,6 @@ export type BudgetEnvelopeType = 'fixed' | 'variable';
 export type Budget = {
     id: number;
     profile_id: number;
-    currency: string;
     effective_year: number;
     effective_month: number;
     published_at: string | null;

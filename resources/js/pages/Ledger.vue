@@ -59,7 +59,6 @@ import { useCurrentProfile } from '@/composables/useCurrentProfile';
 import { useOnboardingJourney } from '@/composables/useOnboardingJourney';
 import { useOnceFlag } from '@/composables/useOnceFlag';
 import { ApiError, errorMessage } from '@/lib/api';
-import { latestPublishedCurrency } from '@/lib/budget';
 import { calendarDate, parseMonth } from '@/lib/calendar';
 import { focusAnchor, stripDeepLink } from '@/lib/focusAnchor';
 import type {
@@ -239,11 +238,6 @@ const pickerEnvelopes = computed<PickerEnvelope[]>(() =>
         })),
 );
 
-/** The latest published budget's currency — budgets are for reporting only. */
-const currency = computed(() =>
-    latestPublishedCurrency(budgetsQuery.data.value ?? []),
-);
-
 const meId = computed(() => usePage().props.auth.user.id);
 
 const mayAddTransactions = computed(() => {
@@ -266,6 +260,7 @@ const {
     refetch: refetchProfiles,
 } = useCurrentProfile();
 const isProfileOwner = computed(() => currentProfile.value?.is_owner === true);
+const currency = computed(() => currentProfile.value?.currency ?? '');
 const setupAllowsLedger = computed(
     () => onboarding.value?.can_create_ledger === true,
 );

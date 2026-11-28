@@ -152,7 +152,6 @@ class DashboardDataTest extends TestCase
     {
         $budget = Budget::create([
             'profile_id' => $this->profile->id,
-            'currency' => 'CAD',
             'effective_year' => $month->year,
             'effective_month' => $month->month,
             'published_at' => now(),

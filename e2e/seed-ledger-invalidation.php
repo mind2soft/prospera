@@ -33,7 +33,7 @@ $u->forceFill(['email_verified_at' => now()])->save();
 
 $profile = FinancialProfile::query()
     ->whereHas('members', fn ($q) => $q->whereKey($u->id)->where('financial_profile_user.is_default', true))
-    ->first() ?? FinancialProfile::createDefaultFor($u);
+    ->first() ?? FinancialProfile::createDefaultFor($u, currency: 'CAD');
 
 // Clear in dependency order: transactions → ledgers → budgets (the profile
 // and envelope foreign keys are restrict-on-delete).
@@ -64,7 +64,6 @@ $add = function ($budget, $envelope, int $amount, string $type) {
 // The published budget the ledger report is derived from: Food 800.
 $published = Budget::create([
     'profile_id' => $profile->id,
-    'currency' => 'CAD',
     'effective_year' => $year,
     'effective_month' => $mon,
     'published_at' => now(),
@@ -77,7 +76,6 @@ $add($published, $food, 800, 'variable');
 // stay a draft (no effective month, no published_at).
 $draft = Budget::create([
     'profile_id' => $profile->id,
-    'currency' => 'CAD',
     'effective_year' => 0,
     'effective_month' => 0,
 ]);

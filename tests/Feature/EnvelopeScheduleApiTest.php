@@ -201,7 +201,7 @@ final class EnvelopeScheduleApiTest extends TestCase
         $profile->members()->attach($this->member->id, ['is_owner' => false]);
         $ownerProfile = $this->owner->profiles()->firstOrFail();
         $ownerProfile->members()->detach($this->member->id);
-        $budget = Budget::create(['profile_id' => $profile->id, 'currency' => 'CAD', 'effective_year' => 2026, 'effective_month' => 3]);
+        $budget = Budget::create(['profile_id' => $profile->id, 'effective_year' => 2026, 'effective_month' => 3]);
         $budget->envelopes()->create(['envelope_id' => $this->envelope->id, 'amount' => -100, 'type' => 'fixed']);
         $this->actingAs($this->member)->getJson($this->url())->assertForbidden();
     }

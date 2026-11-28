@@ -28,7 +28,7 @@ $u->forceFill(['email_verified_at' => now(), 'notification_settings' => null])->
 
 $profile = FinancialProfile::query()
     ->whereHas('members', fn ($q) => $q->whereKey($u->id)->where('financial_profile_user.is_default', true))
-    ->first() ?? FinancialProfile::createDefaultFor($u);
+    ->first() ?? FinancialProfile::createDefaultFor($u, currency: 'CAD');
 
 // Clear in dependency order: transactions → ledgers → budgets (the profile
 // and envelope foreign keys are restrict-on-delete).
@@ -40,7 +40,6 @@ clear_envelopes_of($u);
 
 $b = Budget::create([
     'profile_id' => $profile->id,
-    'currency' => 'CAD',
     'effective_year' => 0,
     'effective_month' => 0,
 ]);

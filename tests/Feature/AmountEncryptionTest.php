@@ -76,7 +76,6 @@ class AmountEncryptionTest extends TestCase
     {
         $budget = Budget::create([
             'profile_id' => $profile->id,
-            'currency' => 'CAD',
             'effective_year' => 2026,
             'effective_month' => 6,
             'published_at' => $published ? now() : null,
@@ -540,8 +539,8 @@ class AmountEncryptionTest extends TestCase
         }
 
         // Other bulk writes are unaffected.
-        Budget::query()->whereKey($budget->id)->update(['currency' => 'EUR']);
-        $this->assertSame('EUR', $budget->fresh()?->currency);
+        Budget::query()->whereKey($budget->id)->update(['effective_month' => 7]);
+        $this->assertSame(7, $budget->fresh()?->effective_month);
     }
 
     public function test_decrypted_amounts_are_memoized_per_model(): void

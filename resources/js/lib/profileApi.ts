@@ -19,8 +19,11 @@ export const profileApi = {
     list: (): Promise<{ profiles: FinancialProfile[] }> =>
         api(profiles.index()),
 
-    create: (name: string): Promise<{ profile: FinancialProfile }> =>
-        api(profiles.store(), { body: { name } }),
+    create: (input: {
+        name: string;
+        currency: string;
+    }): Promise<{ profile: FinancialProfile }> =>
+        api(profiles.store(), { body: input }),
 
     rename: (
         profileId: number,

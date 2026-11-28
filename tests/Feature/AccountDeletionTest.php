@@ -23,7 +23,6 @@ class AccountDeletionTest extends TestCase
     {
         $budget = Budget::create([
             'profile_id' => $profile->id,
-            'currency' => 'CAD',
             'effective_year' => 0,
             'effective_month' => 0,
         ]);

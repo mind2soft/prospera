@@ -12,6 +12,7 @@ use App\Models\FinancialProfile;
 use App\Models\Ledger;
 use App\Models\User;
 use App\Services\ResourcePermissionService;
+use App\Support\ProfileCurrency;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -61,7 +62,11 @@ class FinancialProfileController extends Controller
         $validated = $request->validated();
         $user = $this->currentUser($request);
 
-        $profile = FinancialProfile::createOwnedBy($user, $validated['name']);
+        $profile = FinancialProfile::createOwnedBy(
+            $user,
+            $validated['name'],
+            currency: $validated['currency'] ?? ProfileCurrency::forLocale($user->locale ?? app()->getLocale()),
+        );
 
         return response()->json([
             'profile' => $this->serialize($profile, true, $profile->isDefaultFor($user)),
@@ -129,11 +134,13 @@ class FinancialProfileController extends Controller
      * defaults are reassigned afterwards (earliest created owned profile,
      * else earliest remaining membership, else a seeded default).
      */
-    public function destroy(FinancialProfile $profile): JsonResponse
+    public function destroy(Request $request, FinancialProfile $profile): JsonResponse
     {
         $this->authorize('delete', $profile);
+        $actorId = $this->currentUser($request)->id;
+        $requestLocale = app()->getLocale();
 
-        DB::transaction(function () use ($profile): void {
+        DB::transaction(function () use ($profile, $actorId, $requestLocale): void {
             $locked = FinancialProfile::query()->whereKey($profile->id)->lockForUpdate()->firstOrFail();
             $this->authorize('delete', $locked);
             if (Budget::query()->where('profile_id', $locked->id)->exists()
@@ -154,7 +161,10 @@ class FinancialProfileController extends Controller
             // Deleting detaches the members (FK cascade). Affected users'
             // defaults are reassigned here (earliest created owned profile,
             // else earliest remaining membership, else a seeded default).
-            $members->each(fn (User $member) => FinancialProfile::ensureDefaultFor($member));
+            $members->each(fn (User $member) => FinancialProfile::ensureDefaultFor(
+                $member,
+                $member->id === $actorId ? $requestLocale : null,
+            ));
         }, attempts: 3);
 
         return response()->json(status: 204);
@@ -200,14 +210,16 @@ class FinancialProfileController extends Controller
     public function removeMember(Request $request, FinancialProfile $profile, User $user): JsonResponse
     {
         $current = $this->currentUser($request);
+        $selfLeave = $user->id === $current->id;
+        $requestLocale = $selfLeave ? app()->getLocale() : null;
 
         $this->authorize('view', $profile);
-        DB::transaction(function () use ($profile, $user, $current): void {
+        DB::transaction(function () use ($profile, $user, $current, $selfLeave, $requestLocale): void {
             $locked = FinancialProfile::query()->whereKey($profile->id)->lockForUpdate()->firstOrFail();
             $this->authorize('view', $locked);
             abort_unless($locked->isMember($user), 404);
 
-            if ($user->id === $current->id) {
+            if ($selfLeave) {
                 // Voluntary self-leave.
                 if ($locked->isOwner($current)) {
                     throw ValidationException::withMessages([
@@ -224,7 +236,7 @@ class FinancialProfileController extends Controller
                 }
             }
 
-            $locked->removeMember($user);
+            $locked->removeMember($user, requestLocale: $requestLocale);
         }, attempts: 3);
 
         return response()->json(status: 204);
@@ -267,6 +279,7 @@ class FinancialProfileController extends Controller
         return [
             'id' => $profile->id,
             'name' => $profile->name,
+            'currency' => $profile->currency,
             'is_owner' => $isOwner,
             'is_default' => $isDefault,
         ];

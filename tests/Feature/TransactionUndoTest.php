@@ -432,7 +432,6 @@ class TransactionUndoTest extends TestCase
 
         $budget = Budget::create([
             'profile_id' => $this->profile->id,
-            'currency' => 'CAD',
             'effective_year' => 2026,
             'effective_month' => 6,
             'published_at' => now(),

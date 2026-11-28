@@ -103,12 +103,13 @@ class TestHouseholdSeeder extends Seeder
         $user = User::query()->where('email', self::EMAIL)->first();
 
         if ($user === null) {
-            $user = User::factory()->withDefaultProfile()->create([
+            $user = User::factory()->create([
                 'name' => 'Test User',
                 'email' => self::EMAIL,
                 'password' => Hash::make('testtest123'),
                 'email_verified_at' => now(),
             ]);
+            FinancialProfile::createDefaultFor($user, currency: 'CAD');
         }
 
         $profile = $user->profiles()->wherePivot('is_owner', true)->first()
@@ -179,7 +180,6 @@ class TestHouseholdSeeder extends Seeder
         foreach (range(1, 12) as $month) {
             $budget = Budget::create([
                 'profile_id' => $profile->id,
-                'currency' => 'CAD',
                 'effective_year' => 2026,
                 'effective_month' => $month,
                 'published_at' => Carbon::create(2026, $month, 1, 0, 0, 0),

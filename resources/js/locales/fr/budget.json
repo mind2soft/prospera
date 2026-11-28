@@ -2,7 +2,6 @@
     "budget": {
         "title": "Budget",
         "description": "Planifiez où va votre argent avant qu'il ne parte.",
-        "currency": "Devise",
         "toast": {
             "failed": "Une erreur est survenue.",
             "accessUpdated": "Accès mis à jour.",
@@ -18,7 +17,7 @@
         "detailLoadError": "Ce budget n'a pas pu être chargé.",
         "empty": {
             "title": "Commencer un nouveau budget",
-            "description": "Commencez par un brouillon : choisissez votre devise, ajoutez vos enveloppes, puis publiez quand tout vous convient.",
+            "description": "Commencez par un brouillon : ajoutez vos enveloppes, puis publiez quand tout vous convient.",
             "create": "Créer un budget",
             "onlyOwner": "Le propriétaire du profil crée les budgets de ce profil.",
             "lockedTitle": "Votre premier budget est en route",
@@ -84,12 +83,12 @@
         },
         "create": {
             "title": "Créer un nouveau budget",
-            "description": "Commencez par un brouillon — choisissez la devise dans laquelle vous établirez votre budget.",
+            "description": "Créez un brouillon de budget pour ce profil.",
             "createDraft": "Créer le brouillon"
         },
         "clone": {
             "title": "Créer un nouveau budget ?",
-            "description": "Une copie en brouillon de ce budget sera créée — mêmes enveloppes, prête pour vos ajustements. La devise est pré-remplie à partir du budget actuel.",
+            "description": "Une copie en brouillon de ce budget sera créée — mêmes enveloppes, prête pour vos ajustements.",
             "createDraft": "Créer le brouillon"
         },
         "share": {

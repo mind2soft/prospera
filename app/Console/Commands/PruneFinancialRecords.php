@@ -157,11 +157,11 @@ class PruneFinancialRecords extends Command
                 'end_date '.$ledger->end_date->toDateString()];
         }
         foreach ($published as $budget) {
-            $rows[] = ['budget (published)', (int) $budget->id, (int) $budget->profile_id, (string) $budget->currency,
+            $rows[] = ['budget (published)', (int) $budget->id, (int) $budget->profile_id, '',
                 'effective '.$budget->effective_year.'-'.str_pad((string) $budget->effective_month, 2, '0', STR_PAD_LEFT)];
         }
         foreach ($drafts as $budget) {
-            $rows[] = ['budget (draft)', (int) $budget->id, (int) $budget->profile_id, (string) $budget->currency,
+            $rows[] = ['budget (draft)', (int) $budget->id, (int) $budget->profile_id, '',
                 'created '.$budget->created_at?->toDateString()];
         }
 
@@ -203,7 +203,7 @@ class PruneFinancialRecords extends Command
         $threshold = $cutoff->subDay();
 
         return Budget::query()
-            ->select(['id', 'profile_id', 'currency', 'effective_year', 'effective_month'])
+            ->select(['id', 'profile_id', 'effective_year', 'effective_month'])
             ->whereNotNull('published_at')
             ->where(function (Builder $query) use ($threshold): void {
                 $query->where('effective_year', '<', $threshold->year)
@@ -223,7 +223,7 @@ class PruneFinancialRecords extends Command
     private function draftBudgetCandidates(CarbonImmutable $cutoff): LazyCollection
     {
         return Budget::query()
-            ->select(['id', 'profile_id', 'currency', 'created_at'])
+            ->select(['id', 'profile_id', 'created_at'])
             ->whereNull('published_at')
             ->where('created_at', '<', $cutoff)
             ->orderBy('id')

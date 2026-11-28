@@ -17,6 +17,7 @@ vi.stubGlobal('document', {
 
 type FetchInit = {
     method?: string;
+    headers?: Record<string, string>;
     body?: string;
     keepalive?: boolean;
 };
@@ -67,6 +68,7 @@ describe('api() unload transport policy', () => {
         await api(route, { body: { amount: 1 }, unload: true });
 
         expect(fetchCalls[0].keepalive).toBe(true);
+        expect(fetchCalls[0].headers?.['X-Prospera-Finance-Version']).toBe('1');
     });
 
     it('sends an unload request without a body as keepalive', async () => {

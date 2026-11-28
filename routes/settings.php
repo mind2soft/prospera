@@ -4,6 +4,7 @@ use App\Http\Controllers\Settings\NotificationSettingsController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
 use App\Http\Middleware\EnsureAccountHasProfile;
+use App\Support\ProfileCurrency;
 use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Support\Facades\Route;
 
@@ -19,7 +20,9 @@ Route::middleware(['auth'])->group(function () {
 });
 
 Route::middleware(['auth', 'verified', EnsureAccountHasProfile::class])->group(function () {
-    Route::inertia('settings/profiles', 'settings/Profiles')->name('profiles.edit');
+    Route::inertia('settings/profiles', 'settings/Profiles', [
+        'supportedCurrencies' => ProfileCurrency::SUPPORTED,
+    ])->name('profiles.edit');
 
     Route::get('settings/notifications', [NotificationSettingsController::class, 'edit'])->name('notifications.edit');
     Route::patch('settings/notifications', [NotificationSettingsController::class, 'update'])->name('notifications.update');

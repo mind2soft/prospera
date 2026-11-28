@@ -90,7 +90,6 @@ class RetentionPruneTest extends TestCase
     {
         $budget = Budget::create(array_merge([
             'profile_id' => $this->profile->id,
-            'currency' => 'CAD',
             'effective_year' => 2019,
             'effective_month' => 1,
             'published_at' => now(),
