@@ -34,6 +34,27 @@ test('the date picker and month controls stay visible on narrow and wide layouts
     await expect(page.getByLabel('Event date')).toBeVisible();
 });
 
+test('the native date picker follows the app theme over the system theme', async ({
+    page,
+}) => {
+    await login(page);
+    const date = page.getByLabel('Event date');
+
+    for (const [theme, system] of [
+        ['Dark', 'light'],
+        ['Light', 'dark'],
+    ] as const) {
+        await page.emulateMedia({ colorScheme: system });
+        await page.goto('/settings/appearance');
+        const option = page.getByRole('radio', { name: theme, exact: true });
+        await option.click();
+        await expect(option).toBeChecked();
+
+        await page.goto('/ledger');
+        await expect(date).toHaveCSS('color-scheme', theme.toLowerCase());
+    }
+});
+
 test('envelope names in the transaction table meet contrast', async ({
     page,
 }) => {
@@ -185,9 +206,15 @@ test('the entry form shows the currency, labels the date and explains the disabl
     ).toBeVisible();
     const date = page.getByTestId('event-date');
     await expect(date).toHaveAccessibleName('Event date');
+    await expect(date).toHaveAccessibleDescription('');
+
+    await date.fill('2027-01-01');
+    await expect(date).toHaveAttribute('aria-invalid', 'true');
     await expect(date).toHaveAccessibleDescription(
-        'The date does not change the month shown below.',
+        'Choose a date within this ledger’s period.',
     );
+    await date.fill('2026-10-23');
+    await expect(date).toHaveAttribute('aria-invalid', 'false');
 
     const add = page.getByRole('button', { name: 'Add' });
     await expect(add).toBeDisabled();

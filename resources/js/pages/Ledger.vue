@@ -21,12 +21,7 @@ import TeachingEmptyState from '@/components/onboarding/TeachingEmptyState.vue';
 import QueryErrorState from '@/components/QueryErrorState.vue';
 import ShareDrawer from '@/components/share/ShareDrawer.vue';
 import { Button } from '@/components/ui/button';
-import {
-    Card,
-    CardContent,
-    CardDescription,
-    CardHeader,
-} from '@/components/ui/card';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import {
     Dialog,
     DialogContent,
@@ -965,15 +960,6 @@ const onBatchUpdate = async (changes: TransactionChanges) => {
                                 )
                             }}
                         </h2>
-                        <CardDescription id="transaction-update-hint">
-                            {{
-                                $t(
-                                    selectedRows.length > 0
-                                        ? 'ledger.editTransaction.description'
-                                        : 'ledger.newTransaction.description',
-                                )
-                            }}
-                        </CardDescription>
                     </CardHeader>
                     <CardContent>
                         <TransactionForm
