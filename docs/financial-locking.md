@@ -44,6 +44,21 @@ root, rather than trusting permission relations loaded before a lock wait.
 Empty-profile deletion checks for budgets/ledgers beneath the profile lock,
 so a concurrent resource insertion cannot slip between its check and delete.
 
+Currency conversion takes the profile exclusively, rechecks ownership and
+the expected currency revision, then takes every ledger and budget root
+exclusively (ascending IDs, bounded batches). Only after those roots does it
+discover and share-lock the relevant envelopes, including those with an
+explicit schedule amount for the profile. Their lock gates template edits,
+schedule deletion, and envelope key maintenance. The converter refreshes
+the key memo after locking and writes the re-encrypted child amounts before
+updating the profile currency/revision, in the same transaction. Amount API
+writes check the currency revision under their existing serialization root;
+a write that waited through a conversion cannot commit stale-currency input.
+Money-bearing reads that combine rows (including Ledger allocation reports and
+Dashboard aggregates) hold a profile share lock through JSON serialization.
+They check the requesting tab's pinned revision under that same lock, so
+converted amounts never enter a cache that still presents the old currency.
+
 ## Scheduled transactions
 
 Reconciliation follows the ledger-first transaction protocol, not an
@@ -55,7 +70,12 @@ envelope-first one. It works per ledger, in one transaction:
 3. All relevant envelopes, shared, in ascending global id order. Schedule
    writers and envelope-key maintenance take the envelope exclusively, so
    schedule definitions and keys are stable from here on.
-4. Schedule reads, then transaction inserts, amount rewrites and deletions.
+4. Schedule reads (including the target ledger's scoped amounts), then
+   transaction inserts, amount rewrites and deletions.
+
+Scoped schedule edits take a profile share lock **before** their exclusive
+envelope lock. The profile lock protects the revision and key selection;
+the envelope lock serializes recurrence, scoped writes, and reconciliation.
 
 The limit-notification group check takes the ledger (shared), the published
 budget (shared), then the envelope (shared), before reading amounts and

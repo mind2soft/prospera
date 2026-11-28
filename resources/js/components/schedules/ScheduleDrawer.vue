@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, useTemplateRef } from 'vue';
+import { computed, ref, useTemplateRef, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { toast } from 'vue-sonner';
 import Currency from '@/components/Currency.vue';
@@ -51,13 +51,14 @@ const emit = defineEmits<(e: 'close') => void>();
 
 const { t } = useI18n();
 const { locale } = useLocale();
+const { currentProfile, profileId } = useCurrentProfile();
 
 const schedulesQuery = useEnvelopeSchedules(
     computed(() => props.envelope?.id ?? null),
+    profileId,
 );
 const remove = useDeleteSchedule();
 
-const { currentProfile } = useCurrentProfile();
 const currency = computed(() => currentProfile.value?.currency ?? '');
 
 const rows = computed(() =>
@@ -84,6 +85,13 @@ const confirmingDelete = ref(false);
 const deleted = ref(false);
 const addButton = useTemplateRef<{ $el: HTMLElement }>('addButton');
 
+watch(profileId, () => {
+    dialogOpen.value = false;
+    editing.value = null;
+    confirmingDelete.value = false;
+    toDelete.value = null;
+});
+
 const askDelete = (schedule: EnvelopeSchedule, summary: string) => {
     toDelete.value = { schedule, summary };
     deleted.value = false;
@@ -92,12 +100,13 @@ const askDelete = (schedule: EnvelopeSchedule, summary: string) => {
 
 const confirmDelete = () => {
     const target = toDelete.value;
-    if (target === null || remove.isPending.value) {
+    if (target === null || profileId.value === null || remove.isPending.value) {
         return;
     }
     remove.mutate(
         {
             envelopeId: target.schedule.envelope_id,
+            profileId: profileId.value,
             scheduleId: target.schedule.id,
         },
         {
@@ -152,7 +161,9 @@ const restoreFocusAfterDelete = (event: Event) => {
                     ref="addButton"
                     variant="outline"
                     class="w-full gap-2"
-                    :disabled="schedulesQuery.isPending.value"
+                    :disabled="
+                        profileId === null || schedulesQuery.isPending.value
+                    "
                     @click="openDialog(null)"
                 >
                     <Icon name="add" class="size-4" aria-hidden="true" />
@@ -291,11 +302,12 @@ const restoreFocusAfterDelete = (event: Event) => {
             </div>
 
             <ScheduleDialog
-                v-if="envelope"
+                v-if="envelope && profileId !== null"
                 v-model:open="dialogOpen"
                 :envelope="envelope"
                 :schedule="editing"
                 :currency="currency"
+                :profile-id="profileId"
             />
 
             <Dialog

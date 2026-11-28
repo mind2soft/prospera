@@ -141,6 +141,23 @@ fractional minor units, and negative magnitudes are rejected. Ownership and
 storage metadata (`id`, `envelope_id`, `profile_id`, `user_id`, `deleted_at`,
 `created_at`, `updated_at`) must not be supplied, even as null.
 
+The app sends the active `profile` ID (a query parameter for GET, a JSON
+field for POST/PATCH). The envelope owner must also be a member of that
+profile. Reads return its encrypted amount if present; a newly referenced
+profile starts with the same numeric value as the envelope template. On
+create, that number initializes both the template and the selected profile.
+An amount edit updates only that profile, while recurrence and reminder edits
+still affect every profile using the envelope. A write without `profile`
+may set the template only on an unshared, unconverted envelope and cannot
+replace a scoped amount. Stale or ambiguous amount writes receive `428`.
+
+The migration creates a profile amount for every existing schedule/envelope
+reference in budgets or ledger history, including closed and soft-deleted
+rows. It does not clone schedule IDs or modify generated-row provenance:
+the scoped amount refers to the original recurrence. A currency conversion
+modifies that profile's amount only, including when a profile-specific
+value had not yet been saved for a referenced schedule.
+
 Recurrence fields follow the canonical rules above. The API requires unique
 integer ISO weekdays in a JSON list; the model/resolver also normalize their
 order. End dates are inclusive and may not precede the start date.
@@ -154,14 +171,16 @@ the **fresh locked row**, not stale route-bound data. When the period changes,
 omitted fields that are no longer relevant are cleared automatically;
 explicitly supplied irrelevant fields still cause 422. For example, changing
 monthly → weekly with `weekdays: [1, 4]` clears the old `day_of_month`.
-Changing the start date explicitly re-binds the existing encrypted amount
-without changing its value. Metadata-only changes leave ciphertext unchanged.
+Changing the start date explicitly re-binds the existing encrypted template
+without changing its value. Profile amounts are bound to the schedule ID,
+not its date. Metadata-only changes leave ciphertext unchanged.
 An empty PATCH is a no-op.
 
 Responses expose the recurrence fields, signed minor-unit amount, timestamps,
 `open_ledger_entries` and `next_occurrences`. `open_ledger_entries` counts the
 schedule's generated rows in **open** ledgers (any profile), i.e. the entries
-an edit or a deletion rewrites; closed-ledger history is not counted. It is a
+a recurrence edit or deletion may rewrite; an amount-only edit only affects
+the selected profile. Closed-ledger history is not counted. It is a
 single grouped `count(*)` over provenance ids per listed page (no amounts are
 read), taken without ledger locks, so it is approximate under concurrent
 reconciliation. It is `0` on creation and is computed **before** the queued
@@ -217,7 +236,7 @@ Generated rows are ordinary `transactions` rows with:
   delete, which works with soft-deleted schedules);
 - `user_id = null` (the API and the ledger show "System" as the author);
 - `event_at` at `00:00:00` of the occurrence date;
-- the schedule's signed amount, written in **exact integer minor units**
+- the schedule's signed amount for the target ledger's profile, written in **exact integer minor units**
   (`Transaction::setAmountMinorUnits`). Schedule amounts are minor units,
   while `Transaction::amount` is currency units. The reconciler never goes
   through the currency-unit accessor or floats.
@@ -453,9 +472,9 @@ that the recipient is still eligible (above) and verified, and the
 - **Amount.** Shown positive in the profile currency only when exactly one
   of the recipient's profiles has a published assignment for the envelope.
   Otherwise the reminder gives the name and date only, even if several
-  profiles use the same currency. The server decrypts `EnvelopeSchedule::amount`
-  only after the permission and currency checks; SQL does not compute on
-  encrypted amounts.
+  profiles use the same currency. The server decrypts the matched profile's
+  amount (or its template default) only after the permission and profile
+  checks; SQL does not compute on encrypted amounts.
 - **Localization.** Subject and plain-text body follow `users.locale`
   (fallback `en`), from `lang/{en,fr}/mail.php` (`payment_reminder`). The
   text view prints with `{!! !!}` (no `&amp;`) and ends with the "Manage your

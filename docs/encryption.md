@@ -12,6 +12,7 @@ Encrypted columns:
 | `budget_envelopes.amount`  | profile, budget, envelope                       |
 | `ledgers.starting_balance` | profile                                         |
 | `envelope_schedules.amount` | envelope key scope/id, start date (`Y-m-d`)    |
+| `profile_schedule_amounts.amount` | profile key scope/id, schedule ID       |
 
 Everything happens on the server: models decrypt the amounts for authorized
 users only, and the API and Inertia payloads still carry plain integers over
@@ -69,8 +70,9 @@ APP_KEY (key-encryption key; Laravel Crypt, AES-256-CBC + HMAC-SHA256)
 
 ### Envelope-scoped keys
 
-[Schedules](scheduled-transactions.md) belong to envelopes, not financial
-profiles. Their versioned keys live in `envelope_amount_keys` and are created
+[Schedule definitions](scheduled-transactions.md) and their initial/default
+amount belong to envelopes. Their versioned keys live in
+`envelope_amount_keys` and are created
 on the first schedule save, under an envelope row lock, in the same database
 transaction. Envelopes without schedules need no new keys. A missing key for
 an existing schedule is an error, never an invitation to generate replacement
@@ -83,8 +85,11 @@ same numeric id and version. Wrapped profile keys retain their existing
 as well as owner id. Data-key objects expose only owner id/version/scope in
 debug metadata and still refuse cloning/serialization.
 
-Profile ciphertext/AAD and existing wrapped profile keys are unchanged; no
-financial data is re-encrypted by the schedule migration. The original
+Existing ciphertext/AAD and wrapped profile keys are unchanged by the
+profile-schedule migration. It decrypts each referenced schedule's template
+with the envelope key and writes a fresh copy of its numeric amount for each
+referencing profile, using that profile's active key and the schedule ID as
+AAD. The original
 encryption migration only adapts to the internal `DataKey::ownerId` property
 rename so fresh installs/its existing rollback tests continue working.
 
@@ -111,7 +116,11 @@ Existing scheduler commands include envelope keys automatically:
 
 No new key-maintenance command is required. Generated transactions are
 ordinary profile-keyed `transactions.amount` ciphertexts, rotated, pruned and
-verified with every other transaction.
+verified with every other transaction. The `profile_schedule_amounts` rows
+also participate in profile key maintenance, even for soft-deleted schedules.
+Currency conversion uses the same model persistence and key scopes in one
+transaction; the envelope-keyed template ciphertext is never rewritten by
+conversion.
 
 **Provenance is not bound into the AAD.** `transactions.schedule_id` is
 plaintext metadata like the row's author. Binding it would change the context

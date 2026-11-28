@@ -70,6 +70,9 @@ read-only visibility by default and escalate via the Share drawer (see
 currency; budgets do not store or accept a separate currency.
 Older clients sending a budget `currency` field on create or clone get a
 validation error rather than a successful write in an unexpected currency.
+Changing a profile's currency converts every draft and published assignment
+in that profile, rounds to whole units, and bumps its assignment revision so
+unsaved edits cannot overwrite the converted values.
 
 ### Amount sign convention
 

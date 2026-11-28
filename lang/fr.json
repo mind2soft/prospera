@@ -1,5 +1,9 @@
 {
     "Reload this page before saving financial changes.": "Rechargez cette page avant d’enregistrer des modifications financières.",
+    "Enter a positive decimal conversion rate.": "Saisissez un taux de conversion décimal positif.",
+    "This rate would create an amount above the supported limit.": "Ce taux produirait un montant supérieur à la limite autorisée.",
+    "The profile currency changed. Reload and try again.": "La devise du profil a changé. Rechargez la page et réessayez.",
+    "Choose a different currency.": "Choisissez une autre devise.",
     "A draft budget can only be owned by the profile owner.": "Un budget brouillon ne peut appartenir qu'au propriétaire du profil.",
     "Create at least one revenue envelope and three expense envelopes before creating a ledger.": "Créez au moins une enveloppe de revenus et trois enveloppes de dépenses avant de créer un grand livre.",
     "A group needs a name.": "Un groupe doit avoir un nom.",

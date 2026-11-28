@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Models\Budget;
 use App\Models\FinancialProfile;
 use App\Models\Ledger;
+use App\Models\ProfileScheduleAmount;
 use App\Models\User;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -50,6 +51,9 @@ class ProfileCurrencyMigrationTest extends TestCase
         );
         $before = $snapshot();
 
+        /** @var Migration $scopedMigration */
+        $scopedMigration = require database_path('migrations/2026_11_28_000002_add_profile_schedule_amounts.php');
+        $scopedMigration->down();
         /** @var Migration $migration */
         $migration = require database_path('migrations/2026_11_28_000001_move_currency_to_financial_profiles.php');
         $migration->down();
@@ -61,6 +65,7 @@ class ProfileCurrencyMigrationTest extends TestCase
         // Newest draft creation date and highest published id alone do not win.
         DB::table('budgets')->where('id', $newerDraft->id)->update(['created_at' => '2026-07-01']);
         $migration->up();
+        $scopedMigration->up();
 
         $this->assertSame('CAD', $mixed->fresh()?->currency);
         $this->assertSame('JPY', $draftOnly->fresh()?->currency);
@@ -68,6 +73,11 @@ class ProfileCurrencyMigrationTest extends TestCase
         $this->assertSame('USD', $unlocalized->fresh()?->currency);
         $this->assertFalse(Schema::hasColumn('budgets', 'currency'));
         $this->assertSame($before, $snapshot());
+        $this->assertSame(2, ProfileScheduleAmount::query()->count());
+        foreach ([$mixed, $draftOnly] as $referencing) {
+            $this->assertEncryptedAmount(ProfileScheduleAmount::class,
+                ['schedule_id' => $schedule->id, 'profile_id' => $referencing->id], 'amount', -12345);
+        }
     }
 
     private function budget(FinancialProfile $profile, int $month, ?string $publishedAt): Budget

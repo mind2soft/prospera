@@ -10,6 +10,7 @@ use App\Models\Ledger;
 use App\Models\LedgerPermission;
 use App\Models\Transaction;
 use App\Models\User;
+use App\Security\Amounts\AmountKeyRing;
 use App\Services\ResourcePermissions;
 use App\Settings\NotificationSettings;
 use Carbon\CarbonInterface;
@@ -20,6 +21,7 @@ use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Number;
 
 /**
@@ -48,6 +50,8 @@ use Illuminate\Support\Number;
 class ContributorTransaction extends Mailable implements ShouldBeEncrypted, ShouldQueue
 {
     use Queueable, RetriesDelivery, SerializesModels;
+
+    private ?int $deliveryRecipientId = null;
 
     /**
      * Create a new message instance.
@@ -139,7 +143,7 @@ class ContributorTransaction extends Mailable implements ShouldBeEncrypted, Shou
                 // Null when masked: the view renders no amount line at all,
                 // and the decrypted value never leaves this class until the
                 // view renders it.
-                'amountLabel' => $masked ? null : $this->formatAmount($transaction),
+                'amountLabel' => $masked ? null : $this->amountLabel(),
             ],
         );
     }
@@ -184,7 +188,12 @@ class ContributorTransaction extends Mailable implements ShouldBeEncrypted, Shou
                 : 'en',
         );
 
-        return parent::send($mailer);
+        $this->deliveryRecipientId = $recipient->id;
+        try {
+            return parent::send($mailer);
+        } finally {
+            $this->deliveryRecipientId = null;
+        }
     }
 
     /**
@@ -265,17 +274,25 @@ class ContributorTransaction extends Mailable implements ShouldBeEncrypted, Shou
      * The amount, positive (sign convention — docs/budget.md), formatted
      * with the ledger's profile currency regardless of budget coverage.
      */
-    private function formatAmount(Transaction $transaction): string
+    private function amountLabel(): ?string
     {
-        $profileId = Ledger::query()->whereKey($this->ledgerId)->value('profile_id');
+        return DB::transaction(function (): ?string {
+            $profile = FinancialProfile::query()
+                ->where('id', Ledger::query()->whereKey($this->ledgerId)->select('profile_id'))
+                ->sharedLock()->first();
+            $transaction = $this->transaction();
+            $recipient = $this->recipient();
+            if ($profile === null || $transaction?->envelope === null || $recipient === null
+                || ($this->deliveryRecipientId !== null && $recipient->id !== $this->deliveryRecipientId)
+                || $transaction->envelope->permissionFor($recipient) === ResourcePermissions::NONE) {
+                return null;
+            }
 
-        $currency = FinancialProfile::query()->whereKey($profileId)->value('currency');
+            app(AmountKeyRing::class)->forget($profile->id);
+            $amount = abs($transaction->amount);
 
-        return Number::currency(
-            abs((float) $transaction->amount),
-            is_string($currency) && $currency !== '' ? $currency : 'USD',
-            app()->getLocale(),
-            precision: 2,
-        ) ?: number_format(abs((float) $transaction->amount), 2);
+            return Number::currency($amount, $profile->currency, app()->getLocale(), precision: 2)
+                ?: number_format($amount, 2);
+        });
     }
 }

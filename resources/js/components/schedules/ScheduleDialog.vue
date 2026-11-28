@@ -57,6 +57,7 @@ const props = defineProps<{
     schedule: EnvelopeSchedule | null;
     /** The active financial profile's currency. */
     currency: string;
+    profileId: number;
 }>();
 
 const emit = defineEmits<(e: 'update:open', value: boolean) => void>();
@@ -148,6 +149,7 @@ const submit = () => {
     save.mutate(
         {
             envelopeId: props.envelope.id,
+            profileId: props.profileId,
             scheduleId: props.schedule?.id ?? null,
             input: toScheduleInput(draft.value),
         },

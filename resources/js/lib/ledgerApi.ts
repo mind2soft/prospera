@@ -36,10 +36,10 @@ export type PickerEnvelope = {
 
 export const ledgerApi = {
     list: (profileId: number): Promise<{ ledgers: Ledger[] }> =>
-        api(ledgers.index({ query: { profile_id: profileId } })),
+        api(ledgers.index({ query: { profile_id: profileId } }), { profileId }),
 
     create: (input: CreateLedgerInput): Promise<{ ledger: Ledger }> =>
-        api(ledgers.store(), { body: input }),
+        api(ledgers.store(), { body: input, profileId: input.profile_id }),
 
     destroy: (id: number): Promise<void> => api(ledgers.destroy(id)),
 
@@ -50,6 +50,7 @@ export const ledgerApi = {
 
     transactions: (
         id: number,
+        profileId: number,
         fromDate: string,
         toDate: string,
     ): Promise<{ transactions: Transaction[] }> =>
@@ -57,6 +58,7 @@ export const ledgerApi = {
             ledgerTransactions.index(id, {
                 query: { from_date: fromDate, to_date: toDate },
             }),
+            { profileId },
         ),
 
     addTransaction: (

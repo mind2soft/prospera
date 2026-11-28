@@ -12,6 +12,7 @@ use App\Models\FinancialProfile;
 use App\Models\Ledger;
 use App\Models\Transaction;
 use App\Models\User;
+use App\Security\Amounts\AmountKeyRing;
 use App\Services\ResourcePermissions;
 use App\Settings\NotificationSettings;
 use App\Support\Money;
@@ -23,6 +24,7 @@ use Illuminate\Mail\Mailable;
 use Illuminate\Mail\Mailables\Content;
 use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Number;
 
 /**
@@ -104,7 +106,7 @@ class EnvelopeLimitExceeded extends Mailable implements ShouldBeEncrypted, Shoul
      */
     public function content(): Content
     {
-        $totals = $this->totals();
+        $labels = $this->amountLabels();
 
         return new Content(
             text: 'mail.envelope-limit-exceeded',
@@ -119,9 +121,9 @@ class EnvelopeLimitExceeded extends Mailable implements ShouldBeEncrypted, Shoul
                 // view then renders no amount line at all, and the
                 // decrypted values never leave this class until the view
                 // renders them.
-                'allocatedLabel' => $totals === null ? null : $this->formatAmount($totals['allocatedMinor']),
-                'spentLabel' => $totals === null ? null : $this->formatAmount($totals['spentMinor']),
-                'overLabel' => $totals === null ? null : $this->formatAmount($totals['overMinor']),
+                'allocatedLabel' => $labels['allocatedMinor'] ?? null,
+                'spentLabel' => $labels['spentMinor'] ?? null,
+                'overLabel' => $labels['overMinor'] ?? null,
             ],
         );
     }
@@ -306,17 +308,25 @@ class EnvelopeLimitExceeded extends Mailable implements ShouldBeEncrypted, Shoul
             : (string) FinancialProfile::query()->whereKey($profileId)->value('name');
     }
 
-    /**
-     * An amount in minor units, positive and formatted with the profile's
-     * currency per the recipient locale.
-     */
-    private function formatAmount(int $minorUnits): string
+    /** @return array<string, string> */
+    private function amountLabels(): array
     {
-        $currency = (string) FinancialProfile::query()
-            ->whereKey(Ledger::query()->whereKey($this->ledgerId)->value('profile_id'))
-            ->value('currency');
+        return DB::transaction(function (): array {
+            $profile = FinancialProfile::query()
+                ->where('id', Ledger::query()->whereKey($this->ledgerId)->select('profile_id'))
+                ->sharedLock()->first();
+            $recipient = User::find($this->recipientUserId);
+            if ($profile === null || $recipient === null || $this->permissionFor($recipient) === null) {
+                return [];
+            }
+            app(AmountKeyRing::class)->forget($profile->id);
 
-        return Number::currency(Money::fromMinorUnits(abs($minorUnits)), $currency ?: 'USD', app()->getLocale(), precision: 2)
-            ?: number_format(Money::fromMinorUnits(abs($minorUnits)), 2);
+            return array_map(static function (int $minorUnits) use ($profile): string {
+                $amount = Money::fromMinorUnits(abs($minorUnits));
+
+                return Number::currency($amount, $profile->currency, app()->getLocale(), precision: 2)
+                    ?: number_format($amount, 2);
+            }, $this->totals() ?? []);
+        });
     }
 }

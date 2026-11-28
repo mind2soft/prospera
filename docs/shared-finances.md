@@ -33,23 +33,44 @@ A profile has exactly **one owner**; other members are **collaborators**.
 Each profile has one currency for its budgets, ledgers, transactions and
 dashboard, even when it has no published budget. Choose it when creating a
 profile; members can see it in **Settings → Profiles**. The initial default is
-EUR in French and USD in English (and for unsupported locales). Currency is
-read-only on existing profiles until owner-initiated amount conversion is
-available ([#124](https://github.com/mind2soft/prospera/issues/124)).
+EUR in French and USD in English (and for unsupported locales).
+
+Only the owner can **Change currency**. The form shows `1 OLD → [rate] NEW`:
+the rate is the number of new units replacing one old unit, starts at `1`,
+and is never fetched from a market. The owner confirms before submitting.
+`0.83` converts 100 old units to 83 new units; `1` keeps numeric amounts
+unchanged. The owner may use this action even before adding any money data.
+One transaction converts all allocations, starting balances, transactions
+(including closed and pending-delete history), and this profile's schedule
+amounts. Exact decimal multiplication rounds ties away from zero, to whole
+units for allocations and balances and to minor units for transactions and
+schedules. A rounded zero is retained. Overflow, an invalid rate, or a failed
+decrypt or write leaves every value and the currency unchanged.
 
 The migration chooses the latest published budget's currency (by
 `published_at`, highest ID on ties), otherwise the newest budget by
 `created_at` (same tie-breaker), otherwise the owner's saved locale. It drops
 the budget currency column without changing any stored monetary values or
 schedule definitions. Previously mixed-currency budgets are thereafter shown
-in the chosen currency, not converted. Rolling back the schema gives each
-budget its profile's current currency; it cannot recover old disagreements.
+in the chosen currency, not converted. The follow-up schedule migration
+creates one encrypted amount per existing schedule/profile reference without
+changing numeric values, recurrence, or transaction provenance. Rolling back
+the schema cannot recover older currency disagreements or profile-specific
+schedule amounts. The follow-up migration refuses rollback after conversion
+or if a scoped amount differs from its template; use a fix-forward release.
 
 To prevent old browser tabs from saving amounts under their pre-migration
 currency, amount-bearing budget, ledger, transaction and schedule writes
 require the current `X-Prospera-Finance-Version: 1` request header. The new
-client sends it automatically; missing or stale versions receive `428` and
-must reload before retrying. This does not replace authorization or CSRF checks.
+client sends it automatically. After a profile converts, amount writes also
+require `X-Prospera-Currency-Revision: <profile-id>:<revision>`, as do scoped
+reads that return amounts. The server checks it under the same lock that keeps
+the response's amounts on one side of a conversion; missing or stale values
+receive `428` before money is returned. The conversion endpoint uses the profile's expected revision and
+rejects stale submissions (`409`), including an attempted replay. The client
+reloads after a conversion, or when a profile refresh detects a new revision,
+so cached amounts and new currency labels aren't deliberately mixed. Neither
+header replaces authorization or CSRF checks.
 
 ## Invites
 

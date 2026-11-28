@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\Profile\ConvertProfileCurrencyRequest;
 use App\Http\Requests\Profile\StoreFinancialProfileRequest;
 use App\Http\Requests\Profile\UpdateFinancialProfileRequest;
 use App\Http\Requests\Sharing\TransferOwnershipRequest;
@@ -11,7 +12,9 @@ use App\Models\Budget;
 use App\Models\FinancialProfile;
 use App\Models\Ledger;
 use App\Models\User;
+use App\Services\ConvertProfileCurrency;
 use App\Services\ResourcePermissionService;
+use App\Support\CurrencyConversionRate;
 use App\Support\ProfileCurrency;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -95,8 +98,14 @@ class FinancialProfileController extends Controller
      */
     public function update(UpdateFinancialProfileRequest $request, FinancialProfile $profile): JsonResponse
     {
-        $profile->update($request->validated());
         $user = $this->currentUser($request);
+        $profile = DB::transaction(function () use ($request, $profile): FinancialProfile {
+            $locked = FinancialProfile::query()->whereKey($profile->id)->lockForUpdate()->firstOrFail();
+            $this->authorize('update', $locked);
+            $locked->update($request->validated());
+
+            return $locked;
+        }, attempts: 3);
 
         return response()->json([
             'profile' => $this->serialize(
@@ -126,6 +135,20 @@ class FinancialProfileController extends Controller
                 $profile->isDefaultFor($user),
             ),
         ]);
+    }
+
+    public function convertCurrency(ConvertProfileCurrencyRequest $request, FinancialProfile $profile, ConvertProfileCurrency $conversion): JsonResponse
+    {
+        $user = $this->currentUser($request);
+        $converted = $conversion->handle(
+            $user,
+            $profile->id,
+            $request->string('currency')->toString(),
+            $request->integer('currency_revision'),
+            new CurrencyConversionRate($request->string('rate')->toString()),
+        );
+
+        return response()->json(['profile' => $this->serialize($converted, true, $converted->isDefaultFor($user))]);
     }
 
     /**
@@ -280,6 +303,7 @@ class FinancialProfileController extends Controller
             'id' => $profile->id,
             'name' => $profile->name,
             'currency' => $profile->currency,
+            'currency_revision' => $profile->currency_revision ?? 0,
             'is_owner' => $isOwner,
             'is_default' => $isDefault,
         ];

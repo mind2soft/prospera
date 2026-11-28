@@ -26,6 +26,8 @@ use App\Services\OnboardingProgress;
 use App\Services\ResourcePermissions;
 use App\Services\ResourcePermissionService;
 use App\Support\Money;
+use App\Support\ProfileCurrencyRevision;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
@@ -56,13 +58,18 @@ class LedgerController extends Controller
         $user = $this->currentUser($request);
 
         if ($request->filled('profile_id')) {
-            $this->authorizeProfileId((int) $request->query('profile_id'));
+            $profileId = (int) $request->query('profile_id');
+            $this->authorizeProfileId($profileId);
 
-            $query = Ledger::query()->where('profile_id', (int) $request->query('profile_id'));
-        } else {
-            $query = Ledger::query()->visibleTo($user);
+            return ProfileCurrencyRevision::snapshot($request, $profileId, fn () => $this->ledgerIndexResponse(Ledger::query()->where('profile_id', $profileId), $user));
         }
 
+        return $this->ledgerIndexResponse(Ledger::query()->visibleTo($user), $user);
+    }
+
+    /** @param Builder<Ledger> $query */
+    private function ledgerIndexResponse(Builder $query, User $user): JsonResponse
+    {
         // Only the caller's share row resolves their permission.
         $ledgers = $query
             ->with(['permissions' => fn ($query) => $query->where('user_id', $user->id)])
@@ -95,11 +102,12 @@ class LedgerController extends Controller
             ]);
         }
 
-        $ledger = DB::transaction(function () use ($user, $profile, $validated): Ledger {
+        $ledger = DB::transaction(function () use ($request, $user, $profile, $validated): Ledger {
             // Serialize key selection with rotation/pruning before preparing
             // the INSERT ciphertext; waiting at the later FK check is too late.
             $lockedProfile = FinancialProfile::query()->whereKey($profile->id)->sharedLock()->firstOrFail();
             $this->authorize('manage', $lockedProfile);
+            ProfileCurrencyRevision::check($request, $lockedProfile);
             app(AmountKeyRing::class)->forget($lockedProfile->id);
 
             $ledger = Ledger::create([
@@ -156,8 +164,9 @@ class LedgerController extends Controller
         $this->authorize('update', $ledger);
         $user = $this->currentUser($request);
 
-        $locked = DB::transaction(function () use ($ledger): Ledger {
+        $locked = DB::transaction(function () use ($request, $ledger): Ledger {
             $locked = $this->lockLedger($ledger->id);
+            ProfileCurrencyRevision::checkForProfileId($request, $locked->profile_id);
 
             $locked->update(['closed_at' => now()]);
 
@@ -178,8 +187,9 @@ class LedgerController extends Controller
         $this->authorize('update', $ledger);
         $user = $this->currentUser($request);
 
-        $locked = DB::transaction(function () use ($ledger): Ledger {
+        $locked = DB::transaction(function () use ($request, $ledger): Ledger {
             $locked = $this->lockLedger($ledger->id);
+            ProfileCurrencyRevision::checkForProfileId($request, $locked->profile_id);
 
             $locked->update(['closed_at' => null]);
 
@@ -208,6 +218,11 @@ class LedgerController extends Controller
 
         $user = $this->currentUser($request);
 
+        return ProfileCurrencyRevision::snapshot($request, $ledger->profile_id, fn () => $this->transactionReport($ledger, $user, $from, $to));
+    }
+
+    private function transactionReport(Ledger $ledger, User $user, Carbon $from, Carbon $to): JsonResponse
+    {
         // The ledger's profile is known: no lookup query when decrypting.
         app(AmountKeyRing::class)->rememberLedgerProfiles([$ledger->id], $ledger->profile_id);
 
@@ -459,13 +474,14 @@ class LedgerController extends Controller
             ]);
         }
 
-        $transaction = DB::transaction(function () use ($user, $ledger, $envelope, $validated, $eventAt, $note): Transaction {
+        $transaction = DB::transaction(function () use ($request, $user, $ledger, $envelope, $validated, $eventAt, $note): Transaction {
             // The ledger's read-only state is re-read under the ledger's
             // serialization lock: the route-bound model is only an
             // authorization entry point, and a close committed in the
             // meantime must win over this write (docs/ledger.md).
             $lockedLedger = $this->lockLedger($ledger->id);
             $this->ensureOpen($lockedLedger);
+            ProfileCurrencyRevision::checkForProfileId($request, $lockedLedger->profile_id);
 
             // The sign comes from the direction read under a shared lock, so
             // a concurrent direction change (blocked once the envelope is
@@ -601,7 +617,7 @@ class LedgerController extends Controller
          * @var Collection<int, Transaction> $updated
          */
         [$outcomes, $updated] = DB::transaction(
-            function () use ($user, $ledger, $ids, $replacementId, $eventAt, $hasAmount, $amount, $note, $hasNote, $clearNote, $coMemberIds): array {
+            function () use ($request, $user, $ledger, $ids, $replacementId, $eventAt, $hasAmount, $amount, $note, $hasNote, $clearNote, $coMemberIds): array {
                 // The ledger's serialization lock first, then envelopes,
                 // then transaction rows — the documented lock order
                 // (docs/ledger.md). Holding it also makes the snapshot
@@ -609,6 +625,7 @@ class LedgerController extends Controller
                 // transaction.
                 $lockedLedger = $this->lockLedger($ledger->id);
                 $this->ensureOpen($lockedLedger);
+                ProfileCurrencyRevision::checkForProfileId($request, $lockedLedger->profile_id);
 
                 if ($eventAt !== null && ! $lockedLedger->acceptsEventDate($eventAt)) {
                     throw ValidationException::withMessages([
@@ -960,9 +977,10 @@ class LedgerController extends Controller
         ]);
         $note = is_string($validated['note']) ? trim($validated['note']) : null;
         $note = $note === '' ? null : $note;
-        $updated = DB::transaction(function () use ($transaction, $note, $user): Transaction {
+        $updated = DB::transaction(function () use ($request, $transaction, $note, $user): Transaction {
             $ledger = $this->lockLedger($transaction->ledger_id);
             $this->ensureOpen($ledger);
+            ProfileCurrencyRevision::checkForProfileId($request, $ledger->profile_id);
 
             // Lock in the documented ledger → envelope → transaction order,
             // and recheck note visibility against the current envelope grant.

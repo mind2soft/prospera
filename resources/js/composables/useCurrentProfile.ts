@@ -1,5 +1,6 @@
 import { computed, ref, watch } from 'vue';
 import { useProfiles } from '@/composables/profileQueries';
+import { selectFinanceProfile } from '@/lib/api';
 import type { FinancialProfile } from '@/types';
 
 const STORAGE_KEY = 'prospera.current_profile_id';
@@ -56,6 +57,7 @@ export function useCurrentProfile() {
 
                 if (next !== selectedId.value) {
                     selectedId.value = next;
+                    selectFinanceProfile(next);
                     writeStoredId(next);
                 }
             },
@@ -72,6 +74,7 @@ export function useCurrentProfile() {
             return;
         }
         selectedId.value = id;
+        selectFinanceProfile(id);
         writeStoredId(id);
     };
 

@@ -79,6 +79,8 @@ type ApiMethod = 'get' | 'post' | 'patch' | 'put' | 'delete';
 type ApiOptions = {
     body?: unknown;
     signal?: AbortSignal;
+    /** Override the selected profile when the target is already explicit. */
+    profileId?: number;
     /**
      * The request may outlive the page (an autosave flushed on `pagehide`).
      * It is sent as a `keepalive` request when its body fits the browser's
@@ -100,6 +102,34 @@ const keepaliveBudget = createKeepaliveBudget();
 // Compiled into the client so an already-open old tab cannot negotiate its
 // way into a write without actually reloading the financial interface.
 const financeWriteHeaders = { 'X-Prospera-Finance-Version': '1' } as const;
+
+const currencyRevisions = new Map<number, number>();
+let selectedFinanceProfile: number | null = null;
+let reloadingFinancialData = false;
+
+export function selectFinanceProfile(id: number | null): void {
+    selectedFinanceProfile = id;
+}
+
+export function reloadFinancialData(): void {
+    if (!reloadingFinancialData) {
+        reloadingFinancialData = true;
+        window.location.reload();
+    }
+}
+
+/** Never advance the write token in a tab still holding old-currency forms. */
+export function rememberCurrencyRevision(
+    id: number,
+    revision: number,
+): boolean {
+    const known = currencyRevisions.get(id);
+    if (known !== undefined) {
+        return known === revision;
+    }
+    currencyRevisions.set(id, revision);
+    return true;
+}
 
 /**
  * Calls a JSON endpoint. The target is a generated Wayfinder route
@@ -128,6 +158,15 @@ export async function api<T>(
         Accept: 'application/json',
         ...(method === 'GET' ? {} : financeWriteHeaders),
     };
+    const profileId =
+        options.profileId ?? (method === 'GET' ? null : selectedFinanceProfile);
+    if (profileId !== null) {
+        const revision = currencyRevisions.get(profileId);
+        if (revision !== undefined) {
+            headers['X-Prospera-Currency-Revision'] =
+                `${profileId}:${revision}`;
+        }
+    }
     if (body !== undefined) {
         headers['Content-Type'] = 'application/json';
     }
@@ -179,7 +218,15 @@ export async function api<T>(
             const payload = (json ?? {}) as {
                 message?: string;
                 errors?: Record<string, string[]>;
+                code?: string;
             };
+            if (
+                method === 'GET' &&
+                response.status === 428 &&
+                payload.code === 'profile_currency_changed'
+            ) {
+                reloadFinancialData();
+            }
             const message =
                 typeof payload.message === 'string'
                     ? payload.message.trim()

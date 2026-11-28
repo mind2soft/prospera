@@ -52,5 +52,6 @@ export const dashboardApi = {
                 { profile: profileId, widget: widgetId },
                 { query: { timezone: browserTimeZone() } },
             ),
+            { profileId },
         ),
 };

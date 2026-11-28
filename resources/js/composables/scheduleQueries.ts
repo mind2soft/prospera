@@ -12,18 +12,28 @@ import { type ScheduleInput, scheduleApi } from '@/lib/scheduleApi';
 import type { EnvelopeSchedule } from '@/types';
 
 export const scheduleKeys = {
-    list: (envelopeId: number) =>
+    envelope: (envelopeId: number) =>
         [...envelopeKeys.all, 'schedules', envelopeId] as const,
+    list: (envelopeId: number, profileId: number) =>
+        [...scheduleKeys.envelope(envelopeId), profileId] as const,
 };
 
 /** The envelope's schedules — owner only (docs/scheduled-transactions.md). */
 export function useEnvelopeSchedules(
     envelopeId: MaybeRefOrGetter<number | null>,
+    profileId: MaybeRefOrGetter<number | null>,
 ) {
     return useQuery({
-        queryKey: computed(() => scheduleKeys.list(toValue(envelopeId) ?? 0)),
-        queryFn: () => scheduleApi.list(toValue(envelopeId) ?? 0),
-        enabled: computed(() => toValue(envelopeId) !== null),
+        queryKey: computed(() =>
+            scheduleKeys.list(
+                toValue(envelopeId) ?? 0,
+                toValue(profileId) ?? 0,
+            ),
+        ),
+        queryFn: ({ queryKey }) => scheduleApi.list(queryKey[2], queryKey[3]),
+        enabled: computed(
+            () => toValue(envelopeId) !== null && toValue(profileId) !== null,
+        ),
     });
 }
 
@@ -37,7 +47,7 @@ function useInvalidateSchedules() {
 
     return (envelopeId: number): void => {
         void queryClient.invalidateQueries({
-            queryKey: scheduleKeys.list(envelopeId),
+            queryKey: scheduleKeys.envelope(envelopeId),
         });
         invalidateLedgerTransactions(queryClient);
         invalidateDashboardData(queryClient);
@@ -50,16 +60,18 @@ export function useSaveSchedule() {
     return useMutation({
         mutationFn: ({
             envelopeId,
+            profileId,
             scheduleId,
             input,
         }: {
             envelopeId: number;
+            profileId: number;
             scheduleId: number | null;
             input: ScheduleInput;
         }) =>
             scheduleId === null
-                ? scheduleApi.create(envelopeId, input)
-                : scheduleApi.update(envelopeId, scheduleId, input),
+                ? scheduleApi.create(envelopeId, profileId, input)
+                : scheduleApi.update(envelopeId, scheduleId, profileId, input),
         onSuccess: (_data, { envelopeId }) => invalidate(envelopeId),
     });
 }
@@ -70,15 +82,17 @@ export function useDeleteSchedule() {
     return useOptimisticMutation({
         mutationFn: ({
             envelopeId,
+            profileId: _profileId,
             scheduleId,
         }: {
             envelopeId: number;
+            profileId: number;
             scheduleId: number;
         }) => scheduleApi.destroy(envelopeId, scheduleId),
         optimistic: {
-            targets: ({ envelopeId, scheduleId }) => [
+            targets: ({ envelopeId, profileId, scheduleId }) => [
                 {
-                    queryKey: scheduleKeys.list(envelopeId),
+                    queryKey: scheduleKeys.list(envelopeId, profileId),
                     update: (previous: EnvelopeSchedule[] | undefined) =>
                         previous === undefined
                             ? undefined

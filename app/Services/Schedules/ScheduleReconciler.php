@@ -10,6 +10,7 @@ use App\Models\BudgetEnvelope;
 use App\Models\Envelope;
 use App\Models\EnvelopeSchedule;
 use App\Models\Ledger;
+use App\Models\ProfileScheduleAmount;
 use App\Models\Transaction;
 use App\Security\Amounts\AmountContext;
 use App\Security\Amounts\AmountKeyRing;
@@ -261,6 +262,10 @@ final class ScheduleReconciler
             ->get()
             ->groupBy('envelope_id');
 
+        $scheduleIds = $schedules->flatten(1)->map(fn (EnvelopeSchedule $schedule): int => $schedule->id);
+        $scopedAmounts = ProfileScheduleAmount::query()->where('profile_id', $ledger->profile_id)
+            ->whereIn('schedule_id', $scheduleIds)->get()->keyBy('schedule_id');
+
         $expected = [];
 
         foreach ($coverage as $month => $monthEnvelopeIds) {
@@ -280,7 +285,7 @@ final class ScheduleReconciler
                             'envelope_id' => $envelopeId,
                             'schedule_id' => $schedule->id,
                             'date' => CarbonImmutable::parse($date)->startOfDay(),
-                            'amount' => $schedule->amount,
+                            'amount' => $scopedAmounts->get($schedule->id)->amount ?? $schedule->amount,
                         ];
                     }
                 }
