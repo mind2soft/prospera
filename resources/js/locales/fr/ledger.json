@@ -42,12 +42,10 @@
         },
         "permissionNotice": "Vous n'avez pas la permission d'enregistrer des transactions dans ce grand livre.",
         "newTransaction": {
-            "title": "Nouvelle transaction",
-            "description": "Choisissez une enveloppe et saisissez un montant positif. L’enveloppe détermine s’il s’agit d’un revenu ou d’une dépense."
+            "title": "Nouvelle transaction"
         },
         "editTransaction": {
-            "title": "Modifier les transactions sélectionnées",
-            "description": "Les modifications s’appliquent à toutes les lignes sélectionnées. Laissez un champ vide ou inchangé pour conserver ses valeurs d’origine."
+            "title": "Modifier les transactions sélectionnées"
         },
         "selection": {
             "count": "Aucune transaction sélectionnée | {count} transaction sélectionnée | {count} transactions sélectionnées",
@@ -114,11 +112,9 @@
             "update": "Mettre à jour",
             "clearNotes": "Effacer les notes des transactions sélectionnées",
             "mixed": "Valeurs différentes",
-            "mixedDate": "Dates différentes. Choisissez une date pour les remplacer.",
             "dateInvalid": "Choisissez une date comprise dans la période du grand livre.",
             "amountInvalid": "Saisissez un montant positif avec au plus deux décimales.",
             "inCurrency": "({currency})",
-            "eventDateHint": "La date ne change pas le mois affiché ci-dessous.",
             "hint": "Choisissez une enveloppe, saisissez un montant positif et sélectionnez une date comprise dans la période du grand livre."
         },
         "direction": {

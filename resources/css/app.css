@@ -115,6 +115,14 @@
         @apply bg-background text-foreground;
         @apply font-sans;
     }
+
+    /* The browser draws the date picker icon and popup using this scheme. */
+    input[type="date"] {
+        color-scheme: light;
+    }
+    .dark input[type="date"] {
+        color-scheme: dark;
+    }
 }
 
 :root {

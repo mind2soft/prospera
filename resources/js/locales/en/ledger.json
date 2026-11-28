@@ -42,12 +42,10 @@
         },
         "permissionNotice": "You don't have permission to record transactions in this ledger.",
         "newTransaction": {
-            "title": "New transaction",
-            "description": "Choose an envelope and enter a positive amount. The envelope determines whether it’s income or an expense."
+            "title": "New transaction"
         },
         "editTransaction": {
-            "title": "Update selected transactions",
-            "description": "Changes apply to every selected row. Leave fields blank or unchanged to keep their original values."
+            "title": "Update selected transactions"
         },
         "selection": {
             "count": "No transactions selected | {count} transaction selected | {count} transactions selected",
@@ -114,11 +112,9 @@
             "update": "Update",
             "clearNotes": "Clear notes on selected transactions",
             "mixed": "Mixed values",
-            "mixedDate": "Mixed dates. Choose a date to replace them.",
             "dateInvalid": "Choose a date within this ledger’s period.",
             "amountInvalid": "Enter a positive amount with up to two decimal places.",
             "inCurrency": "({currency})",
-            "eventDateHint": "The date does not change the month shown below.",
             "hint": "Choose an envelope, enter a positive amount and select a date within the ledger’s period."
         },
         "direction": {

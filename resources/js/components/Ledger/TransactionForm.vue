@@ -248,30 +248,22 @@ defineExpose({
                     :disabled="pending"
                     :required="!updating"
                     data-testid="event-date"
-                    aria-describedby="transaction-date-hint"
+                    :aria-describedby="
+                        draft.date && !validDate
+                            ? 'transaction-date-error'
+                            : undefined
+                    "
                     :aria-invalid="!!draft.date && !validDate"
                     @update:model-value="
                         (value) => (draft.date = String(value))
                     "
                 />
                 <p
-                    id="transaction-date-hint"
-                    class="text-sm"
-                    :class="
-                        draft.date && !validDate
-                            ? 'text-destructive'
-                            : 'text-muted-foreground'
-                    "
+                    v-if="draft.date && !validDate"
+                    id="transaction-date-error"
+                    class="text-sm text-destructive"
                 >
-                    {{
-                        $t(
-                            draft.date && !validDate
-                                ? 'ledger.form.dateInvalid'
-                                : updating && baseline.date === null
-                                  ? 'ledger.form.mixedDate'
-                                  : 'ledger.form.eventDateHint',
-                        )
-                    }}
+                    {{ $t('ledger.form.dateInvalid') }}
                 </p>
             </div>
         </div>
@@ -317,11 +309,7 @@ defineExpose({
                 :disabled="!valid || pending"
                 :aria-busy="pending"
                 :aria-describedby="
-                    !valid
-                        ? updating
-                            ? 'transaction-update-hint'
-                            : 'transaction-form-hint'
-                        : undefined
+                    !valid && !updating ? 'transaction-form-hint' : undefined
                 "
             >
                 <Spinner v-if="pending" aria-hidden="true" />
