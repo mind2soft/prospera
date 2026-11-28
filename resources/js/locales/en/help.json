@@ -3,15 +3,15 @@
         "common": {
             "readingTime": "{n} min read | {n} min read",
             "inThirtySeconds": "In 30 seconds",
-            "yourChallenge": "Your challenge",
-            "do": "Do",
-            "avoid": "Avoid",
+            "before": "Before you start",
+            "result": "What happens next",
+            "recovery": "If something doesn’t look right",
+            "yourChallenge": "Next action",
             "previous": "Previous",
             "next": "Next",
             "related": "Related:",
             "pager": "More guides",
-            "example": "Example",
-            "ownerCompletes": "The profile owner completes this step.",
+            "ownerCompletes": "The profile owner manages setup for this profile.",
             "backToStart": "Back to getting started",
             "gettingStarted": "Getting started",
             "guideOf": "Guide {n} of 4",
@@ -22,55 +22,33 @@
             "tooltip": "{guide} · {n} min",
             "dayOf": "Day {day} of {total}",
             "unlocksAfter": "Unlocks after step {step}",
-            "progressLabel": "Your progress:",
-            "onThisPage": "Sections"
+            "progressLabel": "Your progress:"
         },
         "envelopes": {
             "name": "Envelopes",
             "guideName": "Envelopes guide",
             "linkLabel": "Read the envelopes guide",
             "page": "Envelopes page",
-            "title": "Envelopes: give your money a home",
-            "promise": "Name where your money comes from and where it goes. Five minutes, no spreadsheets.",
+            "title": "Create income and expense envelopes",
+            "promise": "Set up categories for the money you receive and spend.",
             "badge": "You: {have} of {need} envelopes",
             "tldr": {
-                "a": "An envelope is a purpose for money: Paycheck, Rent, Groceries.",
-                "b": "Revenue envelopes fill up. Expense envelopes empty out.",
-                "c": "Start broad: 1 revenue + 3 expenses unlocks your ledger."
+                "a": "An envelope groups transactions for one purpose, such as groceries.",
+                "b": "Use Revenue for money coming in and Expense for money going out.",
+                "c": "The profile owner needs one revenue and three expense envelopes before creating a ledger."
             },
-            "sections": {
-                "what": {
-                    "title": "What's an envelope?",
-                    "body": "Each envelope is a label with a direction: money coming in or going out. Every transaction lands in one.",
-                    "caption": "Your paycheck flows into the envelopes you choose."
-                },
-                "starter": {
-                    "title": "A starter set that works",
-                    "body": "Pick four to begin. You can rename them later.",
-                    "caption": "Suggestions, grouped by direction."
-                },
-                "broad": {
-                    "title": "Start broad, refine later",
-                    "body": "Detail is earned. Split an envelope only when its number surprises you."
-                },
-                "yours": {
-                    "title": "Make it yours",
-                    "body": "Pick a colour to spot it at a glance on the {page}. Its direction is locked once it's used, so choose carefully.",
-                    "caption": "A colour and a direction for each envelope."
-                }
-            },
-            "dos": {
-                "a": "One “Groceries” for all food shopping",
-                "b": "One “Insurance” for home, car and life",
-                "c": "Add detail after a month of records"
-            },
-            "avoids": {
-                "a": "“Coffee” and “Lunch” on day one",
-                "b": "Thirty envelopes before your first transaction",
-                "c": "One envelope for both income and spending"
+            "tutorial": {
+                "before": "Check which profile you’re setting up. The checklist counts envelopes owned by that profile’s owner. An envelope shared with you doesn’t count toward your own setup.",
+                "title": "Add your first four envelopes",
+                "step1": "On Envelopes, choose New envelope. On an empty page, choose Create envelope instead.",
+                "step2": "Enter Paycheck as the name, choose Revenue, and pick a color or keep the default. Choose Create envelope.",
+                "step3": "Repeat for Groceries, Gas, and Restaurants. Choose Expense for each of these, even though you’ll enter positive amounts when recording purchases.",
+                "step4": "Keep categories broad where a single total is useful. For example, use Groceries for all grocery shopping instead of making one envelope per store.",
+                "result": "Paycheck appears under Revenue, and the other three under Expenses. When the owner has the required envelopes, they can create a ledger for the profile.",
+                "recovery": "If the name is already in use, check whether you can use the existing envelope. If you chose the wrong direction, edit the envelope before it’s used. If the direction is locked because the envelope is already in use, create a differently named envelope with the correct direction."
             },
             "challenge": {
-                "text": "Create 1 revenue and 3 expense envelopes.",
+                "text": "Create one revenue and three expense envelopes, counting the ones you already own.",
                 "cta": "Create my envelopes",
                 "done": "Your envelopes are ready."
             }
@@ -80,67 +58,29 @@
             "guideName": "Ledgers guide",
             "linkLabel": "Read the ledgers guide",
             "page": "Ledger page",
-            "title": "Ledgers: set your finish line",
-            "promise": "A ledger is a commitment: where you start, when you finish, and the result you're aiming for.",
+            "title": "Open a ledger for a period",
+            "promise": "Choose the dates and starting balance for a record of your transactions.",
             "badgeReady": "Ready to open",
             "tldr": {
-                "a": "Choose a starting balance, an opening month and a closing month.",
-                "b": "At closing, break even, or better, finish ahead.",
-                "c": "Keep every ledger the same length. 12 months is typical."
+                "a": "Choose a starting month, ending month, name, and starting balance.",
+                "b": "The ledger accepts dates from the first day of the start month to the last day of the end month.",
+                "c": "A budget isn’t required to open a ledger or record a transaction."
             },
-            "sections": {
-                "goal": {
-                    "title": "Your ledger is a goal",
-                    "body": "It records everything that comes in and goes out between two dates, on the {page}. The closing date is your finish line.",
-                    "caption": "Start, then close. Ending above the dotted line means you got ahead."
-                },
-                "recipe": {
-                    "title": "Three choices to open one",
-                    "caption": "What the create dialog asks for.",
-                    "balance": {
-                        "term": "Starting balance:",
-                        "text": "what you have today, as cash, or as debt if you owe."
-                    },
-                    "opening": {
-                        "term": "Opening month:",
-                        "text": "usually this month, or January."
-                    },
-                    "closing": {
-                        "term": "Closing month:",
-                        "text": "12 months later is typical. Shorter works if you keep it consistent."
-                    }
-                },
-                "example": {
-                    "title": "Example",
-                    "caption": "Example: a calendar-year ledger.",
-                    "opens": "Opens {date}",
-                    "closes": "Closes {date}",
-                    "start": "Start",
-                    "close": "Close",
-                    "ahead": "Ahead by {amount}",
-                    "periodLabel": "Example ledger period, {from} to {to}"
-                },
-                "win": {
-                    "title": "Win the period"
-                }
+            "tutorial": {
+                "before": "Only the profile owner can create a ledger. Set up at least one revenue and three expense envelopes first. The example below uses a fictional CAD profile; use your own period and balance.",
+                "title": "Create your first ledger",
+                "step1": "Open Ledger and choose Create ledger. If an open ledger already covers your dates, select it instead.",
+                "step2": "Set Starting date to {opening} and End date to {closing} for this example. Choose a name you’ll recognize in the ledger list, or keep the suggested name.",
+                "step3": "For a positive starting balance of {balance} CAD, enter the amount as a whole number, without a sign or currency symbol, and set Balance type to Cash. For a negative starting balance, choose Debt and still enter a positive number. If you start at zero, enter 0.",
+                "step4": "Choose Create ledger. The new ledger opens and is ready for entries if you have an envelope you can record against.",
+                "result": "Both boundary dates are included. They control which transaction dates the ledger accepts, not which dates the Dashboard totals include. The Dashboard has its own reporting periods.",
+                "recovery": "If an entry date is outside this ledger, select a ledger covering the date. To start a new period after a closed ledger, the profile owner can choose Create next ledger in Ledger actions. Its start date is fixed to the day after that ledger ends. If creation is unavailable, check the selected profile and its setup checklist. Reaching the end date doesn’t close a ledger automatically."
             },
-            "dos": {
-                "a": "Close it when the period ends",
-                "b": "Open the next one the same length",
-                "c": "Aim for revenue ≥ expenses"
-            },
-            "avoids": {
-                "a": "Comparing a 3-month and a 12-month ledger",
-                "b": "Leaving a finished period open",
-                "c": "Expecting entries outside its dates to be accepted"
-            },
-            "unlockNote": "Your ledger unlocks after 1 revenue and 3 expense envelopes.",
-            "unlockLink": "Read the envelopes guide",
             "challenge": {
-                "text": "Open a 12-month ledger today.",
+                "text": "Open a ledger for the period you want to record.",
                 "cta": "Open my ledger",
                 "lockedCta": "Create my envelopes",
-                "done": "Your ledger is open."
+                "done": "You already have a ledger. Next, learn how to record a transaction."
             }
         },
         "transactions": {
@@ -148,55 +88,32 @@
             "guideName": "Transactions guide",
             "linkLabel": "Read the transactions guide",
             "page": "Ledger page",
-            "title": "Transactions: draw your financial portrait",
-            "promise": "Every deposit and payment is a brushstroke. After 30 days, the picture tells you the truth.",
+            "title": "Record or correct a transaction",
+            "promise": "Enter a purchase or deposit, find it in the ledger, and update it if needed.",
             "tldr": {
-                "a": "A transaction is one real movement of money: date, envelope, amount.",
-                "b": "Enter amounts as positive. The envelope decides in or out.",
-                "c": "30 days, with every envelope used once, unlocks your first budget."
+                "a": "Choose an envelope, enter a positive amount, and set the event date.",
+                "b": "The envelope determines whether the entry is income or spending.",
+                "c": "Find the saved entry in the month of its event date."
             },
-            "sections": {
-                "flow": {
-                    "title": "In, out, recorded",
-                    "body": "Knowing where money comes from and where it goes is the start of deciding.",
-                    "caption": "Money in, money out, one record."
-                },
-                "record": {
-                    "title": "How to record one",
-                    "body": "Use the form on the {page}.",
-                    "caption": "Example",
-                    "steps": {
-                        "a": "Pick the date",
-                        "b": "Choose the envelope",
-                        "c": "Enter the amount"
-                    },
-                    "date": "Date",
-                    "envelope": "Envelope",
-                    "amount": "Amount"
-                },
-                "habit": {
-                    "title": "Make it a habit",
-                    "body": "Record the same day: receipts fade fast. Choose a moment: after dinner, on the bus.",
-                    "caption": "The clock starts with your first entry. Back-dated receipts are welcome, but they don't shorten it."
-                }
-            },
-            "dos": {
-                "a": "Record income too, not only spending",
-                "b": "Give every envelope at least one transaction",
-                "c": "Fix a mistake by deleting and re-entering it"
-            },
-            "avoids": {
-                "a": "Rounding everything",
-                "b": "Waiting until the end of the month",
-                "c": "Skipping small purchases"
+            "tutorial": {
+                "before": "Select an open ledger. You need owner or contributor access to the ledger and to the envelope you want to use. You don’t need a budget.",
+                "title": "Record a purchase or a deposit",
+                "step1": "In Ledger, find New transaction. If you’ve selected rows for editing, clear the selection first.",
+                "step2": "Choose an Envelope. For the examples below, use Groceries or Gas for a purchase and Paycheck for a deposit.",
+                "step3": "Enter the Amount as a positive number with up to two decimal places. Use Event date to choose the date on the receipt or deposit, within the ledger’s date range.",
+                "step4": "Add a note if helpful, then choose Add. Use your own dates and amounts rather than entering the examples into your records.",
+                "example": "Example entries for May in the sample CAD ledger",
+                "date": "Date",
+                "result": "The table shows spending as negative and income as positive when you can see the amounts. Use the displayed month buttons to find an entry saved for a different month; entering an event date doesn’t switch the table to that month.",
+                "recovery": "To correct an eligible entry, check its row, change the fields in the form, then choose Update. If you can’t select a row, check whether the ledger is closed, the entry is scheduled, or your access is restricted. A hidden amount is not zero."
             },
             "challenge": {
-                "first": "Record your first transaction and start the clock.",
+                "first": "On this profile, record a transaction in one of your own envelopes to start the 30-day wait for your first budget.",
                 "progress": "Day {day} of 30. {n} envelope still waiting for a transaction. | Day {day} of 30. {n} envelopes still waiting for a transaction.",
                 "allCovered": "Day {day} of 30. Every envelope has a transaction.",
                 "cta": "Record a transaction",
                 "noLedger": "Open my ledger",
-                "done": "Your 30 days are done."
+                "done": "You’ve completed this setup step."
             }
         },
         "budgets": {
@@ -204,66 +121,34 @@
             "guideName": "Budgets guide",
             "linkLabel": "Read the budgets guide",
             "page": "Budget page",
-            "title": "Budgets: plan the month you want",
-            "promise": "Your transactions show what happened. Your budget decides what happens next.",
+            "title": "Review and publish a monthly budget",
+            "promise": "Turn recent transactions into an editable plan, then compare that plan with spending.",
             "tldr": {
-                "a": "A budget is a monthly goal for each envelope.",
-                "b": "Your first draft is pre-filled from your last 30 days: a starting point, not a verdict.",
-                "c": "Adjust it, publish it for this month, revise when life changes."
+                "a": "The first draft starts with recent transactions. It isn’t a forecast.",
+                "b": "Check each planned amount before publishing for the current month.",
+                "c": "In the ledger, Remaining compares the month’s transactions with the published plan."
             },
-            "sections": {
-                "plan": {
-                    "title": "From portrait to plan",
-                    "body": "Look at what happened, then choose one thing to change.",
-                    "caption": "Example: plan versus spending.",
-                    "planned": "Plan {amount}",
-                    "spent": "Spent {amount}",
-                    "leftOver": "Left over {amount}",
-                    "over": "Over by {amount}"
-                },
-                "draft": {
-                    "title": "Your first draft, explained",
-                    "body": "Create it on the {page} once it unlocks.",
-                    "steps": {
-                        "a": "Last 30 days",
-                        "b": "Draft",
-                        "c": "Publish"
-                    },
-                    "points": {
-                        "a": "Each envelope used in the last 30 days gets its net total",
-                        "b": "Amounts are rounded to whole units",
-                        "c": "Review every line before you publish"
-                    }
-                },
-                "tune": {
-                    "title": "Fine-tune toward prosperity"
-                },
-                "unlock": {
-                    "title": "When does it unlock?",
-                    "body": "After 30 days of history and a transaction in every envelope."
-                }
-            },
-            "examples": {
-                "groceries": "Groceries",
-                "gas": "Gas",
-                "restaurants": "Restaurants"
-            },
-            "dos": {
-                "a": "Change one envelope at a time",
-                "b": "Plan savings first, like a bill",
-                "c": "Create a revision when plans change"
-            },
-            "avoids": {
-                "a": "Cutting everything at once",
-                "b": "Treating a surprise bill as failure",
-                "c": "Publishing without a review"
+            "tutorial": {
+                "before": "The first budget is available to the profile owner after 30 days have elapsed since the first transaction was recorded in one of their envelopes on this profile, and every envelope they own has at least one transaction in the profile. Backdating entries doesn’t shorten the wait.",
+                "title": "Create and review the draft",
+                "step1": "On Budget, choose Create my first budget (or Create budget if setup is already complete), then Create draft. If a draft already exists, select it from the list instead.",
+                "step2": "Review the amounts. For the first draft, Prospera totals transactions by envelope using event dates in the past 30 days, rounds each total to a whole unit, and marks those amounts Variable. Envelopes with no activity in that window aren’t prefilled.",
+                "step3": "Check the planned income and expenses. In this CAD example, enter whole amounts: {groceries} for Groceries, {gas} for Gas, and {restaurants} for Restaurants. Add an envelope if it’s missing. The Budget page’s Left to spend is based on planned amounts, not actual transactions.",
+                "step4": "When the draft is ready, choose Publish and check the month in the confirmation. Publishing makes it read-only for the current month in your time zone. If that month already has a published budget, this one replaces it.",
+                "result": "A draft doesn’t change the ledger’s allocations. After publishing, view that month in the ledger. The Remaining column compares published allocations with the month’s transactions in the displayed ledger. A dash can mean no allocation or an amount you don’t have permission to see; it isn’t zero.",
+                "example": "Example · May spending compared with the published CAD plan",
+                "comparison": "Planned {planned}; spent {spent}.",
+                "under": "{amount} under plan.",
+                "over": "{amount} over plan.",
+                "at": "When spending equals the plan, the remaining amount is zero.",
+                "recovery": "If the first draft is unavailable, the profile owner can check setup progress and record any missing transactions. To revise a published plan, the profile owner can choose New Budget in Budget actions on that plan if there’s no draft already. Review the draft copy before publishing it for the current month."
             },
             "challenge": {
-                "ready": "Your first budget is unlocked. Make it yours.",
-                "notReady": "Unlocks around {date}.",
-                "notStarted": "Unlocks 30 days after your first transaction.",
-                "waitingEnvelopes": "Give every envelope a transaction to unlock it.",
-                "done": "Review this month's plan.",
+                "ready": "You can create your first draft.",
+                "notReady": "The 30-day wait ends around {date}. Check envelope coverage too.",
+                "notStarted": "On this profile, record a transaction in one of your own envelopes to start the 30-day wait.",
+                "waitingEnvelopes": "Record a transaction in each remaining envelope to unlock your first budget.",
+                "done": "Open Budget to review your draft or a published plan.",
                 "createCta": "Create my first budget",
                 "recordCta": "Record a transaction",
                 "openCta": "Open my budget"

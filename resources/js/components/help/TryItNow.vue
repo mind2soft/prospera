@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import type { GuideTopic } from '@/lib/helpGuides';
 
 /**
- * "Your challenge": the guide's one concrete next move, with live progress
+ * The guide's next action, with live progress
  * for the profile owner.
  */
 defineProps<{
@@ -33,8 +33,9 @@ defineProps<{
         </h2>
 
         <template v-if="readOnly">
-            <p class="text-base leading-7">{{ text }}</p>
-            <p class="text-sm">{{ $t('help.common.ownerCompletes') }}</p>
+            <p class="text-base leading-7">
+                {{ $t('help.common.ownerCompletes') }}
+            </p>
             <Button
                 variant="outline"
                 as-child

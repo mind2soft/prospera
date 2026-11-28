@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import EnvelopeChip from '@/components/EnvelopeChip.vue';
 import { useExampleMoney } from '@/composables/useExampleMoney';
 import { useLocale } from '@/composables/useLocale';
-import { EXAMPLE_COLORS, EXAMPLES } from '@/lib/helpGuides';
+import { EXAMPLES } from '@/lib/helpGuides';
 
 const { locale } = useLocale();
 const money = useExampleMoney();
@@ -11,22 +10,14 @@ const money = useExampleMoney();
 const rows = computed(() => {
     const format = new Intl.DateTimeFormat(locale.value, {
         day: 'numeric',
-        month: 'short',
+        month: 'long',
+        timeZone: 'UTC',
     });
-    const today = new Date();
     return EXAMPLES.transactions.map((row) => ({
         ...row,
-        name:
-            row.key === 'paycheck'
-                ? 'onboarding.starter.revenue.paycheck'
-                : `onboarding.starter.expense.${row.key}`,
-        color: EXAMPLE_COLORS[row.key],
+        name: `onboarding.starter.${row.direction}.${row.key}`,
         date: format.format(
-            new Date(
-                today.getFullYear(),
-                today.getMonth(),
-                today.getDate() - row.daysAgo,
-            ),
+            new Date(Date.UTC(EXAMPLES.year, EXAMPLES.month, row.day)),
         ),
     }));
 });
@@ -34,46 +25,37 @@ const rows = computed(() => {
 
 <template>
     <div class="overflow-hidden rounded-xl border bg-card">
-        <table class="w-full text-sm">
+        <table class="w-full table-fixed text-sm">
             <caption
                 class="border-b px-4 py-2 text-start text-xs font-medium text-muted-foreground uppercase"
             >
-                {{ $t('help.common.example') }}
+                {{ $t('help.transactions.tutorial.example') }}
             </caption>
-            <thead class="sr-only">
-                <tr>
-                    <th scope="col">
-                        {{ $t('help.transactions.sections.record.date') }}
+            <thead>
+                <tr class="border-b text-start">
+                    <th scope="col" class="p-2 text-start sm:px-4">
+                        {{ $t('help.transactions.tutorial.date') }}
                     </th>
-                    <th scope="col">
-                        {{ $t('help.transactions.sections.record.envelope') }}
+                    <th scope="col" class="p-2 text-start sm:px-4">
+                        {{ $t('ledger.form.envelope') }}
                     </th>
-                    <th scope="col">
-                        {{ $t('help.transactions.sections.record.amount') }}
+                    <th scope="col" class="p-2 text-end sm:px-4">
+                        {{ $t('ledger.form.amount') }}
                     </th>
                 </tr>
             </thead>
             <tbody class="divide-y">
                 <tr v-for="row in rows" :key="row.key">
-                    <td
-                        class="px-4 py-3 whitespace-nowrap text-muted-foreground tabular-nums"
-                    >
+                    <td class="p-2 text-muted-foreground tabular-nums sm:px-4">
                         {{ row.date }}
                     </td>
-                    <td class="px-4 py-3">
-                        <EnvelopeChip
-                            :name="$t(row.name)"
-                            :color="row.color"
-                            :direction="row.direction"
-                        />
+                    <td class="p-2 sm:px-4">
+                        {{ $t(row.name) }}
                     </td>
-                    <td
-                        class="px-4 py-3 text-end font-medium whitespace-nowrap tabular-nums"
-                    >
-                        <span class="font-currency"
-                            >{{ row.direction === 'revenue' ? '+' : '−' }}
-                            {{ money.format(row.amount) }}</span
-                        >
+                    <td class="p-2 text-end font-medium tabular-nums sm:px-4">
+                        <span class="font-currency">{{
+                            money.format(row.amount)
+                        }}</span>
                     </td>
                 </tr>
             </tbody>

@@ -93,14 +93,24 @@ or owner-only progress.
 
 ## Field guides
 
-Each guide (`resources/js/components/help/guides/`) follows one template: a
-hero with reading time and, for owners, a live status badge; an "In 30
-seconds" summary; two to four short sections, each with one figure; do/avoid
-advice; a "Your challenge" block with the owner's live progress and next
-action; previous/next links. Example amounts are fixed constants
-(`resources/js/lib/helpGuides.ts`), labelled "Example", and formatted in the
-active profile's currency when available, else the locale's example currency
-(`onboarding.example.currency`). Copy lives in `resources/js/locales/*/help.json`.
+Each guide has a summary, prerequisites, numbered steps, the expected result,
+and recovery guidance. `resources/js/components/help/TutorialBody.vue` renders
+these sections from the English and French `resources/js/locales/*/help.json`
+catalogs. The guide components keep the live next action, owner progress, and
+previous/next navigation independent of the instructions.
+
+The examples use a fictional CAD profile. The dates and amounts in
+`resources/js/lib/helpGuides.ts` are fixed; the active locale changes their
+formatting, not the currency or the dates. The transaction examples are part
+of the same sample month as the budget comparison, not the full transaction
+history. These examples are instructional, not account data or screenshots.
+
+When updating a guide, change both catalogs together. Check step labels against
+the product UI and check rules against [envelopes](envelope.md),
+[ledgers](ledger.md), or [budgets](budget.md), as appropriate. Run
+`npm run e2e -- help.spec.ts onboarding.spec.ts` to check the guides and live
+setup navigation. Issue [#128](https://github.com/mind2soft/prospera/issues/128)
+tracks the remaining screenshot capture and publishing workflow.
 
 ## Deep links
 
