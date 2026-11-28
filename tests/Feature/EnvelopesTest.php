@@ -180,7 +180,6 @@ class EnvelopesTest extends TestCase
         $envelope = $user->envelopes()->create(['name' => 'Salary', 'type' => 'revenue']);
         $budget = Budget::create([
             'profile_id' => $profile->id,
-            'currency' => 'CAD',
             'effective_year' => 0,
             'effective_month' => 0,
         ]);
@@ -201,7 +200,7 @@ class EnvelopesTest extends TestCase
         $profile = FinancialProfile::createOwnedBy($user, 'Home');
         $budgeted = $user->envelopes()->create(['name' => 'Rent', 'type' => 'expense']);
         $spent = $user->envelopes()->create(['name' => 'Food', 'type' => 'expense']);
-        Budget::create(['profile_id' => $profile->id, 'currency' => 'CAD', 'effective_year' => 0, 'effective_month' => 0])
+        Budget::create(['profile_id' => $profile->id, 'effective_year' => 0, 'effective_month' => 0])
             ->envelopes()->create(['envelope_id' => $budgeted->id, 'amount' => -100, 'type' => 'fixed']);
         Ledger::create([
             'profile_id' => $profile->id,

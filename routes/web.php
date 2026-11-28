@@ -12,6 +12,7 @@ use App\Http\Controllers\FinancialProfileInviteController;
 use App\Http\Controllers\LedgerController;
 use App\Http\Controllers\OnboardingController;
 use App\Http\Middleware\EnsureAccountHasProfile;
+use App\Http\Middleware\RequireFinanceWriteVersion;
 use App\Models\Budget;
 use App\Models\Envelope;
 use App\Models\Ledger;
@@ -126,13 +127,15 @@ Route::middleware(['auth', 'verified', EnsureAccountHasProfile::class])->group(f
 
         Route::prefix('budgets')->name('budgets.')->group(function () {
             Route::get('/', [BudgetController::class, 'index'])->name('index');
-            Route::post('/', [BudgetController::class, 'store'])->name('store');
             Route::get('{budget}', [BudgetController::class, 'show'])->name('show');
             Route::delete('{budget}', [BudgetController::class, 'destroy'])->name('destroy');
-            Route::post('{budget}/publish', [BudgetController::class, 'publish'])->name('publish');
-            Route::post('{budget}/clone', [BudgetController::class, 'clone'])->name('clone');
-            Route::post('{budget}/envelopes', [BudgetController::class, 'addEnvelope'])->name('envelopes.store');
-            Route::patch('{budget}/envelopes/{envelopeId}', [BudgetController::class, 'updateEnvelope'])->name('envelopes.update');
+            Route::middleware(RequireFinanceWriteVersion::class)->group(function () {
+                Route::post('/', [BudgetController::class, 'store'])->name('store');
+                Route::post('{budget}/publish', [BudgetController::class, 'publish'])->name('publish');
+                Route::post('{budget}/clone', [BudgetController::class, 'clone'])->name('clone');
+                Route::post('{budget}/envelopes', [BudgetController::class, 'addEnvelope'])->name('envelopes.store');
+                Route::patch('{budget}/envelopes/{envelopeId}', [BudgetController::class, 'updateEnvelope'])->name('envelopes.update');
+            });
             Route::delete('{budget}/envelopes/{envelopeId}', [BudgetController::class, 'removeEnvelope'])->name('envelopes.destroy');
             Route::get('{budget}/shares', [BudgetController::class, 'permissionsIndex'])->name('shares.index');
             Route::post('{budget}/shares', [BudgetController::class, 'addPermission'])->name('shares.store');
@@ -143,10 +146,12 @@ Route::middleware(['auth', 'verified', EnsureAccountHasProfile::class])->group(f
 
         Route::prefix('ledgers')->name('ledgers.')->group(function () {
             Route::get('/', [LedgerController::class, 'apiIndex'])->name('index');
-            Route::post('/', [LedgerController::class, 'store'])->name('store');
+            Route::middleware(RequireFinanceWriteVersion::class)->group(function () {
+                Route::post('/', [LedgerController::class, 'store'])->name('store');
+                Route::post('{ledger}/transactions', [LedgerController::class, 'addTransaction'])->name('transactions.store');
+                Route::patch('{ledger}/transactions/batch', [LedgerController::class, 'batchUpdateTransactions'])->name('transactions.batchUpdate');
+            });
             Route::get('{ledger}/transactions', [LedgerController::class, 'transactions'])->name('transactions.index');
-            Route::post('{ledger}/transactions', [LedgerController::class, 'addTransaction'])->name('transactions.store');
-            Route::patch('{ledger}/transactions/batch', [LedgerController::class, 'batchUpdateTransactions'])->name('transactions.batchUpdate');
             Route::get('{ledger}/transaction-notes', [LedgerController::class, 'transactionNoteSuggestions'])->name('transaction-notes.index');
             Route::post('{ledger}/close', [LedgerController::class, 'close'])->name('close');
             Route::post('{ledger}/reopen', [LedgerController::class, 'reopen'])->name('reopen');
@@ -162,8 +167,10 @@ Route::middleware(['auth', 'verified', EnsureAccountHasProfile::class])->group(f
             Route::get('/', [EnvelopeController::class, 'apiIndex'])->name('index');
             Route::scopeBindings()->prefix('{envelope}/schedules')->name('schedules.')->group(function () {
                 Route::get('/', [EnvelopeScheduleController::class, 'index'])->name('index');
-                Route::post('/', [EnvelopeScheduleController::class, 'store'])->name('store');
-                Route::patch('{schedule}', [EnvelopeScheduleController::class, 'update'])->name('update')->whereNumber('schedule');
+                Route::middleware(RequireFinanceWriteVersion::class)->group(function () {
+                    Route::post('/', [EnvelopeScheduleController::class, 'store'])->name('store');
+                    Route::patch('{schedule}', [EnvelopeScheduleController::class, 'update'])->name('update')->whereNumber('schedule');
+                });
                 Route::delete('{schedule}', [EnvelopeScheduleController::class, 'destroy'])->name('destroy')->whereNumber('schedule');
             });
             Route::get('{envelope}/shares', [EnvelopeController::class, 'permissionsIndex'])->name('shares.index');

@@ -152,6 +152,7 @@ const {
     refetch: refetchProfiles,
 } = useCurrentProfile();
 const isProfileOwner = computed(() => currentProfile.value?.is_owner === true);
+const currency = computed(() => currentProfile.value?.currency ?? '');
 
 /**
  * A draft can only be handed to the profile owner (docs/budget.md —
@@ -435,10 +436,10 @@ const publishMonthName = computed(() => {
     return budgetMonthLabel(year, month, locale.value);
 });
 
-const onCreate = (currency: string) => {
+const onCreate = () => {
     const wasFirst =
         journey.value !== null && journey.value.current === 'budget';
-    createBudget.mutate(currency, {
+    createBudget.mutate(undefined, {
         onSuccess: (data) => {
             showCreate.value = false;
             selectedId.value = data.budget.id;
@@ -501,22 +502,19 @@ const emptyState = computed(() => {
     return progress.can_create_budget ? 'ready' : 'locked';
 });
 
-const onClone = (currency: string) => {
+const onClone = () => {
     const id = selectedId.value ?? budget.value?.id;
     if (id === undefined) {
         return;
     }
-    cloneBudget.mutate(
-        { id, currency },
-        {
-            onSuccess: (data) => {
-                showClone.value = false;
-                selectedId.value = data.budget.id;
-                toast.success(t('budget.toast.draftCreated'));
-            },
-            onError: fail,
+    cloneBudget.mutate(id, {
+        onSuccess: (data) => {
+            showClone.value = false;
+            selectedId.value = data.budget.id;
+            toast.success(t('budget.toast.draftCreated'));
         },
-    );
+        onError: fail,
+    });
 };
 
 const onAddEnvelope = (input: AddEnvelopeInput) => {
@@ -849,13 +847,13 @@ const onRemoveEnvelope = (envelopeId: number) => {
                     :title="$t('budget.flow.revenues')"
                     :segments="revenueSegments"
                     :max="max"
-                    :currency="budget.currency"
+                    :currency="currency"
                 />
                 <BudgetFlowBar
                     :title="$t('budget.flow.expenses')"
                     :segments="expenseSegments"
                     :max="max"
-                    :currency="budget.currency"
+                    :currency="currency"
                 />
 
                 <!-- Keyed by budget: the table's local edit buffer is keyed
@@ -867,7 +865,7 @@ const onRemoveEnvelope = (envelopeId: number) => {
                     ref="envelopeTable"
                     :key="budgetId"
                     :envelopes="budget.envelopes"
-                    :currency="budget.currency"
+                    :currency="currency"
                     :editable="canEdit"
                     :pending-id="pendingEnvelopeId"
                     :save-status="saveStatus"
@@ -886,7 +884,6 @@ const onRemoveEnvelope = (envelopeId: number) => {
 
         <CloneBudgetDialog
             v-model:open="showClone"
-            :currency="budget?.currency"
             :pending="cloneBudget.isPending.value"
             @confirm="onClone"
         />

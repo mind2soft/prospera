@@ -7,6 +7,7 @@ use App\Concerns\ProfileValidationRules;
 use App\Models\FinancialProfile;
 use App\Models\FinancialProfileInvite;
 use App\Models\User;
+use App\Support\ProfileCurrency;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
@@ -70,7 +71,7 @@ class CreateNewUser implements CreatesNewUsers
             // email verification (and if the invite is gone by then, the
             // default profile is seeded at that point instead).
             if ($invite === null) {
-                FinancialProfile::createDefaultFor($user);
+                FinancialProfile::createDefaultFor($user, ProfileCurrency::forLocale(app()->getLocale()));
             }
 
             $invite?->forceFill(['pending_user_id' => $user->id])->save();

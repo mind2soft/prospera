@@ -52,8 +52,8 @@ export function useCreateBudget() {
     const { profileId } = useCurrentProfile();
 
     return useMutation({
-        mutationFn: (currency: string) =>
-            budgetApi.create({ profile_id: toValue(profileId) ?? 0, currency }),
+        mutationFn: () =>
+            budgetApi.create({ profile_id: toValue(profileId) ?? 0 }),
         onSuccess: (data) => {
             queryClient.setQueryData(budgetKey(data.budget.id), {
                 budget: data.budget,
@@ -90,8 +90,7 @@ export function useCloneBudget() {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: ({ id, currency }: { id: number; currency?: string }) =>
-            budgetApi.clone(id, currency),
+        mutationFn: (id: number) => budgetApi.clone(id),
         onSuccess: (data) => {
             queryClient.setQueryData(budgetKey(data.budget.id), {
                 budget: data.budget,

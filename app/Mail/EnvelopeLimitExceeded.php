@@ -307,15 +307,16 @@ class EnvelopeLimitExceeded extends Mailable implements ShouldBeEncrypted, Shoul
     }
 
     /**
-     * An amount in minor units, positive and formatted with the budget's
-     * currency per the recipient locale (the currency the ledger page
-     * reports — docs/ledger.md).
+     * An amount in minor units, positive and formatted with the profile's
+     * currency per the recipient locale.
      */
     private function formatAmount(int $minorUnits): string
     {
-        $currency = (string) Budget::query()->whereKey($this->budgetId)->value('currency');
+        $currency = (string) FinancialProfile::query()
+            ->whereKey(Ledger::query()->whereKey($this->ledgerId)->value('profile_id'))
+            ->value('currency');
 
-        return Number::currency(Money::fromMinorUnits(abs($minorUnits)), $currency ?: 'USD', app()->getLocale())
+        return Number::currency(Money::fromMinorUnits(abs($minorUnits)), $currency ?: 'USD', app()->getLocale(), precision: 2)
             ?: number_format(Money::fromMinorUnits(abs($minorUnits)), 2);
     }
 }

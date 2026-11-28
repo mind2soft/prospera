@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Mail;
 
 use App\Mail\Concerns\RetriesDelivery;
-use App\Models\Budget;
 use App\Models\FinancialProfile;
 use App\Models\Ledger;
 use App\Models\LedgerPermission;
@@ -264,35 +263,19 @@ class ContributorTransaction extends Mailable implements ShouldBeEncrypted, Shou
 
     /**
      * The amount, positive (sign convention — docs/budget.md), formatted
-     * with the currency of the published budget effective for the
-     * transaction's month — the number the ledger page reports
-     * (docs/ledger.md). A profile with no published budget for that month
-     * falls back to its latest published budget, then to USD.
+     * with the ledger's profile currency regardless of budget coverage.
      */
     private function formatAmount(Transaction $transaction): string
     {
         $profileId = Ledger::query()->whereKey($this->ledgerId)->value('profile_id');
 
-        $currency = $profileId === null
-            ? null
-            : Budget::query()
-                ->where('profile_id', $profileId)
-                ->whereNotNull('published_at')
-                ->orderByRaw(
-                    // The budget effective for the transaction's month wins;
-                    // ties fall to the latest published budget (the ledger
-                    // page reports the latest published budget's currency).
-                    'CASE WHEN effective_year = ? AND effective_month = ? THEN 0 ELSE 1 END',
-                    [$transaction->event_at->year, $transaction->event_at->month],
-                )
-                ->orderByDesc('published_at')
-                ->limit(1)
-                ->value('currency');
+        $currency = FinancialProfile::query()->whereKey($profileId)->value('currency');
 
         return Number::currency(
             abs((float) $transaction->amount),
             is_string($currency) && $currency !== '' ? $currency : 'USD',
             app()->getLocale(),
+            precision: 2,
         ) ?: number_format(abs((float) $transaction->amount), 2);
     }
 }

@@ -48,7 +48,8 @@ import {
 } from '@/composables/profileQueries';
 import { useCurrentProfile } from '@/composables/useCurrentProfile';
 import { useLocale } from '@/composables/useLocale';
-import { errorMessage } from '@/lib/api';
+import { ApiError, errorMessage } from '@/lib/api';
+import { currencyName } from '@/lib/budget';
 import { edit as editProfiles } from '@/routes/profiles';
 import type { FinancialProfile, ProfileInvite, ProfileMember } from '@/types';
 
@@ -62,6 +63,9 @@ defineOptions({
 
 const { t } = useI18n();
 const { locale } = useLocale();
+const { supportedCurrencies } = defineProps<{
+    supportedCurrencies: string[];
+}>();
 
 // --- profiles ----------------------------------------------------------------
 const meId = computed(() => usePage().props.auth.user.id);
@@ -138,23 +142,40 @@ const cancelRename = () => {
 const showCreate = ref(false);
 const newName = ref('');
 const newNameError = ref<string | undefined>(undefined);
+const newCurrency = ref('');
+const newCurrencyError = ref<string | undefined>(undefined);
+
+const openCreate = () => {
+    newCurrency.value = t('onboarding.example.currency');
+    newNameError.value = undefined;
+    newCurrencyError.value = undefined;
+    showCreate.value = true;
+};
 
 const onCreate = () => {
     const name = newName.value.trim();
-    if (name === '') {
+    if (name === '' || createProfile.isPending.value) {
         return;
     }
-    createProfile.mutate(name, {
-        onSuccess: () => {
-            showCreate.value = false;
-            newName.value = '';
-            toast.success(t('settings.profiles.createdToast'));
+    newNameError.value = undefined;
+    newCurrencyError.value = undefined;
+    createProfile.mutate(
+        { name, currency: newCurrency.value },
+        {
+            onSuccess: () => {
+                showCreate.value = false;
+                newName.value = '';
+                toast.success(t('settings.profiles.createdToast'));
+            },
+            onError: (e) => {
+                if (e instanceof ApiError) {
+                    newNameError.value = e.errors.name?.[0];
+                    newCurrencyError.value = e.errors.currency?.[0];
+                }
+                fail(e);
+            },
         },
-        onError: (e) => {
-            newNameError.value = errorMessage(e, undefined);
-            fail(e);
-        },
-    });
+    );
 };
 
 // --- delete ------------------------------------------------------------------
@@ -389,7 +410,7 @@ const joinedLabel = (joinedAt: string): string =>
                 :title="$t('settings.profiles.title')"
                 :description="$t('settings.profiles.description')"
             />
-            <Button class="gap-2" @click="showCreate = true">
+            <Button class="gap-2" @click="openCreate">
                 <Icon name="add" class="size-4" aria-hidden="true" />
                 {{ $t('settings.profiles.newProfile') }}
             </Button>
@@ -632,6 +653,18 @@ const joinedLabel = (joinedAt: string): string =>
                             :id="`profile-panel-${profile.id}`"
                             class="space-y-6 border-t px-4 pt-4 pb-5"
                         >
+                            <dl>
+                                <dt
+                                    class="text-xs font-medium text-muted-foreground"
+                                >
+                                    {{ $t('settings.profiles.currency') }}
+                                </dt>
+                                <dd class="text-sm">
+                                    {{ profile.currency }} —
+                                    {{ currencyName(profile.currency, locale) }}
+                                </dd>
+                            </dl>
+
                             <!-- Members -->
                             <div class="space-y-2">
                                 <p
@@ -1046,6 +1079,39 @@ const joinedLabel = (joinedAt: string): string =>
                         @keydown.enter.prevent="onCreate"
                     />
                     <InputError for="profile-name" :message="newNameError" />
+                </div>
+                <div class="grid gap-2">
+                    <Label for="profile-currency">{{
+                        $t('settings.profiles.currency')
+                    }}</Label>
+                    <Select v-model="newCurrency">
+                        <SelectTrigger
+                            id="profile-currency"
+                            class="w-full"
+                            aria-describedby="profile-currency-hint"
+                        >
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            <SelectItem
+                                v-for="code in supportedCurrencies"
+                                :key="code"
+                                :value="code"
+                            >
+                                {{ code }} — {{ currencyName(code, locale) }}
+                            </SelectItem>
+                        </SelectContent>
+                    </Select>
+                    <p
+                        id="profile-currency-hint"
+                        class="text-xs text-muted-foreground"
+                    >
+                        {{ $t('settings.profiles.currencyHint') }}
+                    </p>
+                    <InputError
+                        for="profile-currency"
+                        :message="newCurrencyError"
+                    />
                 </div>
                 <DialogFooter>
                     <Button variant="ghost" @click="showCreate = false">{{

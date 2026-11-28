@@ -9,7 +9,6 @@
  * run seed-ledger.php after it when a published budget is needed).
  *
  * Runs against the isolated e2e database (.env.e2e — see
- * Runs against the isolated e2e database (.env.e2e — see
  * e2e/serve.sh), never the developer's database:
  * npm run e2e:seed -- seed-ledger.php
  */
@@ -30,7 +29,7 @@ $u->forceFill(['email_verified_at' => now()])->save();
 
 $profile = FinancialProfile::query()
     ->whereHas('members', fn ($q) => $q->whereKey($u->id)->where('financial_profile_user.is_default', true))
-    ->first() ?? FinancialProfile::createDefaultFor($u);
+    ->first() ?? FinancialProfile::createDefaultFor($u, currency: 'CAD');
 
 // Transactions first (they reference the ledgers being deleted).
 Transaction::whereIn('ledger_id', Ledger::query()->where('profile_id', $profile->id)->select('id'))->delete();
@@ -39,9 +38,12 @@ Budget::query()->where('profile_id', $profile->id)->get()->each(fn (Budget $b) =
 require_once __DIR__.'/seed-helpers.php';
 clear_envelopes_of($u);
 
+// Other specs can leave this shared test profile in USD. Reset its
+// denomination only after clearing its old financial fixture data.
+$profile->update(['currency' => 'CAD']);
+
 $b = Budget::create([
     'profile_id' => $profile->id,
-    'currency' => 'CAD',
     'effective_year' => 2026,
     'effective_month' => 10,
     'published_at' => now(),

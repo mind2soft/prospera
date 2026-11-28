@@ -30,12 +30,11 @@ $partner = User::create([
 ]);
 $partner->forceFill(['email_verified_at' => now()])->save();
 
-$default = FinancialProfile::createDefaultFor($owner);
+$default = FinancialProfile::createDefaultFor($owner, currency: 'CAD');
 $default->members()->attach($partner->id, ['is_owner' => false]);
 
 $b = Budget::create([
     'profile_id' => $default->id,
-    'currency' => 'CAD',
     'effective_year' => 2026,
     'effective_month' => 10,
     'published_at' => now(),

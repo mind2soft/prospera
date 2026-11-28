@@ -116,9 +116,8 @@ every gate are re-resolved **at send time**, exactly as queued.
   the ledger API). No placeholder hints at the masked value. Amounts are
   read in PHP from the decrypted `Transaction::amount` — never in SQL —
   shown positive (sign convention, see [budget.md](budget.md)) and
-  formatted with the currency of the published budget effective for the
-  transaction's month (falling back to the latest published budget, per
-  the ledger page's reporting currency).
+  formatted with the ledger's financial profile currency, even if the
+  profile has no published budget.
 
 **Envelope limit exceeded**
 ([#52](https://github.com/mind2soft/prospera/issues/52)): when a
@@ -190,7 +189,7 @@ and the **crossing** is notified.
   total are read in PHP from the decrypted model values — no `SUM(amount)`,
   no `WHERE amount < …` — exactly like the ledger page's reporting
   (docs/encryption.md, docs/ledger.md). The email shows allocated, spent
-  and over amounts positive, in the budget's currency, per recipient
+  and over amounts positive, in the profile's currency, per recipient
   locale — or **no amounts at all** when the allocation is gone by send
   time (a stale notification renders metadata only).
 - **The link** points at the ledger page; the month itself is stated in

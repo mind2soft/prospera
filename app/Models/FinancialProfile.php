@@ -6,6 +6,7 @@ namespace App\Models;
 
 use App\Security\Amounts\AmountKeyRing;
 use App\Services\ResourcePermissions;
+use App\Support\ProfileCurrency;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -20,6 +21,7 @@ use LogicException;
 /**
  * @property int $id
  * @property string $name
+ * @property string $currency
  * @property CarbonImmutable|null $initial_budget_created_at
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
@@ -28,7 +30,9 @@ class FinancialProfile extends Model
 {
     public const DEFAULT_NAME = 'Default profile';
 
-    protected $fillable = ['name'];
+    protected $fillable = ['name', 'currency'];
+
+    protected $attributes = ['currency' => 'USD'];
 
     protected $casts = [
         'initial_budget_created_at' => 'immutable_datetime',
@@ -110,10 +114,10 @@ class FinancialProfile extends Model
      * $isDefault, the profile becomes the creator's default profile (per-user
      * pivot flag — issue #41).
      */
-    public static function createOwnedBy(User $user, string $name = self::DEFAULT_NAME, bool $isDefault = false): self
+    public static function createOwnedBy(User $user, string $name = self::DEFAULT_NAME, bool $isDefault = false, ?string $currency = null): self
     {
-        return DB::transaction(function () use ($user, $name, $isDefault): self {
-            $profile = self::create(['name' => $name]);
+        return DB::transaction(function () use ($user, $name, $isDefault, $currency): self {
+            $profile = self::create(['name' => $name, 'currency' => $currency ?? ProfileCurrency::forLocale($user->locale)]);
 
             $profile->members()->attach($user->id, ['is_owner' => true, 'is_default' => $isDefault]);
 
@@ -125,9 +129,9 @@ class FinancialProfile extends Model
      * Create the per-user seeded "Default profile" and mark it as the
      * creator's default (per-user pivot flag).
      */
-    public static function createDefaultFor(User $user): self
+    public static function createDefaultFor(User $user, ?string $currency = null): self
     {
-        return self::createOwnedBy($user, self::DEFAULT_NAME, isDefault: true);
+        return self::createOwnedBy($user, self::DEFAULT_NAME, isDefault: true, currency: $currency);
     }
 
     /**
@@ -182,7 +186,7 @@ class FinancialProfile extends Model
      * being removed, or a profile being deleted — must run this so an account
      * never ends up without a default (issue #41).
      */
-    public static function ensureDefaultFor(User $user): void
+    public static function ensureDefaultFor(User $user, ?string $requestLocale = null): void
     {
         if ($user->profiles()->wherePivot('is_default', true)->exists()) {
             return;
@@ -204,7 +208,7 @@ class FinancialProfile extends Model
             return;
         }
 
-        self::createDefaultFor($user);
+        self::createDefaultFor($user, ProfileCurrency::forLocale($user->locale ?? $requestLocale));
     }
 
     /**
@@ -435,9 +439,9 @@ class FinancialProfile extends Model
      * Envelope grants between the member and the remaining members are
      * dropped (both directions) once they no longer share any profile.
      */
-    public function removeMember(User $member, bool $accountDeletion = false): void
+    public function removeMember(User $member, bool $accountDeletion = false, ?string $requestLocale = null): void
     {
-        DB::transaction(function () use ($member, $accountDeletion): void {
+        DB::transaction(function () use ($member, $accountDeletion, $requestLocale): void {
             $locked = self::query()->whereKey($this->id)->lockForUpdate()->firstOrFail();
             if (! $locked->isMember($member)) {
                 return;
@@ -484,7 +488,7 @@ class FinancialProfile extends Model
             // On account deletion the account itself goes away; otherwise a
             // member left without any profile must get its own default one.
             if (! $accountDeletion) {
-                self::ensureDefaultFor($member);
+                self::ensureDefaultFor($member, $requestLocale);
             }
         });
     }

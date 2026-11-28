@@ -99,7 +99,7 @@ seconds" summary; two to four short sections, each with one figure; do/avoid
 advice; a "Your challenge" block with the owner's live progress and next
 action; previous/next links. Example amounts are fixed constants
 (`resources/js/lib/helpGuides.ts`), labelled "Example", and formatted in the
-profile's budget currency when it has one, else the locale's example currency
+active profile's currency when available, else the locale's example currency
 (`onboarding.example.currency`). Copy lives in `resources/js/locales/*/help.json`.
 
 ## Deep links

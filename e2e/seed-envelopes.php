@@ -23,13 +23,12 @@ $me = User::create([
 ]);
 $me->forceFill(['email_verified_at' => now()])->save();
 
-$profile = FinancialProfile::createDefaultFor($me);
+$profile = FinancialProfile::createDefaultFor($me, currency: 'CAD');
 
 $rent = $me->envelopes()->create(['name' => 'Rent', 'type' => 'expense', 'color' => '#f43f5e']);
 
 $budget = Budget::create([
     'profile_id' => $profile->id,
-    'currency' => 'CAD',
     'effective_year' => 0,
     'effective_month' => 0,
 ]);

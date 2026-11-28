@@ -80,6 +80,8 @@
             "deleteProfile": "Supprimer le profil",
             "namePlaceholder": "p. ex. Famille",
             "createDescription": "Un profil regroupe des personnes — les budgets et les grands livres y sont partagés.",
+            "currency": "Devise",
+            "currencyHint": "Cette devise s’applique à l’ensemble du profil. Vous ne pourrez pas la modifier après la création du profil.",
             "createProfile": "Créer le profil",
             "deleteConfirmTitle": "Supprimer ce profil ?",
             "deleteConfirmDescription": "« {name} » sera définitivement supprimé. Action bloquée tant que le profil possède des budgets ou des grands livres.",

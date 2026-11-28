@@ -57,7 +57,7 @@ final class ScheduleLimitNotificationTest extends TestCase
     private function publishBudget(): Budget
     {
         $budget = Budget::create([
-            'profile_id' => $this->profile->id, 'currency' => 'CAD',
+            'profile_id' => $this->profile->id,
             'effective_year' => 2026, 'effective_month' => 6, 'published_at' => now(),
         ]);
         $budget->permissions()->create(['user_id' => $this->owner->id, 'permission' => 'owner']);

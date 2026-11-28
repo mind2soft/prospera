@@ -53,7 +53,7 @@ class AppServiceProvider extends ServiceProvider
         Event::listen(Verified::class, function (Verified $event): void {
             if ($event->user instanceof User) {
                 try {
-                    FinancialProfileInvite::completePendingFor($event->user);
+                    FinancialProfileInvite::completePendingFor($event->user, app()->getLocale());
                 } catch (Throwable $exception) {
                     report($exception);
                 }

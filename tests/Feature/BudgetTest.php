@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Http\Middleware\RequireFinanceWriteVersion;
 use App\Models\Budget;
 use App\Models\BudgetEnvelope;
 use App\Models\BudgetPermission;
@@ -46,7 +47,6 @@ class BudgetTest extends TestCase
     {
         $budget = Budget::create(array_merge([
             'profile_id' => $this->profile->id,
-            'currency' => 'CAD',
             'effective_year' => 0,
             'effective_month' => 0,
         ], $attributes));
@@ -94,7 +94,6 @@ class BudgetTest extends TestCase
         $otherProfile = FinancialProfile::createOwnedBy($this->stranger, 'Stranger');
         $budget = Budget::create([
             'profile_id' => $otherProfile->id,
-            'currency' => 'USD',
             'effective_year' => 0,
             'effective_month' => 0,
         ]);
@@ -145,13 +144,11 @@ class BudgetTest extends TestCase
 
         $response = $this->actingAs($this->user)->postJson('/api/budgets', [
             'profile_id' => $this->profile->id,
-            'currency' => 'cad',
         ]);
 
-        $response->assertCreated();
+        $response->assertCreated()->assertJsonMissingPath('budget.currency');
         $budget = Budget::firstOrFail();
         $this->assertEquals($this->profile->id, $budget->profile_id);
-        $this->assertEquals('CAD', $budget->currency);
         $this->assertEquals(0, $budget->effective_year);
         $this->assertEquals(0, $budget->effective_month);
         $this->assertNull($budget->published_at);
@@ -213,37 +210,62 @@ class BudgetTest extends TestCase
 
         $this->actingAs($this->user)->postJson('/api/budgets', [
             'profile_id' => $otherProfile->id,
-            'currency' => 'CAD',
         ])->assertNotFound();
 
         $this->actingAs($this->user)->postJson('/api/budgets', [
             'profile_id' => 99999,
-            'currency' => 'CAD',
         ])->assertNotFound();
-    }
-
-    public function test_store_requires_a_three_letter_currency(): void
-    {
-        $this->actingAs($this->user)->postJson('/api/budgets', [
-            'profile_id' => $this->profile->id,
-            'currency' => 'CA',
-        ])->assertUnprocessable()->assertJsonValidationErrors('currency');
-
-        $this->actingAs($this->user)->postJson('/api/budgets', ['currency' => 'CAD'])
-            ->assertUnprocessable()->assertJsonValidationErrors('profile_id');
     }
 
     public function test_store_authorizes_the_profile_before_validating_the_payload(): void
     {
         // CQ-R2-3: collaborators get a 403, outsiders a 404 — even with an
         // invalid payload; a missing profile is a validation error.
-        $this->actingAs($this->member)->postJson('/api/budgets', ['profile_id' => $this->profile->id, 'currency' => 'x'])
+        $this->actingAs($this->member)->postJson('/api/budgets', ['profile_id' => $this->profile->id, 'currency' => 'CAD'])
             ->assertForbidden();
         $this->actingAs($this->stranger)->postJson('/api/budgets', ['profile_id' => $this->profile->id])
             ->assertNotFound();
-        $this->actingAs($this->user)->postJson('/api/budgets', ['currency' => 'CAD'])
+        $this->actingAs($this->user)->postJson('/api/budgets')
             ->assertUnprocessable()->assertJsonValidationErrors('profile_id');
         $this->assertSame(0, Budget::query()->count());
+    }
+
+    public function test_stale_clients_cannot_choose_a_budget_currency(): void
+    {
+        $this->actingAs($this->user)->postJson('/api/budgets', [
+            'profile_id' => $this->profile->id,
+            'currency' => 'EUR',
+        ])->assertUnprocessable()->assertJsonValidationErrors('currency');
+
+        $budget = $this->createBudget($this->user, [
+            'published_at' => now(),
+            'effective_year' => now()->year,
+            'effective_month' => now()->month,
+        ]);
+        $this->postJson("/api/budgets/{$budget->id}/clone", ['currency' => 'EUR'])
+            ->assertUnprocessable()->assertJsonValidationErrors('currency');
+        $this->assertDatabaseCount('budgets', 1);
+    }
+
+    public function test_an_old_tab_cannot_autosave_an_amount_after_the_currency_cutover(): void
+    {
+        $budget = $this->createBudget($this->user);
+        $envelope = $this->user->envelopes()->create(['name' => 'Rent', 'type' => 'expense']);
+        $assignment = $budget->envelopes()->create(['envelope_id' => $envelope->id, 'amount' => -100, 'type' => 'fixed']);
+        $payload = ['amount' => 250, 'expected_revision' => 1];
+        $url = "/api/budgets/{$budget->id}/envelopes/{$envelope->id}";
+
+        $this->actingAs($this->user)->withoutHeader(RequireFinanceWriteVersion::HEADER)
+            ->patchJson($url, $payload)->assertStatus(428)
+            ->assertJsonPath('message', 'Reload this page before saving financial changes.');
+        $this->withHeader(RequireFinanceWriteVersion::HEADER, '0')
+            ->patchJson($url, $payload)->assertStatus(428);
+        $this->assertSame($assignment->getRawOriginal('amount'), $assignment->fresh()?->getRawOriginal('amount'));
+        $this->assertSame(1, $assignment->fresh()?->revision);
+
+        $this->withHeader(RequireFinanceWriteVersion::HEADER, RequireFinanceWriteVersion::VERSION)
+            ->patchJson($url, $payload)->assertOk();
+        $this->assertSame(-250, $assignment->fresh()?->amount);
     }
 
     public function test_store_rejects_a_second_draft_per_profile(): void
@@ -252,7 +274,6 @@ class BudgetTest extends TestCase
 
         $this->actingAs($this->user)->postJson('/api/budgets', [
             'profile_id' => $this->profile->id,
-            'currency' => 'USD',
         ])->assertUnprocessable()->assertJsonValidationErrors('budget');
     }
 
@@ -398,7 +419,6 @@ class BudgetTest extends TestCase
     {
         $this->actingAs($this->member)->postJson('/api/budgets', [
             'profile_id' => $this->profile->id,
-            'currency' => 'CAD',
         ])->assertForbidden();
     }
 
@@ -855,13 +875,11 @@ class BudgetTest extends TestCase
             'envelope_id' => $envelope->id, 'amount' => -1300, 'type' => 'fixed',
         ]);
 
-        $response = $this->actingAs($this->user)->postJson("/api/budgets/{$budget->id}/clone", [
-            'currency' => 'EUR',
-        ]);
+        $response = $this->actingAs($this->user)->postJson("/api/budgets/{$budget->id}/clone");
 
-        $response->assertCreated();
+        $response->assertCreated()->assertJsonMissingPath('budget.currency');
         $draft = Budget::whereNull('published_at')->firstOrFail();
-        $this->assertEquals('EUR', $draft->currency);
+        $this->assertSame($budget->profile_id, $draft->profile_id);
         $this->assertEncryptedAmount(BudgetEnvelope::class, ['budget_id' => $draft->id, 'envelope_id' => $envelope->id], 'amount', -1300);
         $this->assertDatabaseHas('budget_envelopes', [
             'budget_id' => $draft->id, 'envelope_id' => $envelope->id,
@@ -869,20 +887,6 @@ class BudgetTest extends TestCase
         $this->assertDatabaseHas('budget_envelopes', [
             'budget_id' => $budget->id, 'envelope_id' => $envelope->id,
         ]);
-    }
-
-    public function test_clone_inherits_the_currency_by_default(): void
-    {
-        $budget = $this->createBudget($this->user, [
-            'published_at' => now(),
-            'effective_year' => now()->year,
-            'effective_month' => now()->month,
-        ]);
-
-        $this->actingAs($this->user)->postJson("/api/budgets/{$budget->id}/clone")
-            ->assertCreated();
-
-        $this->assertDatabaseHas('budgets', ['currency' => 'CAD', 'published_at' => null]);
     }
 
     public function test_clone_is_rejected_for_drafts_or_when_a_draft_exists(): void
@@ -1071,7 +1075,7 @@ class BudgetTest extends TestCase
             'effective_month' => now()->month,
         ]);
         $otherProfile = FinancialProfile::createOwnedBy($this->stranger, 'Stranger');
-        $healthy = Budget::create(['profile_id' => $otherProfile->id, 'currency' => 'CAD', 'effective_year' => 0, 'effective_month' => 0]);
+        $healthy = Budget::create(['profile_id' => $otherProfile->id, 'effective_year' => 0, 'effective_month' => 0]);
         $healthy->permissions()->create(['user_id' => $this->stranger->id, 'permission' => ResourcePermissions::OWNER]);
 
         $migration = require database_path('migrations/2026_11_12_000001_hand_stranded_drafts_to_profile_owners.php');

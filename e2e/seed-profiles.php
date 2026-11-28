@@ -32,7 +32,7 @@ $partner = User::create([
 ]);
 $partner->forceFill(['email_verified_at' => now()])->save();
 
-$default = FinancialProfile::createDefaultFor($owner);
+$default = FinancialProfile::createDefaultFor($owner, currency: 'CAD');
 
 // The shared profile: owned by the partner, playwright is a collaborator.
 $family = FinancialProfile::create(['name' => 'Family']);
@@ -43,7 +43,6 @@ $family->members()->attach($owner->id, ['is_owner' => false]);
 // distinct budget pages.
 $b = Budget::create([
     'profile_id' => $default->id,
-    'currency' => 'CAD',
     'effective_year' => 2026,
     'effective_month' => 10,
     'published_at' => now(),

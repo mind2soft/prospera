@@ -31,7 +31,7 @@ $u->forceFill(['email_verified_at' => now()])->save();
 
 $profile = FinancialProfile::query()
     ->whereHas('members', fn ($q) => $q->whereKey($u->id)->where('financial_profile_user.is_default', true))
-    ->first() ?? FinancialProfile::createDefaultFor($u);
+    ->first() ?? FinancialProfile::createDefaultFor($u, currency: 'CAD');
 
 // Transactions first (they reference the ledgers being deleted).
 Transaction::whereIn('ledger_id', Ledger::query()->where('profile_id', $profile->id)->select('id'))->delete();
@@ -48,7 +48,6 @@ $today = Carbon::today();
 // progress comes from published budgets covering the widget's period.
 $b = Budget::create([
     'profile_id' => $profile->id,
-    'currency' => 'CAD',
     'effective_year' => $today->year,
     'effective_month' => $today->month,
     'published_at' => now(),

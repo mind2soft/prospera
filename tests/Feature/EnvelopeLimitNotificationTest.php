@@ -54,7 +54,7 @@ class EnvelopeLimitNotificationTest extends TestCase
         $this->owner = User::factory()->create();
         $this->actor = User::factory()->create();
 
-        $this->profile = FinancialProfile::createOwnedBy($this->owner, 'Family');
+        $this->profile = FinancialProfile::createOwnedBy($this->owner, 'Family', currency: 'CAD');
         $this->profile->members()->attach($this->actor->id, ['is_owner' => false]);
 
         // Isolate this notification from its sibling: every non-owner
@@ -107,7 +107,6 @@ class EnvelopeLimitNotificationTest extends TestCase
 
         $budget = Budget::create([
             'profile_id' => $this->profile->id,
-            'currency' => 'CAD',
             'effective_year' => $year,
             'effective_month' => $month,
             'published_at' => $this->lastBudgetPublishedAt,
@@ -531,7 +530,7 @@ class EnvelopeLimitNotificationTest extends TestCase
 
         $this->assertNotNull($body);
         // Allocated -200, recorded -250, over 50 — positive, in the
-        // published budget's currency, decrypted from the encrypted-at-rest
+        // profile's currency, decrypted from the encrypted-at-rest
         // columns.
         $this->assertStringContainsString('CA$200.00', $body);
         $this->assertStringContainsString('CA$250.00', $body);

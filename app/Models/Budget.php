@@ -18,7 +18,6 @@ use Illuminate\Validation\ValidationException;
 /**
  * @property int $id
  * @property int $profile_id
- * @property string $currency
  * @property int $effective_year
  * @property int $effective_month
  * @property CarbonImmutable|null $published_at
@@ -42,7 +41,6 @@ class Budget extends Model implements HasImmutableColumns
 
     protected $fillable = [
         'profile_id',
-        'currency',
         'effective_year',
         'effective_month',
         'published_at',

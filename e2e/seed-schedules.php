@@ -33,7 +33,7 @@ $owner->forceFill(['email_verified_at' => now()])->save();
 $member = User::create(['name' => 'Schedule Member', 'email' => 'schedule-member@example.com', 'password' => bcrypt('Password!234')]);
 $member->forceFill(['email_verified_at' => now()])->save();
 
-$profile = FinancialProfile::createDefaultFor($owner);
+$profile = FinancialProfile::createDefaultFor($owner, currency: 'CAD');
 $profile->members()->attach($member->id, ['is_owner' => false, 'is_default' => true]);
 
 $rent = $owner->envelopes()->create(['name' => 'Rent', 'type' => 'expense', 'color' => '#f43f5e']);
@@ -41,7 +41,6 @@ EnvelopePermission::create(['envelope_id' => $rent->id, 'user_id' => $member->id
 
 $budget = Budget::create([
     'profile_id' => $profile->id,
-    'currency' => 'CAD',
     'effective_year' => now()->year,
     'effective_month' => now()->month,
     'published_at' => now(),

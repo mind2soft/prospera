@@ -2,7 +2,6 @@
     "budget": {
         "title": "Budget",
         "description": "Plan where your money goes before it goes anywhere.",
-        "currency": "Currency",
         "toast": {
             "failed": "Something went wrong.",
             "accessUpdated": "Access updated.",
@@ -18,7 +17,7 @@
         "detailLoadError": "This budget could not be loaded.",
         "empty": {
             "title": "Start a new budget",
-            "description": "Start with a draft: pick your currency, add your envelopes, then publish when it feels right.",
+            "description": "Start with a draft: add your envelopes, then publish when it feels right.",
             "create": "Create budget",
             "onlyOwner": "The profile owner creates budgets for this profile.",
             "lockedTitle": "Your first budget is on its way",
@@ -84,12 +83,12 @@
         },
         "create": {
             "title": "Create a new budget",
-            "description": "Start with a draft — pick the currency you will budget in.",
+            "description": "Create a draft budget for this profile.",
             "createDraft": "Create draft"
         },
         "clone": {
             "title": "Create a new budget?",
-            "description": "A draft copy of this budget will be created — same envelopes, ready for your adjustments. The currency is pre-filled from the current budget.",
+            "description": "A draft copy of this budget will be created — same envelopes, ready for your adjustments.",
             "createDraft": "Create draft"
         },
         "share": {

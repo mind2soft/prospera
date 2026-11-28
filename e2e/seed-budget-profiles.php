@@ -34,9 +34,9 @@ $partner = User::create([
 ]);
 $partner->forceFill(['email_verified_at' => now()])->save();
 
-$default = FinancialProfile::createDefaultFor($user);
+$default = FinancialProfile::createDefaultFor($user, currency: 'CAD');
 
-$family = FinancialProfile::create(['name' => 'Family']);
+$family = FinancialProfile::create(['name' => 'Family', 'currency' => 'CAD']);
 $family->members()->attach($partner->id, ['is_owner' => true]);
 $family->members()->attach($user->id, ['is_owner' => false]);
 
@@ -56,7 +56,6 @@ $food = $user->envelopes()->create([
 $draft = function (FinancialProfile $profile, int $paychecksAmount, int $foodAmount) use ($user, $paychecks, $food) {
     $budget = Budget::create([
         'profile_id' => $profile->id,
-        'currency' => 'CAD',
         'effective_year' => 0,
         'effective_month' => 0,
     ]);

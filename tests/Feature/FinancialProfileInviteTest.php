@@ -904,7 +904,7 @@ class FinancialProfileInviteTest extends TestCase
         ])->assertUnprocessable()->assertJsonValidationErrors('email');
     }
 
-    public function test_a_revoked_reservation_still_seeds_a_default_profile(): void
+    public function test_a_revoked_reservation_seeds_a_default_profile_in_the_verification_locale(): void
     {
         $invite = $this->createInvite(email: 'newbie@example.com');
 
@@ -920,14 +920,20 @@ class FinancialProfileInviteTest extends TestCase
         $user = User::where('email', 'newbie@example.com')->firstOrFail();
         $invite->delete();
 
-        $user->forceFill(['email_verified_at' => now()])->save();
-        event(new Verified($user));
+        $verificationUrl = URL::temporarySignedRoute(
+            'verification.verify',
+            now()->addMinutes(60),
+            ['id' => $user->id, 'hash' => sha1($user->email)],
+        );
+        $this->actingAs($user)->withHeader('Accept-Language', 'fr-CA')->get($verificationUrl)
+            ->assertRedirect(route('dashboard', absolute: false).'?verified=1');
 
         $this->assertDatabaseMissing('financial_profile_user', [
             'profile_id' => $this->profile->id,
             'user_id' => $user->id,
         ]);
         $defaultProfile = FinancialProfile::where('name', FinancialProfile::DEFAULT_NAME)->firstOrFail();
+        $this->assertSame('EUR', $defaultProfile->currency);
         $this->assertDatabaseHas('financial_profile_user', [
             'profile_id' => $defaultProfile->id,
             'user_id' => $user->id,
@@ -988,10 +994,11 @@ class FinancialProfileInviteTest extends TestCase
         // E.g. the listener failed and the reservation was pruned since.
         $user = User::factory()->create();
 
-        $this->actingAs($user)->get('/dashboard')->assertOk();
+        $this->actingAs($user)->withHeader('Accept-Language', 'fr')->get('/dashboard')->assertOk();
 
         $this->assertSame(1, $user->profiles()->count());
         $this->assertTrue($user->profiles()->sole()->isDefaultFor($user));
+        $this->assertSame('EUR', $user->profiles()->sole()->currency);
     }
 
     public function test_concurrent_self_healing_requests_seed_a_single_default_profile(): void

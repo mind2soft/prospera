@@ -80,7 +80,7 @@ final class ScheduleMaterializationTest extends TestCase
     private function budget(int $year, int $month, array $envelopes, bool $published = true): Budget
     {
         $budget = Budget::create([
-            'profile_id' => $this->profile->id, 'currency' => 'CAD',
+            'profile_id' => $this->profile->id,
             'effective_year' => $published ? $year : 0, 'effective_month' => $published ? $month : 0,
             'published_at' => $published ? now() : null,
         ]);

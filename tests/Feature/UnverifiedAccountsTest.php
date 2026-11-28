@@ -86,7 +86,7 @@ class UnverifiedAccountsTest extends TestCase
         // Unverified (e.g. changed email) but holding data: never pruned.
         $withData = User::factory()->unverified()->create();
         $withDataProfile = FinancialProfile::createDefaultFor($withData);
-        Budget::create(['profile_id' => $withDataProfile->id, 'currency' => 'CAD', 'effective_year' => 0, 'effective_month' => 0]);
+        Budget::create(['profile_id' => $withDataProfile->id, 'effective_year' => 0, 'effective_month' => 0]);
         $withEnvelope = User::factory()->unverified()->create();
         $withEnvelope->envelopes()->create(['name' => 'Rent', 'type' => 'expense', 'color' => '#000000']);
 

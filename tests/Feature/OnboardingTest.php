@@ -207,7 +207,6 @@ class OnboardingTest extends TestCase
 
         $this->actingAs($user)->postJson('/api/budgets', [
             'profile_id' => $profile->id,
-            'currency' => 'CAD',
         ])->assertUnprocessable()->assertJsonValidationErrors('budget');
 
         foreach ($envelopes as $index => $envelope) {
@@ -221,7 +220,6 @@ class OnboardingTest extends TestCase
 
         $response = $this->actingAs($user)->postJson('/api/budgets', [
             'profile_id' => $profile->id,
-            'currency' => 'CAD',
         ])->assertCreated();
 
         $budget = Budget::query()->findOrFail($response->json('budget.id'));
@@ -239,7 +237,6 @@ class OnboardingTest extends TestCase
         $budget->delete();
         $this->actingAs($user)->postJson('/api/budgets', [
             'profile_id' => $profile->id,
-            'currency' => 'CAD',
         ])->assertCreated();
     }
 

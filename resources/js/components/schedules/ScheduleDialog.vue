@@ -55,7 +55,7 @@ const props = defineProps<{
     envelope: Envelope;
     /** The schedule to edit; null creates one. */
     schedule: EnvelopeSchedule | null;
-    /** The profile's budget currency ('' when it has none yet). */
+    /** The active financial profile's currency. */
     currency: string;
 }>();
 

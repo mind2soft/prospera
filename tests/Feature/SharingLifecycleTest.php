@@ -251,7 +251,7 @@ class SharingLifecycleTest extends TestCase
         $this->makeFirstBudgetReady();
 
         $draftId = $this->actingAs($this->alice)
-            ->postJson('/api/budgets', ['profile_id' => $this->profile->id, 'currency' => 'CAD'])
+            ->postJson('/api/budgets', ['profile_id' => $this->profile->id])
             ->assertCreated()
             ->json('budget.id');
 
@@ -272,7 +272,7 @@ class SharingLifecycleTest extends TestCase
         $this->makeFirstBudgetReady();
 
         $draftId = $this->actingAs($this->alice)
-            ->postJson('/api/budgets', ['profile_id' => $this->profile->id, 'currency' => 'CAD'])
+            ->postJson('/api/budgets', ['profile_id' => $this->profile->id])
             ->assertCreated()
             ->json('budget.id');
 
@@ -287,7 +287,6 @@ class SharingLifecycleTest extends TestCase
     {
         $published = Budget::create([
             'profile_id' => $this->profile->id,
-            'currency' => 'CAD',
             'effective_year' => now()->year,
             'effective_month' => now()->month,
             'published_at' => now(),

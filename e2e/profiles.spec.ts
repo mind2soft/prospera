@@ -174,3 +174,29 @@ test('the user can set a shared profile as their default from settings', async (
         ownedCard.locator('[data-test="default-profile-badge"]'),
     ).toHaveCount(1);
 });
+
+test('a profile can be created with a different currency and shows it after reload', async ({
+    page,
+}) => {
+    await login(page);
+    await page.goto('/settings/profiles');
+    await page.getByRole('button', { name: 'New profile' }).click();
+
+    const dialog = page.getByRole('dialog', { name: 'New profile' });
+    const currency = dialog.getByRole('combobox', { name: 'Currency' });
+    await expect(currency).toContainText('USD');
+    await currency.click();
+    await page.getByRole('option', { name: /GBP/ }).click();
+    await dialog.getByRole('textbox', { name: 'Name' }).fill('Travel profile');
+    await dialog.getByRole('button', { name: 'Create profile' }).click();
+    await expect(dialog).toBeHidden();
+
+    await page.reload();
+    await page
+        .getByRole('button', { name: 'Travel profile', exact: true })
+        .click();
+    await expect(page.getByText('GBP — British Pound')).toBeVisible();
+    await expect(page.getByRole('combobox', { name: 'Currency' })).toHaveCount(
+        0,
+    );
+});

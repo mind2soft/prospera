@@ -24,7 +24,7 @@ class EnsureAccountHasProfile
         $user = $request->user();
 
         if ($user instanceof User && $user->hasVerifiedEmail() && ! $user->profiles()->exists()) {
-            FinancialProfileInvite::completePendingFor($user);
+            FinancialProfileInvite::completePendingFor($user, app()->getLocale());
         }
 
         return $next($request);

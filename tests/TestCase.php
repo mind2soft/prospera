@@ -2,6 +2,7 @@
 
 namespace Tests;
 
+use App\Http\Middleware\RequireFinanceWriteVersion;
 use App\Security\Amounts\AmountCipher;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
@@ -9,6 +10,14 @@ use Laravel\Fortify\Features;
 
 abstract class TestCase extends BaseTestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        // Model the current app client; stale-client tests remove the header.
+        $this->withHeader(RequireFinanceWriteVersion::HEADER, RequireFinanceWriteVersion::VERSION);
+    }
+
     protected function skipUnlessFortifyHas(string $feature, ?string $message = null): void
     {
         if (! Features::enabled($feature)) {

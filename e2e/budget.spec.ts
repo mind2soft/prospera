@@ -165,6 +165,7 @@ test('budget page audit', async ({ page }) => {
     // --- new budget (clone) flow --------------------------------------------
     await openActionMenu(page);
     await page.getByRole('menuitem', { name: 'New Budget' }).click();
+    await expect(page.getByRole('dialog').getByRole('combobox')).toHaveCount(0);
     await page.screenshot({ path: SHOT('04-clone-confirm') });
     await page.getByRole('button', { name: 'Create draft' }).click();
     await expect(page.getByText('Draft budget created.')).toBeVisible();
@@ -210,6 +211,7 @@ test('budget page audit', async ({ page }) => {
 
     // --- recreate from empty state -------------------------------------------
     await page.getByRole('button', { name: 'Create budget' }).click();
+    await expect(page.getByRole('dialog').getByRole('combobox')).toHaveCount(0);
     await page.screenshot({ path: SHOT('10-create-dialog') });
     await page.getByRole('button', { name: 'Create draft' }).click();
     await expect(page.getByText('Draft budget created.')).toBeVisible();
