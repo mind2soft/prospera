@@ -67,34 +67,28 @@ export const STARTER_ENVELOPES = {
 
 export type StarterDirection = keyof typeof STARTER_ENVELOPES;
 
-/** Palette colours (Envelopes page) used by the static examples. */
-export const EXAMPLE_COLORS = {
-    paycheck: '#10b981',
-    groceries: '#f59e0b',
-    gas: '#8b5cf6',
-    restaurants: '#f43f5e',
-} as const;
-
 /**
  * Fixed example amounts for the guides — never user data. Always labelled
  * "Example" and formatted in the active locale.
  */
 export const EXAMPLES = {
-    ledger: { start: 1200, close: 2050 },
+    year: 2026,
+    month: 4, // May, zero-based for Date.UTC.
+    startingBalance: 1200,
     transactions: [
         {
             key: 'paycheck',
             direction: 'revenue',
             amount: 2400,
-            daysAgo: 2,
+            day: 1,
         },
         {
             key: 'groceries',
             direction: 'expense',
             amount: 86.45,
-            daysAgo: 1,
+            day: 5,
         },
-        { key: 'gas', direction: 'expense', amount: 52, daysAgo: 0 },
+        { key: 'gas', direction: 'expense', amount: 52, day: 8 },
     ],
     budget: [
         { key: 'groceries', planned: 500, spent: 430 },

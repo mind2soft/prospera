@@ -3,15 +3,15 @@
         "common": {
             "readingTime": "{n} min de lecture | {n} min de lecture",
             "inThirtySeconds": "En 30 secondes",
-            "yourChallenge": "Votre défi",
-            "do": "À faire",
-            "avoid": "À éviter",
+            "before": "Avant de commencer",
+            "result": "Ce qui se passe ensuite",
+            "recovery": "Si le résultat n’est pas celui attendu",
+            "yourChallenge": "Prochaine action",
             "previous": "Précédent",
             "next": "Suivant",
             "related": "Voir aussi :",
             "pager": "Autres guides",
-            "example": "Exemple",
-            "ownerCompletes": "Le propriétaire du profil s'occupe de cette étape.",
+            "ownerCompletes": "Le propriétaire du profil s’occupe de sa configuration.",
             "backToStart": "Retour à Bien démarrer",
             "gettingStarted": "Bien démarrer",
             "guideOf": "Guide {n} sur 4",
@@ -22,55 +22,33 @@
             "tooltip": "{guide} · {n} min",
             "dayOf": "Jour {day} sur {total}",
             "unlocksAfter": "Débloqué après l'étape {step}",
-            "progressLabel": "Votre progression :",
-            "onThisPage": "Sections"
+            "progressLabel": "Votre progression :"
         },
         "envelopes": {
             "name": "Enveloppes",
             "guideName": "Guide des enveloppes",
             "linkLabel": "Lire le guide des enveloppes",
-            "page": "page Enveloppes",
-            "title": "Enveloppes : donnez un foyer à votre argent",
-            "promise": "Nommez d'où vient votre argent et où il va. Cinq minutes, sans tableur.",
+            "page": "Page Enveloppes",
+            "title": "Créer des enveloppes de revenus et de dépenses",
+            "promise": "Créez des catégories pour l’argent que vous recevez et dépensez.",
             "badge": "Vous : {have} enveloppes sur {need}",
             "tldr": {
-                "a": "Une enveloppe donne un but à l'argent : Salaire, Loyer, Épicerie.",
-                "b": "Les enveloppes de revenus se remplissent. Celles de dépenses se vident.",
-                "c": "Restez simple : 1 revenu + 3 dépenses débloquent votre grand livre."
+                "a": "Une enveloppe regroupe les transactions liées à un même usage, comme l’épicerie.",
+                "b": "Choisissez Revenu pour une entrée d’argent et Dépense pour une sortie.",
+                "c": "Le propriétaire du profil a besoin d’une enveloppe de revenus et de trois de dépenses pour créer un grand livre."
             },
-            "sections": {
-                "what": {
-                    "title": "Qu'est-ce qu'une enveloppe ?",
-                    "body": "Chaque enveloppe est une étiquette avec un sens : l'argent qui entre ou qui sort. Chaque transaction aboutit dans l'une d'elles.",
-                    "caption": "Votre salaire se répartit dans les enveloppes de votre choix."
-                },
-                "starter": {
-                    "title": "Un premier ensemble qui fonctionne",
-                    "body": "Choisissez-en quatre pour commencer. Vous pourrez les renommer plus tard.",
-                    "caption": "Suggestions, regroupées par sens."
-                },
-                "broad": {
-                    "title": "Commencez large, affinez ensuite",
-                    "body": "Le détail se mérite. Divisez une enveloppe seulement quand son montant vous surprend."
-                },
-                "yours": {
-                    "title": "Personnalisez-les",
-                    "body": "Choisissez une couleur pour la repérer d'un coup d'œil sur la {page}. Son sens est verrouillé dès qu'elle sert : choisissez bien.",
-                    "caption": "Une couleur et un sens pour chaque enveloppe."
-                }
-            },
-            "dos": {
-                "a": "Une seule « Épicerie » pour toute la nourriture",
-                "b": "Une seule « Assurances » : maison, auto et vie",
-                "c": "Ajouter du détail après un mois de relevés"
-            },
-            "avoids": {
-                "a": "« Café » et « Dîner » dès le premier jour",
-                "b": "Trente enveloppes avant la première transaction",
-                "c": "Une même enveloppe pour les revenus et les dépenses"
+            "tutorial": {
+                "before": "Vérifiez le profil que vous configurez. La liste de démarrage compte les enveloppes qui appartiennent au propriétaire de ce profil. Les enveloppes partagées avec vous ne comptent pas dans votre propre configuration.",
+                "title": "Ajouter les quatre premières enveloppes",
+                "step1": "Dans Enveloppes, choisissez Nouvelle enveloppe. Si la page est vide, choisissez plutôt Créer une enveloppe.",
+                "step2": "Saisissez Salaire comme nom et choisissez Revenu. Choisissez une couleur ou conservez celle par défaut, puis sélectionnez Créer l’enveloppe.",
+                "step3": "Répétez ces étapes pour Épicerie, Essence et Restaurants. Choisissez Dépense pour chacune, même si vous saisirez des montants positifs pour vos achats.",
+                "step4": "Gardez des catégories générales lorsqu’un seul total vous suffit. Par exemple, regroupez tous vos achats d’épicerie dans Épicerie plutôt que de créer une enveloppe par commerce.",
+                "result": "Salaire apparaît sous Revenus; les trois autres enveloppes apparaissent sous Dépenses. Lorsque le propriétaire a les enveloppes requises, il peut créer un grand livre pour le profil.",
+                "recovery": "Si le nom est déjà utilisé, vérifiez si l’enveloppe existante convient. Si vous avez choisi le mauvais sens, modifiez l’enveloppe avant de l’utiliser. Si le sens est verrouillé parce que l’enveloppe est déjà utilisée, créez une enveloppe d’un autre nom avec le bon sens."
             },
             "challenge": {
-                "text": "Créez 1 enveloppe de revenus et 3 de dépenses.",
+                "text": "Créez une enveloppe de revenus et trois de dépenses en tenant compte de celles que vous possédez déjà.",
                 "cta": "Créer mes enveloppes",
                 "done": "Vos enveloppes sont prêtes."
             }
@@ -79,191 +57,98 @@
             "name": "Grands livres",
             "guideName": "Guide des grands livres",
             "linkLabel": "Lire le guide des grands livres",
-            "page": "page Grand livre",
-            "title": "Grands livres : fixez votre ligne d'arrivée",
-            "promise": "Un grand livre est un engagement : d'où vous partez, quand vous terminez et le résultat visé.",
+            "page": "Page Grand livre",
+            "title": "Ouvrir un grand livre pour une période",
+            "promise": "Choisissez les dates et le solde de départ de votre registre de transactions.",
             "badgeReady": "Prêt à ouvrir",
             "tldr": {
-                "a": "Choisissez un solde de départ, un mois d'ouverture et un mois de clôture.",
-                "b": "À la clôture, soyez à l'équilibre, ou mieux, en avance.",
-                "c": "Gardez la même durée pour chaque grand livre. 12 mois, c'est courant."
+                "a": "Choisissez le mois de début, le mois de fin, le nom et le solde de départ.",
+                "b": "Le grand livre accepte les dates du premier jour du mois de début au dernier jour du mois de fin.",
+                "c": "Vous n’avez pas besoin de budget pour ouvrir un grand livre ou saisir une transaction."
             },
-            "sections": {
-                "goal": {
-                    "title": "Votre grand livre est un objectif",
-                    "body": "Il consigne tout ce qui entre et sort entre deux dates, sur la {page}. La date de clôture est votre ligne d'arrivée.",
-                    "caption": "Départ, puis clôture. Finir au-dessus du pointillé signifie que vous avez pris de l'avance."
-                },
-                "recipe": {
-                    "title": "Trois choix pour en ouvrir un",
-                    "caption": "Ce que demande la fenêtre de création.",
-                    "balance": {
-                        "term": "Solde de départ :",
-                        "text": "ce que vous avez aujourd'hui, en argent, ou en dette si vous devez."
-                    },
-                    "opening": {
-                        "term": "Mois d'ouverture :",
-                        "text": "souvent ce mois-ci, ou janvier."
-                    },
-                    "closing": {
-                        "term": "Mois de clôture :",
-                        "text": "12 mois plus tard, c'est courant. Plus court fonctionne si vous restez constant."
-                    }
-                },
-                "example": {
-                    "title": "Exemple",
-                    "caption": "Exemple : un grand livre sur l'année civile.",
-                    "opens": "Ouverture le {date}",
-                    "closes": "Clôture le {date}",
-                    "start": "Départ",
-                    "close": "Clôture",
-                    "ahead": "En avance de {amount}",
-                    "periodLabel": "Période d'exemple, du {from} au {to}"
-                },
-                "win": {
-                    "title": "Gagnez la période"
-                }
+            "tutorial": {
+                "before": "Seul le propriétaire du profil peut créer un grand livre. Configurez d’abord au moins une enveloppe de revenus et trois de dépenses. L’exemple utilise un profil fictif en dollars canadiens (CAD); utilisez votre propre période et votre propre solde.",
+                "title": "Créer votre premier grand livre",
+                "step1": "Ouvrez Grand livre et choisissez Créer un grand livre. Si un grand livre ouvert couvre déjà vos dates, sélectionnez-le plutôt que d’en créer un autre.",
+                "step2": "Pour cet exemple, réglez Date de début sur {opening} et Date de fin sur {closing}. Choisissez un nom que vous retrouverez facilement dans la liste ou conservez le nom proposé.",
+                "step3": "Pour un solde de départ positif de {balance} CAD, saisissez un montant entier, sans signe ni symbole monétaire, et choisissez Espèces comme type de solde. Pour un solde négatif, choisissez Dette et saisissez tout de même un nombre positif. Si votre solde de départ est nul, saisissez 0.",
+                "step4": "Choisissez Créer un grand livre. Le nouveau grand livre s’ouvre. Vous pouvez y saisir des transactions si vous disposez d’une enveloppe qui le permet.",
+                "result": "Les deux dates limites sont incluses. Elles déterminent quelles dates de transaction le grand livre accepte, et non quelles dates entrent dans les totaux du tableau de bord. Le tableau de bord a ses propres périodes de calcul.",
+                "recovery": "Si la date d’une transaction est en dehors de la période, sélectionnez un grand livre qui couvre cette date. Pour commencer une nouvelle période après la clôture d’un grand livre, le propriétaire du profil peut choisir Créer le grand livre suivant dans les actions du grand livre. La date de début est fixée au lendemain de la date de fin du grand livre précédent. Si la création est indisponible, vérifiez le profil sélectionné et sa liste de démarrage. Le grand livre ne se ferme pas automatiquement à la date de fin."
             },
-            "dos": {
-                "a": "Le clôturer à la fin de la période",
-                "b": "Ouvrir le suivant sur la même durée",
-                "c": "Viser des revenus ≥ aux dépenses"
-            },
-            "avoids": {
-                "a": "Comparer un grand livre de 3 mois à un de 12",
-                "b": "Laisser ouverte une période terminée",
-                "c": "Saisir des entrées hors de ses dates"
-            },
-            "unlockNote": "Votre grand livre se débloque après 1 enveloppe de revenus et 3 de dépenses.",
-            "unlockLink": "Lire le guide des enveloppes",
             "challenge": {
-                "text": "Ouvrez un grand livre de 12 mois dès aujourd'hui.",
+                "text": "Ouvrez un grand livre pour la période que vous voulez suivre.",
                 "cta": "Ouvrir mon grand livre",
                 "lockedCta": "Créer mes enveloppes",
-                "done": "Votre grand livre est ouvert."
+                "done": "Vous avez déjà un grand livre. Voyez maintenant comment saisir une transaction."
             }
         },
         "transactions": {
             "name": "Transactions",
             "guideName": "Guide des transactions",
             "linkLabel": "Lire le guide des transactions",
-            "page": "page Grand livre",
-            "title": "Transactions : dressez votre portrait financier",
-            "promise": "Chaque dépôt et chaque paiement est un coup de pinceau. Après 30 jours, le tableau dit la vérité.",
+            "page": "Page Grand livre",
+            "title": "Saisir ou corriger une transaction",
+            "promise": "Saisissez un achat ou un dépôt, retrouvez-le dans le grand livre et corrigez-le au besoin.",
             "tldr": {
-                "a": "Une transaction est un mouvement d'argent réel : date, enveloppe, montant.",
-                "b": "Saisissez des montants positifs. L'enveloppe décide du sens.",
-                "c": "30 jours, avec chaque enveloppe utilisée une fois, débloquent votre premier budget."
+                "a": "Choisissez une enveloppe, saisissez un montant positif et indiquez la date de la transaction.",
+                "b": "L’enveloppe détermine si la transaction est un revenu ou une dépense.",
+                "c": "Retrouvez la transaction dans le mois correspondant à sa date."
             },
-            "sections": {
-                "flow": {
-                    "title": "Entrées, sorties, notées",
-                    "body": "Savoir d'où vient l'argent et où il va, c'est le début de la décision.",
-                    "caption": "L'argent entre, l'argent sort, un seul relevé."
-                },
-                "record": {
-                    "title": "Comment en saisir une",
-                    "body": "Utilisez le formulaire de la {page}.",
-                    "caption": "Exemple",
-                    "steps": {
-                        "a": "Choisir la date",
-                        "b": "Choisir l'enveloppe",
-                        "c": "Saisir le montant"
-                    },
-                    "date": "Date",
-                    "envelope": "Enveloppe",
-                    "amount": "Montant"
-                },
-                "habit": {
-                    "title": "Prenez l'habitude",
-                    "body": "Notez le jour même : les reçus s'effacent vite. Choisissez un moment : après le souper, dans l'autobus.",
-                    "caption": "Le compte à rebours commence à la première saisie. Les reçus antidatés sont les bienvenus, mais ils ne le raccourcissent pas."
-                }
-            },
-            "dos": {
-                "a": "Noter aussi les revenus, pas seulement les dépenses",
-                "b": "Donner au moins une transaction à chaque enveloppe",
-                "c": "Corriger une erreur en supprimant puis en ressaisissant"
-            },
-            "avoids": {
-                "a": "Tout arrondir",
-                "b": "Attendre la fin du mois",
-                "c": "Oublier les petits achats"
+            "tutorial": {
+                "before": "Sélectionnez un grand livre ouvert. Vous devez avoir les droits de propriétaire ou de contributeur sur le grand livre et sur l’enveloppe à utiliser. Aucun budget n’est nécessaire.",
+                "title": "Saisir un achat ou un dépôt",
+                "step1": "Dans Grand livre, repérez Nouvelle transaction. Si des lignes sont sélectionnées pour modification, annulez d’abord la sélection.",
+                "step2": "Choisissez une enveloppe. Pour les exemples ci-dessous, utilisez Épicerie ou Essence pour un achat et Salaire pour un dépôt.",
+                "step3": "Saisissez un montant positif avec au plus deux décimales. Dans Date de l’opération, choisissez la date du reçu ou du dépôt, à l’intérieur de la période du grand livre.",
+                "step4": "Ajoutez une note si elle vous est utile, puis choisissez Ajouter. Saisissez vos propres dates et montants plutôt que les valeurs de l’exemple.",
+                "example": "Exemples de transactions en mai dans le grand livre en CAD",
+                "date": "Date",
+                "result": "Lorsque vous avez accès aux montants, le tableau affiche les dépenses en négatif et les revenus en positif. Si vous avez saisi une transaction pour un autre mois, utilisez les boutons du mois affiché pour la retrouver. La date choisie dans le formulaire ne change pas le mois affiché.",
+                "recovery": "Pour corriger une transaction modifiable, cochez sa ligne, changez les champs voulus dans le formulaire et choisissez Mettre à jour. Si la ligne n’est pas sélectionnable, vérifiez si le grand livre est fermé, si la transaction est planifiée ou si vos droits sont limités. Un montant masqué n’est pas un zéro."
             },
             "challenge": {
-                "first": "Saisissez votre première transaction et lancez le compte à rebours.",
+                "first": "Dans ce profil, saisissez une transaction dans l’une de vos propres enveloppes pour démarrer le délai de 30 jours avant votre premier budget.",
                 "progress": "Jour {day} sur 30. {n} enveloppe attend encore une transaction. | Jour {day} sur 30. {n} enveloppes attendent encore une transaction.",
                 "allCovered": "Jour {day} sur 30. Chaque enveloppe a une transaction.",
                 "cta": "Saisir une transaction",
                 "noLedger": "Ouvrir mon grand livre",
-                "done": "Vos 30 jours sont accomplis."
+                "done": "Vous avez terminé cette étape de configuration."
             }
         },
         "budgets": {
             "name": "Budgets",
             "guideName": "Guide des budgets",
             "linkLabel": "Lire le guide des budgets",
-            "page": "page Budget",
-            "title": "Budgets : planifiez le mois que vous voulez",
-            "promise": "Vos transactions montrent ce qui s'est passé. Votre budget décide de la suite.",
+            "page": "Page Budget",
+            "title": "Vérifier et publier un budget mensuel",
+            "promise": "Préparez un budget modifiable à partir de transactions récentes, puis comparez-le à vos dépenses.",
             "tldr": {
-                "a": "Un budget est un objectif mensuel pour chaque enveloppe.",
-                "b": "Votre premier brouillon est prérempli avec vos 30 derniers jours : un point de départ, pas un verdict.",
-                "c": "Ajustez-le, publiez-le pour ce mois, révisez-le quand la vie change."
+                "a": "Le premier brouillon part des transactions récentes. Ce n’est pas une prévision.",
+                "b": "Vérifiez chaque montant prévu avant de publier pour le mois en cours.",
+                "c": "Dans le grand livre, la colonne Restant compare les transactions du mois au budget publié."
             },
-            "sections": {
-                "plan": {
-                    "title": "Du portrait au plan",
-                    "body": "Regardez ce qui s'est passé, puis choisissez une seule chose à changer.",
-                    "caption": "Exemple : le plan comparé aux dépenses.",
-                    "planned": "Prévu {amount}",
-                    "spent": "Dépensé {amount}",
-                    "leftOver": "Reste {amount}",
-                    "over": "Dépassé de {amount}"
-                },
-                "draft": {
-                    "title": "Votre premier brouillon, expliqué",
-                    "body": "Créez-le sur la {page} dès qu'il est débloqué.",
-                    "steps": {
-                        "a": "30 derniers jours",
-                        "b": "Brouillon",
-                        "c": "Publication"
-                    },
-                    "points": {
-                        "a": "Chaque enveloppe utilisée sur 30 jours reçoit son total net",
-                        "b": "Les montants sont arrondis à l'unité",
-                        "c": "Relisez chaque ligne avant de publier"
-                    }
-                },
-                "tune": {
-                    "title": "Ajustez vers la prospérité"
-                },
-                "unlock": {
-                    "title": "Quand se débloque-t-il ?",
-                    "body": "Après 30 jours d'historique et une transaction dans chaque enveloppe."
-                }
-            },
-            "examples": {
-                "groceries": "Épicerie",
-                "gas": "Essence",
-                "restaurants": "Restaurants"
-            },
-            "dos": {
-                "a": "Changer une enveloppe à la fois",
-                "b": "Prévoir l'épargne d'abord, comme une facture",
-                "c": "Créer une révision quand vos plans changent"
-            },
-            "avoids": {
-                "a": "Tout couper d'un coup",
-                "b": "Voir une facture imprévue comme un échec",
-                "c": "Publier sans relire"
+            "tutorial": {
+                "before": "Le propriétaire du profil peut créer le premier budget 30 jours après la saisie de la première transaction dans l’une de ses enveloppes sur ce profil, à condition que chacune de ses enveloppes ait au moins une transaction dans le profil. Saisir une transaction avec une date antérieure ne réduit pas ce délai.",
+                "title": "Créer et vérifier le brouillon",
+                "step1": "Dans Budget, choisissez Créer mon premier budget (ou Créer un budget si la configuration est terminée), puis Créer le brouillon. Si un brouillon existe déjà, sélectionnez-le plutôt dans la liste.",
+                "step2": "Vérifiez les montants. Pour le premier brouillon, Prospera regroupe par enveloppe les transactions dont la date se situe dans les 30 derniers jours, arrondit chaque total à l’unité et attribue à ces montants le type Variable. Les enveloppes sans activité pendant cette période ne sont pas ajoutées automatiquement.",
+                "step3": "Vérifiez les revenus et les dépenses prévus. Dans cet exemple en CAD, saisissez des montants entiers : {groceries} pour Épicerie, {gas} pour Essence et {restaurants} pour Restaurants. Ajoutez les enveloppes manquantes au besoin. Le Reste à dépenser de la page Budget se calcule à partir des montants prévus, pas des transactions réelles.",
+                "step4": "Quand le brouillon est prêt, choisissez Publier et vérifiez le mois indiqué dans la confirmation. Le budget passe en lecture seule pour le mois en cours dans votre fuseau horaire. Si un budget est déjà publié pour ce mois, le nouveau le remplace.",
+                "result": "Un brouillon ne change pas les allocations dans le grand livre. Après publication, affichez le mois correspondant dans le grand livre. La colonne Restant compare les allocations publiées aux transactions du mois dans le grand livre affiché. Un tiret signifie qu’il n’y a pas d’allocation ou que vous n’avez pas accès au montant; il ne signifie pas zéro.",
+                "example": "Exemple · Dépenses de mai comparées au budget publié en CAD",
+                "comparison": "Prévu : {planned}; dépensé : {spent}.",
+                "under": "{amount} de moins que prévu.",
+                "over": "{amount} de plus que prévu.",
+                "at": "Quand les dépenses correspondent au montant prévu, le montant restant est de zéro.",
+                "recovery": "Si le premier brouillon n’est pas disponible, le propriétaire du profil peut vérifier sa progression et saisir les transactions manquantes. Pour réviser un budget publié, le propriétaire du profil peut choisir Nouveau budget dans les actions de ce budget si aucun brouillon n’existe déjà. Vérifiez la copie avant de la publier pour le mois en cours."
             },
             "challenge": {
-                "ready": "Votre premier budget est débloqué. Faites-le vôtre.",
-                "notReady": "Débloqué vers le {date}.",
-                "notStarted": "Débloqué 30 jours après votre première transaction.",
-                "waitingEnvelopes": "Donnez une transaction à chaque enveloppe pour le débloquer.",
-                "done": "Revoyez le plan de ce mois.",
+                "ready": "Vous pouvez créer votre premier brouillon.",
+                "notReady": "Le délai de 30 jours prend fin vers le {date}. Vérifiez aussi que chaque enveloppe a une transaction.",
+                "notStarted": "Dans ce profil, saisissez une transaction dans l’une de vos propres enveloppes pour démarrer le délai de 30 jours.",
+                "waitingEnvelopes": "Saisissez une transaction dans chaque enveloppe qui n’en a pas encore pour débloquer votre premier budget.",
+                "done": "Ouvrez Budget pour consulter votre brouillon ou un budget publié.",
                 "createCta": "Créer mon premier budget",
                 "recordCta": "Saisir une transaction",
                 "openCta": "Ouvrir mon budget"
