@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/vue-query';
 import { computed, type MaybeRefOrGetter, toValue } from 'vue';
 import { invalidateDashboardData } from '@/composables/dashboardQueries';
+import { onboardingKeys } from '@/composables/onboardingQueries';
 import {
     type QueryKey,
     useMutation,
@@ -10,10 +11,11 @@ import {
 import { useCurrentProfile } from '@/composables/useCurrentProfile';
 import {
     type AddTransactionInput,
+    type BatchUpdateTransactionsInput,
     type CreateLedgerInput,
     ledgerApi,
 } from '@/lib/ledgerApi';
-import type { Ledger, Transaction } from '@/types';
+import type { Ledger } from '@/types';
 
 export const ledgerKeys = {
     root: ['ledgers'] as const,
@@ -75,12 +77,13 @@ export function useLedgerTransactions(
             toValue(fromDate),
             toValue(toDate),
         ]),
-        queryFn: () =>
+        queryFn: ({ signal }) =>
             ledgerApi.transactions(
                 toValue(ledgerId) ?? 0,
                 toValue(profileId) ?? 0,
                 toValue(fromDate),
                 toValue(toDate),
+                signal,
             ),
         enabled: computed(
             () => toValue(ledgerId) !== null && toValue(profileId) !== null,
@@ -217,15 +220,22 @@ export function useReopenLedger() {
     });
 }
 
-export function useAddTransaction(ledgerId: MaybeRefOrGetter<number | null>) {
+export function useAddTransaction() {
     const queryClient = useQueryClient();
 
     return useMutation({
-        mutationFn: ({ input }: { input: AddTransactionInput }) =>
-            ledgerApi.addTransaction(toValue(ledgerId) ?? 0, input),
-        onSuccess: () => {
+        mutationFn: ({
+            ledgerId,
+            profileId,
+            input,
+        }: {
+            ledgerId: number;
+            profileId: number;
+            input: AddTransactionInput;
+        }) => ledgerApi.addTransaction(ledgerId, profileId, input),
+        onSuccess: (_data, { ledgerId }) => {
             void queryClient.invalidateQueries({
-                queryKey: ledgerKeys.transactions(toValue(ledgerId) ?? 0),
+                queryKey: ledgerKeys.transactions(ledgerId),
             });
             void queryClient.invalidateQueries({
                 queryKey: ['onboarding', 'progress'],
@@ -235,48 +245,39 @@ export function useAddTransaction(ledgerId: MaybeRefOrGetter<number | null>) {
     });
 }
 
-/** The two raw cache shapes under a ledger's transaction-key family. */
-type TransactionReportCache = { transactions: Transaction[] };
-type NoteSuggestionsCache = { notes: string[] };
+export function useBatchUpdateTransactions() {
+    const queryClient = useQueryClient();
 
-export function useUpdateTransactionNote() {
-    return useOptimisticMutation({
+    return useMutation({
         mutationFn: ({
-            transactionId,
-            note,
+            ledgerId,
+            profileId,
+            input,
         }: {
-            transactionId: number;
             ledgerId: number;
-            note: string | null;
-        }) => ledgerApi.updateTransactionNote(transactionId, note),
-        optimistic: {
-            targets: ({ ledgerId }) => [
-                {
-                    // Every cached date-range report of this ledger shows the
-                    // note; note-suggestion entries share the prefix but have
-                    // no `transactions` array, so they are left untouched.
-                    queryKey: ledgerKeys.transactions(ledgerId),
-                    exact: false,
-                    update: (
-                        previous:
-                            | TransactionReportCache
-                            | NoteSuggestionsCache
-                            | undefined,
-                        { transactionId, note },
-                    ) =>
-                        previous === undefined || !('transactions' in previous)
-                            ? undefined
-                            : {
-                                  ...previous,
-                                  transactions: previous.transactions.map(
-                                      (transaction) =>
-                                          transaction.id === transactionId
-                                              ? { ...transaction, note }
-                                              : transaction,
-                                  ),
-                              },
-                },
-            ],
+            profileId: number;
+            input: BatchUpdateTransactionsInput;
+        }) => ledgerApi.batchUpdateTransactions(ledgerId, profileId, input),
+        onSettled: async (_data, _error, { profileId, input }) => {
+            // An entry can leave or enter any cached month. The report derives
+            // remaining allocations and note suggestions from current rows.
+            // Even a network failure can mean the server committed the write.
+            const targets: QueryKey[] = [ledgerKeys.transactionsRoot];
+            if (input.envelope_id !== undefined)
+                targets.push(onboardingKeys.progress(profileId));
+            // cancelRefetch alone does not supersede a fetch that has no
+            // cached data yet (e.g. opening the destination month mid-write).
+            await Promise.all(
+                targets.map((queryKey) =>
+                    queryClient.cancelQueries({ queryKey }),
+                ),
+            );
+            invalidateDashboardData(queryClient);
+            await Promise.all(
+                targets.map((queryKey) =>
+                    queryClient.invalidateQueries({ queryKey }),
+                ),
+            );
         },
     });
 }

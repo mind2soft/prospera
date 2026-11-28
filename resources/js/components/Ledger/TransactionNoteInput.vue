@@ -10,6 +10,7 @@ const props = withDefaults(
         suggestions?: string[];
         rows?: number;
         disabled?: boolean;
+        placeholder?: string;
     }>(),
     { suggestions: () => [], rows: 1, disabled: false },
 );
@@ -141,7 +142,7 @@ const onFocusOut = (event: FocusEvent) => {
                 :maxlength="NOTE_MAX_LENGTH"
                 :rows="rows"
                 :disabled="disabled"
-                :placeholder="$t('ledger.form.notePlaceholder')"
+                :placeholder="placeholder ?? $t('ledger.form.notePlaceholder')"
                 :aria-describedby="
                     matches.length > 0 ? `${counterId} ${hintId}` : counterId
                 "

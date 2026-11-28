@@ -50,7 +50,7 @@ test('transactions can be recorded with envelopes only (no budget)', async ({
     await expect(row).toContainText('($35.00)');
 
     // No published budget for the month → no "remaining allocated" value.
-    await expect(row.locator('td:nth-child(4)')).toContainText('—');
+    await expect(row.getByTestId('transaction-remaining')).toHaveText('—');
 
     await page.screenshot({
         path: SHOT('01-ledger-no-budget'),

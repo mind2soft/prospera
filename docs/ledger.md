@@ -138,7 +138,7 @@ that crosses.
 - **Open** ledgers accept transactions as long as the event date falls within
   the ledger's range — **no entry can be entered past the ledger's end date**.
 - **Closing** is a manual action (ledger actions menu). Closed ledgers are
-  read-only: transactions can no longer be added or deleted. A closed ledger
+  read-only: transactions can no longer be added, edited or deleted. A closed ledger
   can be re-opened.
 - **Retention prune** — a ledger is never auto-closed and is **kept for
   7 years after its end date**, then deleted by the daily run
@@ -197,9 +197,9 @@ account is deleted, the ledger auto-transfers to the profile owner (see
 
 | Permission    | Ledger                                                       | Transactions                                                                                                     |
 | ------------- | ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| `owner`       | Full control (create, close/reopen, share, transfer, delete) | Can add transactions — only to envelopes on which they are `contributor`+; can delete **any** transaction        |
-| `contributor` | Read-only on the ledger itself (no close/delete)             | Can add transactions — only to envelopes on which they are `contributor`+; can delete **only their own** entries |
-| `viewer`      | Read-only                                                    | Read-only (no add, no delete)                                                                                    |
+| `owner`       | Full control (create, close/reopen, share, transfer, delete) | Can add to `contributor`+ envelopes; can update or delete anyone's eligible entries (see exceptions below) |
+| `contributor` | Read-only on the ledger itself (no close/delete)             | Can add to `contributor`+ envelopes; can update or delete **only their own** eligible entries |
+| `viewer`      | Read-only                                                    | Read-only (no add, update, or delete) |
 
 - **Profile members can view ledgers by default** (viewer-equivalent), even
   without a permission row.
@@ -320,27 +320,49 @@ interface, an actions menu with:
   with revoke available only for members holding an explicit share row (see
   [Shared Finances](shared-finances.md)).
 
-### Calendar + transactions table
+### Displayed month and transaction date
 
-Underneath, a full-month calendar (sticky, on the left) and a table of
-transactions for that month to the right. Changing month changes the
-transactions in the table to the selected month.
+The previous/next month buttons above the table change only the month shown
+in the report. They stop at the ledger's period boundaries. The form has its
+own date picker: choosing a date does not change the reported month or the
+selected rows. A transaction is shown in the month of its saved date.
 
-The calendar is bound to the ledger's period. Days outside of the ledger's
-start and end dates are disabled, as is month navigation that would leave the
-period. When a ledger is selected, the calendar points to the most recent day
-of its period: today while the ledger is open, its first day if it opens in
-the future, and its last day once it has ended.
+The form date defaults to today's local date in Add mode, or the nearest
+ledger boundary if today is outside the period. The initial report shows the
+month containing that default date. New or changed dates must fall within
+the ledger period; they are stored at `00:00:00`.
 
-### Adding a transaction
+### Adding and updating transactions
 
 Entering a transaction should be as easy as selecting one of the user's
 envelopes and entering an amount — no budget is required. The envelope picker
 client-side filters `GET /api/envelopes` (see [Envelope](envelope.md)) to
-entries with `permission` `owner` or `contributor`. The transaction date
-(`event_at`) defaults to today; the month calendar doubles as the date
-picker — clicking a day selects it. Time is irrelevant: transactions are
-stored at `00:00:00`.
+entries with `permission` `owner` or `contributor`. Enter a positive amount;
+the envelope determines the stored sign. Adding an entry in a different month
+doesn't move the table; the confirmation includes the date in that case.
+
+With no rows selected, the form adds transactions. Select up to 100 eligible
+rows using the table checkboxes to switch it to **Update**. A single row
+prefills all fields. With several rows, only shared values are prefilled;
+mixed fields start blank (amounts compare by absolute magnitude). A selection
+change discards the unsaved draft. Switching ledger or displayed month clears
+the selection; editing the form date does not.
+
+Updates send only changed, non-blank values. An entered amount replaces the
+magnitude on each selected row. Changing only the envelope preserves those
+magnitudes but uses the new envelope's direction. A blank note does not
+clear it: tick **Clear notes on selected transactions** to remove the notes
+instead. Scheduled or masked rows and rows the user cannot update have no
+selection checkbox. Changing fields other than the envelope does not require
+contributor access to the current envelope, but replacing it does.
+
+Submitting **Update** immediately clears the selection and returns to Add
+mode. The client refreshes transaction reports (including allocations and
+any old/new month membership) and shows success, row-specific failure
+reasons, or a request error without assuming the update succeeded. Navigating
+away keeps the result summary; the failure details are shown in the month
+and ledger where the edit was submitted. If the report refresh fails, the
+table offers a retry instead of presenting old data as current.
 
 The table (sorted chronologically ascending) shows:
 
@@ -349,6 +371,7 @@ The table (sorted chronologically ascending) shows:
 - the amount (positive for revenue, negative for expenses) — **masked** (`—`)
   for envelopes the user lacks envelope-`viewer`+ permission on
   (server-masked; see [Permissions](#permissions)),
+- the optional note, available from its amount on hover, focus, or tap,
 - the **remaining envelope's allocated budget** — allocated amount on the
   displayed month's published budget minus transactions for that envelope
   within the displayed month — masked (`—`) under the same rule, and also
@@ -366,7 +389,7 @@ The table (sorted chronologically ascending) shows:
 ### Read-only states
 
 - **Closed ledger** — an amber banner states the ledger is read-only; the
-  entry form and delete buttons are hidden.
+  entry form, row checkboxes, and delete buttons are hidden.
 - **No envelopes** — when the user has no envelope they may record against,
   an informational banner states that envelopes are required to record
   transactions, with a link to manage envelopes.

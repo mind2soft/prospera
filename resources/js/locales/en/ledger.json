@@ -11,9 +11,9 @@
             "ledgerReopened": "Ledger reopened.",
             "ledgerDeleted": "Ledger deleted.",
             "transactionAdded": "Transaction added.",
+            "transactionAddedOn": "Transaction added for {date}.",
             "transactionDeleted": "Transaction deleted.",
             "transactionRestored": "Transaction restored.",
-            "noteSaved": "Transaction note saved.",
             "undo": "Undo"
         },
         "error": {
@@ -43,7 +43,31 @@
         "permissionNotice": "You don't have permission to record transactions in this ledger.",
         "newTransaction": {
             "title": "New transaction",
-            "description": "Pick a day on the calendar, select an envelope and enter the amount."
+            "description": "Choose an envelope and enter a positive amount. The envelope determines whether it’s income or an expense."
+        },
+        "editTransaction": {
+            "title": "Update selected transactions",
+            "description": "Changes apply to every selected row. Leave fields blank or unchanged to keep their original values."
+        },
+        "selection": {
+            "count": "No transactions selected | {count} transaction selected | {count} transactions selected",
+            "hint": "Select transactions to edit them together.",
+            "goToForm": "Go to update form",
+            "clear": "Clear selection",
+            "limit": "You can select up to {count} at a time."
+        },
+        "updateFeedback": {
+            "pending": "Updating selected transactions…",
+            "updated": "No transactions updated. | {count} transaction updated. | {count} transactions updated.",
+            "failed": "No failures. | {count} transaction could not be updated. | {count} transactions could not be updated.",
+            "row": "{envelope}, {date} (transaction {id})",
+            "not_found": "No longer available in this ledger.",
+            "scheduled": "Managed by a schedule.",
+            "forbidden": "You can no longer edit this transaction.",
+            "requestError": "Could not confirm the update.",
+            "origin": "Submitted from {ledger} · {month}.",
+            "showOrigin": "View update details",
+            "unconfirmed": "Check the refreshed transactions before trying again."
         },
         "share": {
             "title": "Share ledger",
@@ -70,6 +94,7 @@
             "delete": "Delete ledger"
         },
         "calendar": {
+            "label": "Displayed month",
             "previousMonth": "Previous month",
             "nextMonth": "Next month"
         },
@@ -86,9 +111,15 @@
             "noteSuggestionsHint": "{count} recent note available. Press the down arrow to choose it. | {count} recent notes available. Press the down arrow to choose one.",
             "eventDate": "Event date",
             "add": "Add",
+            "update": "Update",
+            "clearNotes": "Clear notes on selected transactions",
+            "mixed": "Mixed values",
+            "mixedDate": "Mixed dates. Choose a date to replace them.",
+            "dateInvalid": "Choose a date within this ledger’s period.",
+            "amountInvalid": "Enter a positive amount with up to two decimal places.",
             "inCurrency": "({currency})",
-            "eventDateHint": "Pick the day on the calendar.",
-            "hint": "Choose an envelope and enter a whole amount of 1 or more to add the transaction."
+            "eventDateHint": "The date does not change the month shown below.",
+            "hint": "Choose an envelope, enter a positive amount and select a date within the ledger’s period."
         },
         "direction": {
             "revenue": "revenue",
@@ -124,6 +155,7 @@
             "empty": "No transactions this month.",
             "loading": "Loading transactions…",
             "error": "Transactions could not be loaded.",
+            "refreshError": "Transactions could not be refreshed. Retry to see current transactions and allocations.",
             "label": "Transactions",
             "recordedBy": "{name}, recorded {date}",
             "amountHidden": "Amount hidden",
@@ -131,13 +163,8 @@
             "scheduleManaged": "Scheduled transaction. Edit its schedule to change this entry.",
             "system": "System",
             "hasNote": "Has a note",
-            "editNoteFor": "Edit note: {envelope}, {date}",
-            "writeNoteFor": "Write note: {envelope}, {date}"
-        },
-        "noteDialog": {
-            "title": "Transaction note",
-            "description": "Add context to this transaction, or clear the note.",
-            "clear": "Clear note"
+            "selection": "Select",
+            "selectTransaction": "Select transaction: {envelope}, {date} (transaction {id})"
         }
     }
 }

@@ -16,7 +16,8 @@ const monthLabel = (): string =>
 const foodRow = (page: Page) => page.locator('tbody tr', { hasText: 'Food' });
 
 /** The "Remaining" cell of the Food row (Day, Envelope, Amount, Remaining). */
-const foodRemaining = (page: Page) => foodRow(page).locator('td').nth(3);
+const foodRemaining = (page: Page) =>
+    foodRow(page).getByTestId('transaction-remaining');
 
 /**
  * The ledger report refetch the budget mutation's invalidation must trigger.

@@ -50,9 +50,7 @@ test('ledger page audit', async ({ page }) => {
     await login(page);
     await page.goto('/ledger');
 
-    // The calendar points to the most recent day of the ledger's period:
-    // today while it is open (2026-01-01..2026-12-31), otherwise a clamped
-    // bound (issue #2).
+    // The entry date defaults to today, clamped to the ledger period.
     const isoOf = (d: Date) =>
         `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
     const todayIso = isoOf(new Date());
@@ -62,9 +60,7 @@ test('ledger page audit', async ({ page }) => {
             : todayIso > '2026-12-31'
               ? '2026-12-31'
               : todayIso;
-    await expect(page.getByTestId(`calendar-day-${expectedDay}`)).toHaveClass(
-        /bg-primary/,
-    );
+    await expect(page.getByLabel('Event date')).toHaveValue(expectedDay);
 
     const prevBtn = page.getByRole('button', { name: 'Previous month' });
     const nextBtn = page.getByRole('button', { name: 'Next month' });
@@ -77,7 +73,7 @@ test('ledger page audit', async ({ page }) => {
         const [ty, tm] = toIso.split('-').map(Number);
         return (ty - fy) * 12 + (tm - fm);
     };
-    const steps = monthDiff(todayIso, '2026-10-22');
+    const steps = monthDiff(expectedDay, '2026-10-22');
     const navButton = steps <= 0 ? prevBtn : nextBtn;
     for (let i = 0; i < Math.abs(steps); i += 1) {
         await navButton.click();
@@ -112,18 +108,18 @@ test('ledger page audit', async ({ page }) => {
 
     // remaining column: Paychecks 200, Food 680, Mortgage 50
     const remaining = await page
-        .locator('tbody tr td:nth-child(4)')
+        .getByTestId('transaction-remaining')
         .allTextContents();
     console.log('REMAINING:', remaining);
 
     // --- add a transaction ---------------------------------------------------
-    const dateBefore = await page.getByTestId('event-date').textContent();
-    console.log('EVENT DATE DEFAULT:', dateBefore?.trim());
+    const date = page.getByLabel('Event date');
+    await expect(date).toHaveValue(expectedDay);
 
     await page.getByRole('combobox').nth(1).click();
     await page.getByRole('option', { name: /Food/ }).click();
     await page.getByPlaceholder('e.g. 42').fill('35');
-    await page.getByTestId('calendar-day-2026-10-22').click();
+    await date.fill('2026-10-22');
     await page.getByRole('button', { name: 'Add' }).click();
 
     const newRows = page.locator('tbody tr');
@@ -184,7 +180,7 @@ test('ledger page audit', async ({ page }) => {
     await nextBtn.click();
     await expect(page.locator('tbody tr')).toHaveCount(3);
 
-    // --- calendar bounds -------------------------------------------------------
+    // --- date and month bounds -------------------------------------------------
     // The seeded ledger spans 2026-01-01..2026-12-31: navigation is disabled
     // outside of the period and out-of-period days cannot be selected.
     for (let i = 0; i < 9; i += 1) {
@@ -192,16 +188,14 @@ test('ledger page audit', async ({ page }) => {
     }
     await expect(prevBtn).toBeDisabled();
     await expect(nextBtn).toBeEnabled();
-    await expect(page.getByTestId('calendar-day-2025-12-31')).toBeDisabled();
-    await expect(page.getByTestId('calendar-day-2026-01-01')).toBeEnabled();
+    await expect(date).toHaveAttribute('min', '2026-01-01');
 
     for (let i = 0; i < 11; i += 1) {
         await nextBtn.click();
     }
     await expect(nextBtn).toBeDisabled();
     await expect(prevBtn).toBeEnabled();
-    await expect(page.getByTestId('calendar-day-2026-12-31')).toBeEnabled();
-    await expect(page.getByTestId('calendar-day-2027-01-01')).toBeDisabled();
+    await expect(date).toHaveAttribute('max', '2026-12-31');
 
     // --- close / reopen --------------------------------------------------------
     await openActionMenu(page);
@@ -211,9 +205,10 @@ test('ledger page audit', async ({ page }) => {
     ).toBeVisible();
     await expect(page.getByTestId('selected-ledger')).toContainText('Closed');
     await expect(
-        page.locator(
-            "tbody input, tbody button[aria-label='Remove transaction']",
-        ),
+        page.getByRole('checkbox', { name: /^Select transaction:/ }),
+    ).toHaveCount(0);
+    await expect(
+        page.getByRole('button', { name: /^Delete transaction:/ }),
     ).toHaveCount(0);
     await page.screenshot({ path: SHOT('05-ledger-closed'), fullPage: true });
 
@@ -436,8 +431,13 @@ test('schedule-generated rows carry a badge and no delete action', async ({
     await page.goto('/ledger');
 
     const today = new Date();
-    const steps =
-        (2026 - today.getFullYear()) * 12 + (10 - (today.getMonth() + 1));
+    const initialMonth =
+        today.getFullYear() < 2026
+            ? 1
+            : today.getFullYear() > 2026
+              ? 12
+              : today.getMonth() + 1;
+    const steps = 10 - initialMonth;
     const navButton = page.getByRole('button', {
         name: steps <= 0 ? 'Previous month' : 'Next month',
     });
@@ -455,6 +455,7 @@ test('schedule-generated rows carry a badge and no delete action', async ({
     // 45.50 from 4550 minor units; remaining Mortgage 1300 - 1250 - 45.50.
     await expect(scheduled).toContainText('($45.50)$4.50');
     await expect(scheduled.getByRole('button')).toHaveCount(0);
+    await expect(scheduled.getByRole('checkbox')).toHaveCount(0);
 
     // Manual entries keep their usual delete action.
     await expect(
