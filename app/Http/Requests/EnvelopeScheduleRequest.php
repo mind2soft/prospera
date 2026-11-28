@@ -36,6 +36,7 @@ class EnvelopeScheduleRequest extends FormRequest
             return $this->timezoneRules() + [
                 'page' => ['sometimes', 'integer', 'between:1,1000000'],
                 'per_page' => ['sometimes', 'integer', 'between:1,100'],
+                'profile' => ['sometimes', 'integer', 'min:1'],
             ];
         }
         if ($this->isMethod('DELETE')) {
@@ -45,6 +46,7 @@ class EnvelopeScheduleRequest extends FormRequest
         $required = $this->isMethod('POST') ? 'required' : 'sometimes';
 
         return $this->timezoneRules() + [
+            'profile' => ['sometimes', 'integer', 'min:1'],
             // JSON minor-unit magnitudes; the server, not the caller, signs
             // them from the envelope direction. Same maximum as transactions.
             'amount' => [$required, 'required', 'integer:strict', 'between:0,99999999999'],

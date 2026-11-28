@@ -113,6 +113,7 @@ Route::middleware(['auth', 'verified', EnsureAccountHasProfile::class])->group(f
             Route::post('/', [FinancialProfileController::class, 'store'])->name('store');
             Route::get('{profile}', [FinancialProfileController::class, 'show'])->name('show');
             Route::patch('{profile}', [FinancialProfileController::class, 'update'])->name('update');
+            Route::post('{profile}/currency', [FinancialProfileController::class, 'convertCurrency'])->name('currency.update');
             Route::delete('{profile}', [FinancialProfileController::class, 'destroy'])->name('destroy');
             Route::get('{profile}/members', [FinancialProfileController::class, 'members'])->name('members.index');
             Route::delete('{profile}/members/{user}', [FinancialProfileController::class, 'removeMember'])->name('members.destroy')->whereNumber('user');

@@ -12,6 +12,7 @@ use App\Models\EnvelopeSchedule;
 use App\Models\FinancialProfile;
 use App\Models\FinancialProfileKey;
 use App\Models\Ledger;
+use App\Models\ProfileScheduleAmount;
 use App\Models\Transaction;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -253,6 +254,7 @@ final class AmountKeyManager
             [Transaction::withTrashed()->whereIn('ledger_id', Ledger::query()->where('profile_id', $ownerId)->select('id')), 'amount'],
             [BudgetEnvelope::query()->whereIn('budget_id', Budget::query()->where('profile_id', $ownerId)->select('id')), 'amount'],
             [Ledger::query()->where('profile_id', $ownerId), 'starting_balance'],
+            [ProfileScheduleAmount::query()->where('profile_id', $ownerId), 'amount'],
         ];
     }
 }

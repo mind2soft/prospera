@@ -12,12 +12,17 @@ use App\Models\FinancialProfileInvite;
 use App\Models\Ledger;
 use App\Models\User;
 use App\Services\AccountDeletionLocks;
+use App\Services\ConvertProfileCurrency;
+use App\Support\CurrencyConversionRate;
+use App\Support\ProfileCurrencyRevision;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use PDO;
 use PDOException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 use Tests\TestCase;
 use Throwable;
@@ -146,6 +151,67 @@ final class PostgresFinancialLockProtocolTest extends TestCase
             $this->assertBlocked($other, "INSERT INTO envelopes VALUES (300, 1, 'Concurrent')");
         });
         $this->assertSame('CAD', DB::table('budgets')->where('id', 100)->value('currency'));
+    }
+
+    public function test_currency_conversion_takes_ledger_and_budget_roots_before_envelopes(): void
+    {
+        DB::statement("ALTER TABLE financial_profiles ADD COLUMN currency text DEFAULT 'CAD', ADD COLUMN currency_revision integer DEFAULT 0");
+        $other = $this->otherConnection();
+        $other->beginTransaction();
+        $other->exec('SELECT id FROM ledgers WHERE id = 1000 FOR UPDATE');
+
+        $onLedger = false;
+        $onEnvelope = false;
+        $stop = new RuntimeException('Stop before reading the encrypted rows of this metadata-only fixture.');
+        DB::connection()->beforeExecuting(function (string $query) use ($other, &$onLedger, &$onEnvelope, $stop): void {
+            if (! $onLedger && str_starts_with($query, 'select "id" from "ledgers"') && str_contains($query, 'for update')) {
+                // A writer already holding the ledger can finish without
+                // needing a budget or envelope held by the conversion.
+                $this->assertSame(100, (int) $other->query('SELECT id FROM budgets WHERE id = 100 FOR UPDATE NOWAIT')->fetchColumn());
+                $this->assertSame(100, (int) $other->query('SELECT id FROM envelopes WHERE id = 100 FOR UPDATE NOWAIT')->fetchColumn());
+                $other->commit();
+                $onLedger = true;
+            }
+            if (str_starts_with($query, 'select "id" from "envelopes"') && str_contains($query, 'for share')) {
+                $onEnvelope = true;
+                $this->assertBlocked($other, 'SELECT id FROM financial_profiles WHERE id = 10 FOR SHARE');
+                $this->assertBlocked($other, 'SELECT id FROM ledgers WHERE id = 1000 FOR UPDATE');
+                $this->assertBlocked($other, 'SELECT id FROM budgets WHERE id = 100 FOR UPDATE');
+                throw $stop;
+            }
+        });
+        try {
+            app(ConvertProfileCurrency::class)->handle(User::findOrFail(1), 10, 'USD', 0, new CurrencyConversionRate('0.83'));
+            $this->fail('Expected the fixture guard before reaching the encrypted rows.');
+        } catch (RuntimeException $exception) {
+            $this->assertSame($stop, $exception);
+        } finally {
+            if ($other->inTransaction()) {
+                $other->rollBack();
+            }
+        }
+        $this->assertTrue($onLedger && $onEnvelope);
+        $this->assertSame('CAD', DB::table('financial_profiles')->where('id', 10)->value('currency'));
+    }
+
+    public function test_a_conversion_cannot_enter_between_reads_in_a_financial_snapshot(): void
+    {
+        DB::statement("ALTER TABLE financial_profiles ADD COLUMN currency text DEFAULT 'CAD', ADD COLUMN currency_revision integer DEFAULT 0");
+        $other = $this->otherConnection();
+        $this->actingAs(User::findOrFail(1));
+        $result = ProfileCurrencyRevision::snapshot(new Request, 10, function (FinancialProfile $profile) use ($other): JsonResponse {
+            $ledger = DB::table('ledgers')->where('profile_id', $profile->id)->first();
+
+            // A currency conversion needs this row exclusively before it
+            // could touch any amount. Simulate its arrival after the first
+            // read, while the request still needs to load the allocation.
+            $this->assertBlocked($other, 'SELECT id FROM financial_profiles WHERE id = 10 FOR UPDATE');
+            $budget = DB::table('budgets')->where('profile_id', $profile->id)->first();
+
+            return response()->json(['profile' => $profile->currency, 'ledger' => $ledger?->name, 'budget' => $budget?->currency]);
+        });
+        $this->assertSame(['profile' => 'CAD', 'ledger' => 'Owned', 'budget' => 'CAD'], $result->getData(true));
+        $this->assertSame(10, (int) $other->query('SELECT id FROM financial_profiles WHERE id = 10 FOR UPDATE NOWAIT')->fetchColumn());
     }
 
     public function test_an_external_reference_committed_during_discovery_requires_a_fresh_attempt(): void

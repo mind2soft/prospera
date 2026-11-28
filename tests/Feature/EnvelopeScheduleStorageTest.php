@@ -504,11 +504,14 @@ final class EnvelopeScheduleStorageTest extends TestCase
     public function test_new_migration_is_reversible_without_touching_existing_profile_data(): void
     {
         $key = FinancialProfileKey::query()->sole()->wrapped_key;
-        // Reverse order, like migrate:rollback: the later provenance and
-        // reminder FKs depend on envelope_schedules (PostgreSQL enforces it).
+        // Reverse order, like migrate:rollback: scoped amounts, reminders,
+        // and provenance have FKs to envelope_schedules.
+        $profileAmounts = require database_path('migrations/2026_11_28_000002_add_profile_schedule_amounts.php');
         $reminders = require database_path('migrations/2026_11_17_000004_create_schedule_reminders_table.php');
         $provenance = require database_path('migrations/2026_11_17_000003_add_schedule_provenance_to_transactions.php');
         $migration = require database_path('migrations/2026_11_17_000001_create_envelope_schedules_table.php');
+        $profileAmounts->down();
+        $this->assertFalse(Schema::hasTable('profile_schedule_amounts'));
         $reminders->down();
         $this->assertFalse(Schema::hasTable('schedule_reminders'));
         $provenance->down();
@@ -520,8 +523,10 @@ final class EnvelopeScheduleStorageTest extends TestCase
         $migration->up();
         $provenance->up();
         $reminders->up();
+        $profileAmounts->up();
         $this->assertTrue(Schema::hasColumn('transactions', 'schedule_id'));
         $this->assertTrue(Schema::hasTable('schedule_reminders'));
+        $this->assertTrue(Schema::hasTable('profile_schedule_amounts'));
         $this->assertSame(-12345, $this->schedule()->fresh()?->amount);
     }
 }

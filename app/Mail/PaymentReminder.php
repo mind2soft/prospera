@@ -10,7 +10,10 @@ use App\Models\Envelope as EnvelopeModel;
 use App\Models\EnvelopeSchedule;
 use App\Models\FinancialProfile;
 use App\Models\User;
+use App\Security\Amounts\AmountKeyRing;
+use App\Security\Amounts\AmountKeyScope;
 use App\Services\ResourcePermissions;
+use App\Services\Schedules\ProfileScheduleAmounts;
 use App\Services\Schedules\ScheduleOccurrenceResolver;
 use App\Services\Schedules\ScheduleReminderRecipients;
 use App\Services\Schedules\ScheduleRule;
@@ -186,23 +189,35 @@ class PaymentReminder extends Mailable implements ShouldBeEncrypted, ShouldQueue
             return null;
         }
 
-        $currency = $this->currency($envelope->id, $recipient->id);
-        if ($currency === null) {
-            return null;
-        }
+        return DB::transaction(function () use ($envelope, $recipient, $schedule): ?string {
+            // Read the denomination and the encrypted amount on the same
+            // side of a conversion. The envelope lock also gates template edits.
+            $profile = $this->profile($envelope->id, $recipient->id);
+            if ($profile === null) {
+                return null;
+            }
+            $freshEnvelope = EnvelopeModel::query()->whereKey($envelope->id)->sharedLock()->first();
+            $fresh = EnvelopeSchedule::query()->find($schedule->id);
+            if ($freshEnvelope === null || $fresh === null
+                || $freshEnvelope->permissionFor($recipient) === ResourcePermissions::NONE) {
+                return null;
+            }
+            $ring = app(AmountKeyRing::class);
+            $ring->forget($profile->id);
+            $ring->forget($envelope->id, AmountKeyScope::Envelope);
+            $amount = Money::fromMinorUnits(abs(ProfileScheduleAmounts::read($fresh, $profile->id)));
 
-        $amount = Money::fromMinorUnits(abs($schedule->amount));
-
-        return Number::currency($amount, $currency, app()->getLocale(), precision: 2) ?: number_format($amount, 2);
+            return Number::currency($amount, $profile->currency, app()->getLocale(), precision: 2) ?: number_format($amount, 2);
+        });
     }
 
-    private function currency(int $envelopeId, int $recipientId): ?string
+    private function profile(int $envelopeId, int $recipientId): ?FinancialProfile
     {
-        $currencies = FinancialProfile::query()
+        $profiles = FinancialProfile::query()
             ->whereIn('id', DB::table('financial_profile_user')->where('user_id', $recipientId)->select('profile_id'))
             ->whereIn('id', Budget::publishedAssigning($envelopeId)->select('profile_id'))
-            ->limit(2)->pluck('currency');
+            ->orderBy('id')->limit(2)->sharedLock()->get(['id', 'currency']);
 
-        return $currencies->count() === 1 ? (string) $currencies->first() : null;
+        return $profiles->count() === 1 ? $profiles->first() : null;
     }
 }

@@ -65,6 +65,7 @@ export function useLedgers() {
 
 export function useLedgerTransactions(
     ledgerId: MaybeRefOrGetter<number | null>,
+    profileId: MaybeRefOrGetter<number | null>,
     fromDate: MaybeRefOrGetter<string>,
     toDate: MaybeRefOrGetter<string>,
 ) {
@@ -77,10 +78,13 @@ export function useLedgerTransactions(
         queryFn: () =>
             ledgerApi.transactions(
                 toValue(ledgerId) ?? 0,
+                toValue(profileId) ?? 0,
                 toValue(fromDate),
                 toValue(toDate),
             ),
-        enabled: computed(() => toValue(ledgerId) !== null),
+        enabled: computed(
+            () => toValue(ledgerId) !== null && toValue(profileId) !== null,
+        ),
         select: (data) => data.transactions,
     });
 }

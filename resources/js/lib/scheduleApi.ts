@@ -30,17 +30,22 @@ const PER_PAGE = 100;
 
 export const scheduleApi = {
     /** Every schedule of the envelope, previews in the user's calendar. */
-    async list(envelopeId: number): Promise<EnvelopeSchedule[]> {
+    async list(
+        envelopeId: number,
+        profileId: number,
+    ): Promise<EnvelopeSchedule[]> {
         const all: EnvelopeSchedule[] = [];
         for (let page = 1; ; page += 1) {
             const result = await api<SchedulePage>(
                 schedules.index(envelopeId, {
                     query: {
                         page,
+                        profile: profileId,
                         per_page: PER_PAGE,
                         timezone: browserTimeZone(),
                     },
                 }),
+                { profileId },
             );
             all.push(...result.schedules);
             if (result.meta.current_page >= result.meta.last_page) {
@@ -51,19 +56,23 @@ export const scheduleApi = {
 
     create: (
         envelopeId: number,
+        profileId: number,
         input: ScheduleInput,
     ): Promise<{ schedule: EnvelopeSchedule }> =>
         api(schedules.store(envelopeId), {
-            body: { ...input, timezone: browserTimeZone() },
+            body: { ...input, profile: profileId, timezone: browserTimeZone() },
+            profileId,
         }),
 
     update: (
         envelopeId: number,
         scheduleId: number,
+        profileId: number,
         input: ScheduleInput,
     ): Promise<{ schedule: EnvelopeSchedule }> =>
         api(schedules.update({ envelope: envelopeId, schedule: scheduleId }), {
-            body: { ...input, timezone: browserTimeZone() },
+            body: { ...input, profile: profileId, timezone: browserTimeZone() },
+            profileId,
         }),
 
     destroy: (envelopeId: number, scheduleId: number): Promise<void> =>

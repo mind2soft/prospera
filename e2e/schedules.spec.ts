@@ -54,6 +54,83 @@ function scheduledRows(page: Page) {
         .filter({ has: page.getByTestId('scheduled-badge') });
 }
 
+test('profile conversion updates Budget, Ledger, Dashboard and future schedules together', async ({
+    page,
+}) => {
+    test.slow();
+    await login(page);
+    const drawer = await openSchedules(page);
+    await drawer
+        .getByRole('button', { name: t('envelopes.schedules.drawer.add') })
+        .click();
+    const create = page.getByRole('dialog', {
+        name: t('envelopes.schedules.dialog.newTitle'),
+    });
+    await create
+        .getByLabel(t('envelopes.schedules.dialog.amount'))
+        .fill('45.50');
+    await create
+        .getByLabel(t('envelopes.schedules.dialog.startDate'))
+        .fill(iso(1));
+    await create
+        .getByRole('button', { name: t('envelopes.schedules.dialog.create') })
+        .click();
+    await expect(drawer.getByTestId('schedule-row')).toContainText('($45.50)');
+    drainQueue();
+
+    await page.goto('/settings/profiles');
+    await page.getByRole('button', { name: 'Change currency' }).click();
+    const convert = page.getByRole('dialog', { name: 'Change currency' });
+    await convert.getByRole('combobox', { name: 'New currency' }).click();
+    await page.getByRole('option', { name: /EUR/ }).click();
+    await expect(convert.getByText('1 CAD', { exact: true })).toBeVisible();
+    await expect(convert.getByText('EUR', { exact: true })).toBeVisible();
+    const rate = convert.getByRole('textbox', { name: 'Conversion rate' });
+    const confirm = convert.getByRole('checkbox', { name: /I confirm/ });
+    const apply = convert.getByRole('button', { name: 'Change currency' });
+    await expect(rate).toHaveValue('1');
+    await expect(apply).toBeDisabled();
+    await rate.fill('0');
+    await confirm.click();
+    await apply.click();
+    await expect(convert.getByRole('alert')).toContainText(
+        'Enter a positive decimal rate',
+    );
+    await expect(rate).toBeFocused();
+    await rate.fill('0.83');
+    await expect(apply).toBeDisabled();
+    await confirm.click();
+    await apply.click();
+    await expect(convert).toBeHidden();
+    await expect(page.getByText('EUR — Euro')).toBeVisible();
+
+    await page.goto('/budget');
+    await expect(page.getByRole('row', { name: /Rent/ })).toContainText(
+        '€1,079.00',
+    );
+    await page.goto('/ledger');
+    await expect(
+        page.getByRole('spinbutton', { name: 'Amount (EUR)' }),
+    ).toBeVisible();
+    await expect(scheduledRows(page)).toContainText('(€37.77)');
+    await expect(
+        (await openSchedules(page)).getByTestId('schedule-row'),
+    ).toContainText('(€37.77)');
+
+    await page.goto('/dashboard');
+    await page.getByRole('button', { name: 'Add a widget' }).click();
+    await page
+        .getByRole('menuitem', { name: 'Envelope spending' })
+        .click({ force: true });
+    const widget = page.locator('[data-widget-card]');
+    await widget.getByRole('button', { name: 'Widget settings' }).click();
+    await page.getByRole('combobox', { name: 'Add envelope' }).click();
+    await page.getByRole('option', { name: 'Rent' }).click();
+    await page.getByRole('button', { name: 'Done' }).click();
+    await expect(widget.getByText('€37.77', { exact: true })).toBeVisible();
+    await expect(widget.getByText('/ €1,079.00')).toBeVisible();
+});
+
 test('an owner creates, edits and deletes a schedule; the open ledger follows', async ({
     page,
 }) => {

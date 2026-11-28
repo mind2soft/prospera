@@ -22,6 +22,7 @@ use LogicException;
  * @property int $id
  * @property string $name
  * @property string $currency
+ * @property int $currency_revision
  * @property CarbonImmutable|null $initial_budget_created_at
  * @property CarbonImmutable|null $created_at
  * @property CarbonImmutable|null $updated_at
@@ -35,6 +36,7 @@ class FinancialProfile extends Model
     protected $attributes = ['currency' => 'USD'];
 
     protected $casts = [
+        'currency_revision' => 'integer',
         'initial_budget_created_at' => 'immutable_datetime',
     ];
 

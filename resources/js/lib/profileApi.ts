@@ -1,6 +1,7 @@
 import { api } from '@/lib/api';
 import * as invites from '@/routes/api/invites';
 import * as profiles from '@/routes/api/profiles';
+import * as profileCurrency from '@/routes/api/profiles/currency';
 import * as profileInvites from '@/routes/api/profiles/invites';
 import * as profileMembers from '@/routes/api/profiles/members';
 import type {
@@ -30,6 +31,26 @@ export const profileApi = {
         name: string,
     ): Promise<{ profile: FinancialProfile }> =>
         api(profiles.update(profileId), { body: { name } }),
+
+    convertCurrency: ({
+        profileId,
+        currency,
+        revision,
+        rate,
+    }: {
+        profileId: number;
+        currency: string;
+        revision: number;
+        rate: string;
+    }): Promise<{ profile: FinancialProfile }> =>
+        api(profileCurrency.update(profileId), {
+            body: {
+                currency,
+                currency_revision: revision,
+                rate,
+                confirmed: true,
+            },
+        }),
 
     destroy: (profileId: number): Promise<void> =>
         api(profiles.destroy(profileId)),

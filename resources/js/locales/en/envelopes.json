@@ -64,7 +64,7 @@
         "schedules": {
             "drawer": {
                 "title": "Schedules",
-                "description": "Recurring transactions of “{name}”, posted automatically in open ledgers for months covered by a published budget.",
+                "description": "Recurring transactions of “{name}”, posted automatically in open ledgers covered by a published budget. Amounts shown here are for the active profile; all profiles using this envelope share the recurrence dates.",
                 "loadError": "Could not load the schedules.",
                 "empty": "No schedules yet. Add one for a paycheck, rent or any amount that comes back on known dates.",
                 "add": "Add schedule",

@@ -7,6 +7,7 @@ import Heading from '@/components/Heading.vue';
 import Icon from '@/components/Icon.vue';
 import InputError from '@/components/InputError.vue';
 import QueryErrorState from '@/components/QueryErrorState.vue';
+import ProfileCurrencyDialog from '@/components/settings/ProfileCurrencyDialog.vue';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -653,17 +654,31 @@ const joinedLabel = (joinedAt: string): string =>
                             :id="`profile-panel-${profile.id}`"
                             class="space-y-6 border-t px-4 pt-4 pb-5"
                         >
-                            <dl>
-                                <dt
-                                    class="text-xs font-medium text-muted-foreground"
-                                >
-                                    {{ $t('settings.profiles.currency') }}
-                                </dt>
-                                <dd class="text-sm">
-                                    {{ profile.currency }} —
-                                    {{ currencyName(profile.currency, locale) }}
-                                </dd>
-                            </dl>
+                            <div
+                                class="flex flex-wrap items-center justify-between gap-3"
+                            >
+                                <dl>
+                                    <dt
+                                        class="text-xs font-medium text-muted-foreground"
+                                    >
+                                        {{ $t('settings.profiles.currency') }}
+                                    </dt>
+                                    <dd class="font-currency text-sm">
+                                        {{ profile.currency }} —
+                                        {{
+                                            currencyName(
+                                                profile.currency,
+                                                locale,
+                                            )
+                                        }}
+                                    </dd>
+                                </dl>
+                                <ProfileCurrencyDialog
+                                    v-if="profile.is_owner"
+                                    :profile="profile"
+                                    :supported-currencies="supportedCurrencies"
+                                />
+                            </div>
 
                             <!-- Members -->
                             <div class="space-y-2">

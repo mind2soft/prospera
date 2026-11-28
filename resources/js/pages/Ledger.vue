@@ -205,6 +205,7 @@ watch(
 
 const transactionsQuery = useLedgerTransactions(
     ledgerId,
+    computed(() => ledger.value?.profile_id ?? null),
     computed(() => monthRange.value.from),
     computed(() => monthRange.value.to),
 );

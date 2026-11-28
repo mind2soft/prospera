@@ -54,6 +54,52 @@ beforeEach(() => {
 });
 
 describe('api() unload transport policy', () => {
+    it('pins a profile revision even when refetching returns a newer one', async () => {
+        const { api, rememberCurrencyRevision, selectFinanceProfile } =
+            await importApi();
+        expect(rememberCurrencyRevision(12, 1)).toBe(true);
+        expect(rememberCurrencyRevision(12, 2)).toBe(false);
+        rememberCurrencyRevision(34, 4);
+        selectFinanceProfile(34);
+
+        await api(route, { body: { amount: 1 }, unload: true, profileId: 12 });
+
+        expect(fetchCalls[0].headers?.['X-Prospera-Currency-Revision']).toBe(
+            '12:1',
+        );
+    });
+
+    it('rejects a stale financial read and reloads only once', async () => {
+        const { api, rememberCurrencyRevision } = await importApi();
+        const reload = vi.fn();
+        const previousWindow = globalThis.window;
+        vi.stubGlobal('window', { location: { reload } });
+        vi.stubGlobal('fetch', (_url: string, init: FetchInit) => {
+            fetchCalls.push(init);
+            return Promise.resolve(
+                new Response(
+                    JSON.stringify({ code: 'profile_currency_changed' }),
+                    { status: 428 },
+                ),
+            );
+        });
+        try {
+            rememberCurrencyRevision(12, 1);
+            const report = { url: '/api/report', method: 'get' } as const;
+            for (let request = 0; request < 2; request++) {
+                await expect(
+                    api(report, { profileId: 12 }),
+                ).rejects.toMatchObject({ status: 428 });
+            }
+            expect(
+                fetchCalls[0].headers?.['X-Prospera-Currency-Revision'],
+            ).toBe('12:1');
+            expect(reload).toHaveBeenCalledTimes(1);
+        } finally {
+            vi.stubGlobal('window', previousWindow);
+        }
+    });
+
     it('sends an ordinary request without keepalive', async () => {
         const { api } = await importApi();
 

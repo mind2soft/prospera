@@ -98,7 +98,14 @@ const budgetId = computed(
     () => selectedId.value ?? budgets.value[0]?.id ?? null,
 );
 
-const budgetQuery = useBudget(budgetId);
+const budgetQuery = useBudget(
+    budgetId,
+    computed(
+        () =>
+            budgets.value.find((item) => item.id === budgetId.value)
+                ?.profile_id ?? null,
+    ),
+);
 const budget = computed(() => budgetQuery.data.value ?? null);
 
 const max = computed(() => {
@@ -518,12 +525,12 @@ const onClone = () => {
 };
 
 const onAddEnvelope = (input: AddEnvelopeInput) => {
-    const id = budgetId.value;
-    if (id === null) {
+    const current = budget.value;
+    if (current === null) {
         return;
     }
     addEnvelope.mutate(
-        { budgetId: id, input },
+        { budgetId: current.id, profileId: current.profile_id, input },
         {
             onSuccess: () => {
                 showAddEnvelope.value = false;

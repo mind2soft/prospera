@@ -29,11 +29,11 @@ export const budgetApi = {
     list: (profileId: number): Promise<{ budgets: Budget[] }> =>
         api(budgets.index({ query: { profile_id: profileId } })),
 
-    get: (id: number): Promise<{ budget: BudgetDetail }> =>
-        api(budgets.show(id)),
+    get: (id: number, profileId: number): Promise<{ budget: BudgetDetail }> =>
+        api(budgets.show(id), { profileId }),
 
     create: (input: CreateBudgetInput): Promise<{ budget: BudgetDetail }> =>
-        api(budgets.store(), { body: input }),
+        api(budgets.store(), { body: input, profileId: input.profile_id }),
 
     /**
      * Publishes for `month` (`Y-m`) — the month the confirmation named; the
@@ -54,14 +54,15 @@ export const budgetApi = {
     addEnvelope: (
         id: number,
         input: AddEnvelopeInput,
+        profileId: number,
     ): Promise<{ envelope: BudgetEnvelope }> =>
-        api(budgetEnvelopes.store(id), { body: input }),
+        api(budgetEnvelopes.store(id), { body: input, profileId }),
 
     updateEnvelope: (
         id: number,
         envelopeId: number,
         input: { amount: number; expected_revision: number },
-        transport: UnloadOptions = {},
+        transport: UnloadOptions & { profileId?: number } = {},
     ): Promise<{ envelope: BudgetEnvelope }> =>
         // Only an unload-time flush (a `pagehide` save) may ride keepalive,
         // and even then only while the body fits the browser's keepalive
@@ -69,6 +70,7 @@ export const budgetApi = {
         // request.
         api(budgetEnvelopes.update({ budget: id, envelopeId }), {
             body: input,
+            profileId: transport.profileId,
             unload: transport.unload === true,
         }),
 

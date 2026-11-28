@@ -14,6 +14,7 @@ use App\Services\Dashboard\DashboardAggregator;
 use App\Services\Dashboard\DashboardLayoutValidator;
 use App\Services\Dashboard\SelectionEnvelopes;
 use App\Services\Dashboard\WidgetSelection;
+use App\Support\ProfileCurrencyRevision;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -202,14 +203,14 @@ class DashboardController extends Controller
      */
     public function data(WidgetDataRequest $request, FinancialProfile $profile, DashboardWidget $widget): JsonResponse
     {
-        return response()->json(
+        return ProfileCurrencyRevision::snapshot($request, $profile->id, fn (FinancialProfile $locked) => response()->json(
             $this->aggregator->data(
                 $widget,
-                $profile,
+                $locked,
                 $this->currentUser($request),
                 $request->calendar()->today(),
             ),
-        );
+        ));
     }
 
     /**

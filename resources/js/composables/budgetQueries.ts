@@ -38,11 +38,16 @@ export function useBudgets() {
     });
 }
 
-export function useBudget(id: MaybeRefOrGetter<number | null>) {
+export function useBudget(
+    id: MaybeRefOrGetter<number | null>,
+    profileId: MaybeRefOrGetter<number | null>,
+) {
     return useQuery({
         queryKey: computed(() => budgetKey(id)),
-        queryFn: () => budgetApi.get(toValue(id) ?? 0),
-        enabled: computed(() => toValue(id) !== null),
+        queryFn: () => budgetApi.get(toValue(id) ?? 0, toValue(profileId) ?? 0),
+        enabled: computed(
+            () => toValue(id) !== null && toValue(profileId) !== null,
+        ),
         select: (data) => data.budget,
     });
 }
@@ -151,10 +156,12 @@ export function useAddEnvelope() {
         mutationFn: ({
             budgetId,
             input,
+            profileId,
         }: {
             budgetId: number;
             input: AddEnvelopeInput;
-        }) => budgetApi.addEnvelope(budgetId, input),
+            profileId: number;
+        }) => budgetApi.addEnvelope(budgetId, input, profileId),
         onSuccess: (_data, { budgetId }) => {
             void queryClient.invalidateQueries({
                 queryKey: budgetKeys.detail(budgetId),
@@ -189,7 +196,12 @@ export function useUpdateEnvelope() {
                     amount,
                     expected_revision: expectedRevision,
                 },
-                { unload: unload === true },
+                {
+                    unload: unload === true,
+                    profileId: queryClient.getQueryData<BudgetDetailCache>(
+                        budgetKeys.detail(budgetId),
+                    )?.budget.profile_id,
+                },
             ),
         onSuccess: (_data, { budgetId, envelopeId, amount }) => {
             // TanStack runs this onSuccess before `mutateAsync` resolves, and

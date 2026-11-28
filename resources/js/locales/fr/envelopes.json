@@ -64,7 +64,7 @@
         "schedules": {
             "drawer": {
                 "title": "Échéanciers",
-                "description": "Opérations récurrentes de « {name} », inscrites automatiquement dans les registres ouverts pour les mois couverts par un budget publié.",
+                "description": "Opérations récurrentes de « {name} », inscrites automatiquement dans les registres ouverts couverts par un budget publié. Les montants affichés sont ceux du profil actif. Les dates de récurrence sont communes à tous les profils qui utilisent cette enveloppe.",
                 "loadError": "Impossible de charger les échéanciers.",
                 "empty": "Aucun échéancier pour le moment. Ajoutez-en un pour une paie, un loyer ou tout montant qui revient à dates connues.",
                 "add": "Ajouter un échéancier",

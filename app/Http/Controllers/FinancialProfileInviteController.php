@@ -180,6 +180,7 @@ class FinancialProfileInviteController extends Controller
                 'id' => $profile->id,
                 'name' => $profile->name,
                 'currency' => $profile->currency,
+                'currency_revision' => $profile->currency_revision ?? 0,
                 'is_owner' => false,
                 'is_default' => $profile->isDefaultFor($user),
             ],

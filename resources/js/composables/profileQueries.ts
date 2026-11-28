@@ -6,6 +6,11 @@ import {
     useOptimisticMutation,
     useQuery,
 } from '@/composables/query';
+import {
+    ApiError,
+    reloadFinancialData,
+    rememberCurrencyRevision,
+} from '@/lib/api';
 import { profileApi } from '@/lib/profileApi';
 import type { FinancialProfile, ProfileInvite, ProfileMember } from '@/types';
 
@@ -21,7 +26,25 @@ export function useProfiles() {
         queryKey: profileKeys.all,
         // Guests (e.g. the registration page) have no profiles to load.
         enabled: computed(() => Boolean(page.props.auth?.user)),
-        queryFn: () => profileApi.list(),
+        refetchOnWindowFocus: 'always',
+        queryFn: async () => {
+            const result = await profileApi.list();
+            if (
+                result.profiles.some(
+                    (profile) =>
+                        !rememberCurrencyRevision(
+                            profile.id,
+                            profile.currency_revision,
+                        ),
+                )
+            ) {
+                // Don't combine new currency labels with old cached amounts or
+                // let an old input use the new currency's write revision.
+                reloadFinancialData();
+                throw new ApiError('The profile currency changed.', 428);
+            }
+            return result;
+        },
         select: (data) => data.profiles,
     });
 }
@@ -107,6 +130,15 @@ export function useCreateProfile() {
     });
 }
 
+export function useConvertProfileCurrency() {
+    return useMutation({
+        mutationFn: profileApi.convertCurrency,
+        // Rebuild all financial queries and forms together, including any
+        // old in-flight responses and the tab's pinned currency revisions.
+        onSuccess: () => reloadFinancialData(),
+    });
+}
+
 export function useRenameProfile() {
     return useOptimisticMutation({
         mutationFn: ({
@@ -152,7 +184,10 @@ export function useRenameProfile() {
                                   ...previous,
                                   profiles: previous.profiles.map((profile) =>
                                       profile.id === response.profile.id
-                                          ? response.profile
+                                          ? {
+                                                ...profile,
+                                                name: response.profile.name,
+                                            }
                                           : profile,
                                   ),
                               },

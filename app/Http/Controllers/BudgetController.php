@@ -20,6 +20,7 @@ use App\Security\Amounts\AmountKeyRing;
 use App\Services\OnboardingProgress;
 use App\Services\ResourcePermissions;
 use App\Services\ResourcePermissionService;
+use App\Support\ProfileCurrencyRevision;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -78,9 +79,10 @@ class BudgetController extends Controller
         $profile = $request->profile();
         $user = $this->currentUser($request);
 
-        $budget = DB::transaction(function () use ($user, $profile): Budget {
+        return DB::transaction(function () use ($request, $user, $profile): JsonResponse {
             $profile = FinancialProfile::query()->whereKey($profile->id)->lockForUpdate()->firstOrFail();
             $this->authorize('manage', $profile);
+            ProfileCurrencyRevision::check($request, $profile);
             app(AmountKeyRing::class)->forget($profile->id);
 
             $this->abortIfDraftExists($profile->id);
@@ -117,12 +119,8 @@ class BudgetController extends Controller
                 )->values()->all());
             }
 
-            return $budget;
+            return response()->json(['budget' => $this->serializeDetail($budget, $user)], 201);
         });
-
-        return response()->json([
-            'budget' => $this->serializeDetail($budget, $user),
-        ], 201);
     }
 
     /**
@@ -132,9 +130,9 @@ class BudgetController extends Controller
     {
         $this->authorize('view', $budget);
 
-        return response()->json([
+        return ProfileCurrencyRevision::snapshot($request, $budget->profile_id, fn () => response()->json([
             'budget' => $this->serializeDetail($budget, $this->currentUser($request)),
-        ]);
+        ]));
     }
 
     /**
@@ -169,12 +167,13 @@ class BudgetController extends Controller
         $year = $today->year;
         $month = $today->month;
 
-        DB::transaction(function () use ($budget, $year, $month): void {
-            FinancialProfile::query()->whereKey($budget->profile_id)->lockForUpdate()->firstOrFail();
+        return DB::transaction(function () use ($request, $user, $budget, $year, $month): JsonResponse {
+            $profile = FinancialProfile::query()->whereKey($budget->profile_id)->lockForUpdate()->firstOrFail();
             app(AmountKeyRing::class)->forget($budget->profile_id);
 
             $budget = Budget::query()->whereKey($budget->id)->lockForUpdate()->firstOrFail();
             $this->authorize('publish', $budget);
+            ProfileCurrencyRevision::check($request, $profile);
 
             // Re-checked under the lock: a concurrent publish (double click)
             // must not run twice.
@@ -201,11 +200,9 @@ class BudgetController extends Controller
             // New (or replaced) coverage: reconcile the profile's open
             // ledgers in full once committed (docs/scheduled-transactions.md).
             dispatch(ReconcileScheduleLedgers::forProfile($budget->profile_id));
-        });
 
-        return response()->json([
-            'budget' => $this->serializeDetail($budget->refresh(), $user),
-        ]);
+            return response()->json(['budget' => $this->serializeDetail($budget, $user)]);
+        });
     }
 
     /**
@@ -216,11 +213,12 @@ class BudgetController extends Controller
     {
         $user = $this->currentUser($request);
 
-        $draft = DB::transaction(function () use ($user, $budget): Budget {
-            FinancialProfile::query()->whereKey($budget->profile_id)->lockForUpdate()->firstOrFail();
+        return DB::transaction(function () use ($request, $user, $budget): JsonResponse {
+            $profile = FinancialProfile::query()->whereKey($budget->profile_id)->lockForUpdate()->firstOrFail();
             app(AmountKeyRing::class)->forget($budget->profile_id);
             $budget = Budget::query()->whereKey($budget->id)->sharedLock()->firstOrFail();
             $this->authorize('clone', $budget);
+            ProfileCurrencyRevision::check($request, $profile);
             if ($budget->isDraft()) {
                 throw ValidationException::withMessages(['budget' => __('Only published budgets can be cloned.')]);
             }
@@ -250,12 +248,8 @@ class BudgetController extends Controller
                     ->all()
             );
 
-            return $draft;
+            return response()->json(['budget' => $this->serializeDetail($draft, $user)], 201);
         });
-
-        return response()->json([
-            'budget' => $this->serializeDetail($draft, $user),
-        ], 201);
     }
 
     /**
@@ -301,8 +295,9 @@ class BudgetController extends Controller
             'envelope_id' => __('This envelope is already assigned to the budget.'),
         ]);
 
-        $assignment = DB::transaction(function () use ($budget, $envelope, $validated, $duplicate): BudgetEnvelope {
+        $assignment = DB::transaction(function () use ($request, $budget, $envelope, $validated, $duplicate): BudgetEnvelope {
             $this->lockDraft($budget);
+            ProfileCurrencyRevision::checkForProfileId($request, $budget->profile_id);
 
             if ($budget->envelopes()->where('envelope_id', $envelope->id)->exists()) {
                 throw $duplicate();
@@ -336,8 +331,9 @@ class BudgetController extends Controller
     {
         $validated = $request->validated();
 
-        $assignment = DB::transaction(function () use ($budget, $envelopeId, $validated): BudgetEnvelope {
+        $assignment = DB::transaction(function () use ($request, $budget, $envelopeId, $validated): BudgetEnvelope {
             $this->lockDraft($budget);
+            ProfileCurrencyRevision::checkForProfileId($request, $budget->profile_id);
 
             $assignment = $budget->envelopes()
                 ->with('envelope')

@@ -93,6 +93,12 @@ at rest** (see [Encryption at rest](encryption.md)): totals are computed in the
 application, never in SQL. Budget assignments continue to use whole currency
 units.
 
+An owner changing the profile currency converts starting balances and every
+transaction, including scheduled, closed-ledger, and temporarily deleted
+rows. Closing a ledger still blocks ordinary edits; converting the whole
+profile changes amounts only and preserves dates, authorship, and schedule
+provenance.
+
 ### Starting balance
 
 The starting balance represents the sum of cash, investments, and debts.
