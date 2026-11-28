@@ -6,10 +6,10 @@ import { toast } from 'vue-sonner';
 import Heading from '@/components/Heading.vue';
 import HelpLink from '@/components/HelpLink.vue';
 import Icon from '@/components/Icon.vue';
-import AddTransactionForm from '@/components/Ledger/AddTransactionForm.vue';
 import CreateLedgerDialog from '@/components/Ledger/CreateLedgerDialog.vue';
 import LedgerSelector from '@/components/Ledger/LedgerSelector.vue';
-import MonthCalendar from '@/components/Ledger/MonthCalendar.vue';
+import TransactionForm from '@/components/Ledger/TransactionForm.vue';
+import TransactionMonthNav from '@/components/Ledger/TransactionMonthNav.vue';
 import TransactionTable from '@/components/Ledger/TransactionTable.vue';
 import LedgerLoadingScreen from '@/components/Loading/LedgerLoadingScreen.vue';
 import EnvelopeSlotMeter from '@/components/onboarding/EnvelopeSlotMeter.vue';
@@ -26,7 +26,6 @@ import {
     CardContent,
     CardDescription,
     CardHeader,
-    CardTitle,
 } from '@/components/ui/card';
 import {
     Dialog,
@@ -40,6 +39,7 @@ import { useBudgets } from '@/composables/budgetQueries';
 import { useEnvelopeOptions } from '@/composables/envelopeQueries';
 import {
     useAddTransaction,
+    useBatchUpdateTransactions,
     useCloseLedger,
     useCreateLedger,
     useDeleteLedger,
@@ -52,20 +52,24 @@ import {
     useRestoreTransaction,
     useSetLedgerShare,
     useTransferLedgerOwnership,
-    useUpdateTransactionNote,
 } from '@/composables/ledgerQueries';
 import { useOnboardingProgress } from '@/composables/onboardingQueries';
 import { useCurrentProfile } from '@/composables/useCurrentProfile';
+import { useLocale } from '@/composables/useLocale';
 import { useOnboardingJourney } from '@/composables/useOnboardingJourney';
 import { useOnceFlag } from '@/composables/useOnceFlag';
 import { ApiError, errorMessage } from '@/lib/api';
-import { calendarDate, parseMonth } from '@/lib/calendar';
+import { calendarDate, formatCalendarDate, parseMonth } from '@/lib/calendar';
 import { focusAnchor, stripDeepLink } from '@/lib/focusAnchor';
-import type {
-    AddTransactionInput,
-    CreateLedgerInput,
-    PickerEnvelope,
+import {
+    type AddTransactionInput,
+    type CreateLedgerInput,
+    type PickerEnvelope,
+    TRANSACTION_BATCH_LIMIT,
+    type TransactionChanges,
+    type TransactionUpdateFailure,
 } from '@/lib/ledgerApi';
+import { canUpdateTransaction } from '@/lib/transactionPermissions';
 import { envelopes as envelopesRoute, ledger as ledgerRoute } from '@/routes';
 import type { ResourcePermission } from '@/types';
 
@@ -76,25 +80,14 @@ defineOptions({
 });
 
 const { t } = useI18n();
+const { locale } = useLocale();
 
 // --- state -----------------------------------------------------------------
 const isoToday = (): string => calendarDate();
 const isoDate = calendarDate;
 
 const viewMonth = ref(`${isoToday().slice(0, 8)}01`); // first day of current month
-const selectedDate = ref(isoToday());
-
-/** Clamp `date` into the inclusive [min, max] ISO-date period. */
-const clampDate = (date: string, min?: string, max?: string): string => {
-    let clamped = date;
-    if (min !== undefined && clamped < min) {
-        clamped = min;
-    }
-    if (max !== undefined && clamped > max) {
-        clamped = max;
-    }
-    return clamped;
-};
+const firstOfMonth = (date: string) => `${date.slice(0, 8)}01`;
 
 const monthRange = computed(() => {
     const [year, month] = parseMonth(viewMonth.value);
@@ -103,28 +96,16 @@ const monthRange = computed(() => {
     return { from: calendarDate(first), to: calendarDate(last) };
 });
 
-const onSelectDate = (date: string) => {
-    selectedDate.value = date;
-    if (date.slice(0, 8) !== viewMonth.value.slice(0, 8)) {
-        viewMonth.value = `${date.slice(0, 8)}01`;
-    }
-};
-
-const navigateMonth = (direction: 'prev' | 'next') => {
+const navigateMonth = (step: -1 | 1) => {
+    const active = ledger.value;
+    if (!active) return;
     const [year, month] = parseMonth(viewMonth.value);
-    const date = new Date(year, month - 1 + (direction === 'next' ? 1 : -1), 1);
-    const iso = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-01`;
-    viewMonth.value = iso;
-    if (selectedDate.value.slice(0, 8) !== iso.slice(0, 8)) {
-        const candidate =
-            isoToday().slice(0, 8) === iso.slice(0, 8) ? isoToday() : iso;
-        selectedDate.value = ledger.value
-            ? clampDate(
-                  candidate,
-                  ledger.value.start_date,
-                  ledger.value.end_date,
-              )
-            : candidate;
+    const nextMonth = calendarDate(new Date(year, month - 1 + step, 1));
+    if (
+        nextMonth >= firstOfMonth(active.start_date) &&
+        nextMonth <= firstOfMonth(active.end_date)
+    ) {
+        viewMonth.value = nextMonth;
     }
 };
 
@@ -156,6 +137,14 @@ const ledger = computed(
 );
 const isClosed = computed(() => ledger.value?.status === 'closed');
 const ledgerPermission = computed(() => ledger.value?.permission ?? null);
+const defaultDate = computed(() => {
+    const today = isoToday();
+    const active = ledger.value;
+    if (!active) return today;
+    if (today < active.start_date) return active.start_date;
+    if (today > active.end_date) return active.end_date;
+    return today;
+});
 const nextLedgerPeriod = computed(() => {
     const previous = ledger.value;
     if (previous?.status !== 'closed') {
@@ -187,18 +176,13 @@ const nextLedgerPeriod = computed(() => {
     return { startDate: isoDate(nextStart), endDate: isoDate(nextEnd) };
 });
 
-// Point the calendar at the most recent day of the selected ledger's period:
+// Point the table at the default entry date's month:
 // today while the ledger is open, its first day when it opens in the future,
 // and its last day once it has ended (issue #2).
 watch(
     ledgerId,
-    (id) => {
-        const l = ledger.value;
-        if (id === null || !l) {
-            return;
-        }
-        selectedDate.value = clampDate(isoToday(), l.start_date, l.end_date);
-        viewMonth.value = `${selectedDate.value.slice(0, 8)}01`;
+    () => {
+        viewMonth.value = firstOfMonth(defaultDate.value);
     },
     { immediate: true },
 );
@@ -209,7 +193,11 @@ const transactionsQuery = useLedgerTransactions(
     computed(() => monthRange.value.from),
     computed(() => monthRange.value.to),
 );
-const transactions = computed(() => transactionsQuery.data.value ?? []);
+// Never show a cached snapshot as current after a refresh fails (it could
+// also contain values the requester is no longer allowed to see).
+const transactions = computed(() =>
+    transactionsQuery.isError.value ? [] : (transactionsQuery.data.value ?? []),
+);
 
 // --- envelope context -------------------------------------------------------
 const budgetsQuery = useBudgets();
@@ -252,6 +240,78 @@ const mayAddTransactions = computed(() => {
 const canAddTransaction = computed(
     () => !isClosed.value && ledger.value !== null && mayAddTransactions.value,
 );
+
+const selectedIds = ref(new Set<number>());
+const editableIds = computed(
+    () =>
+        new Set(
+            transactions.value
+                .filter(
+                    (row) =>
+                        row.ledger_id === ledgerId.value &&
+                        row.event_at >= monthRange.value.from &&
+                        row.event_at <= monthRange.value.to &&
+                        canUpdateTransaction(
+                            row,
+                            ledgerPermission.value,
+                            meId.value,
+                            !isClosed.value,
+                        ),
+                )
+                .map((row) => row.id),
+        ),
+);
+const selectedRows = computed(() =>
+    transactions.value.filter(
+        (row) => selectedIds.value.has(row.id) && editableIds.value.has(row.id),
+    ),
+);
+const selectionFull = computed(
+    () => selectedRows.value.length >= TRANSACTION_BATCH_LIMIT,
+);
+
+type BatchFeedback =
+    | { error: string }
+    | {
+          updated: number;
+          failures: {
+              id: number;
+              label: string;
+              code: TransactionUpdateFailure;
+          }[];
+      };
+const batchFeedback = ref<
+    (BatchFeedback & { ledgerId: number; month: string }) | null
+>(null);
+const feedbackInView = computed(
+    () =>
+        batchFeedback.value?.ledgerId === ledgerId.value &&
+        batchFeedback.value?.month === viewMonth.value,
+);
+const feedbackLedger = computed(() =>
+    ledgers.value.find((l) => l.id === batchFeedback.value?.ledgerId),
+);
+const feedbackMonthLabel = computed(() =>
+    batchFeedback.value
+        ? formatCalendarDate(batchFeedback.value.month, locale.value, {
+              month: 'long',
+              year: 'numeric',
+          })
+        : '',
+);
+watch(
+    [ledgerId, viewMonth],
+    () => {
+        selectedIds.value = new Set();
+    },
+    { flush: 'sync' },
+);
+
+watch(editableIds, (ids) => {
+    for (const id of selectedIds.value) {
+        if (!ids.has(id)) selectedIds.value.delete(id);
+    }
+});
 
 // --- mutations -------------------------------------------------------------
 const {
@@ -335,7 +395,11 @@ const createLedger = useCreateLedger();
 const closeLedger = useCloseLedger();
 const reopenLedger = useReopenLedger();
 const deleteLedger = useDeleteLedger();
-const addTransaction = useAddTransaction(ledgerId);
+const addTransaction = useAddTransaction();
+const batchUpdate = useBatchUpdateTransactions();
+const transactionPending = computed(
+    () => addTransaction.isPending.value || batchUpdate.isPending.value,
+);
 const deleteTransaction = useDeleteTransaction(ledgerId);
 const restoreTransaction = useRestoreTransaction({
     onSuccess: () => toast.success(t('ledger.toast.transactionRestored')),
@@ -346,7 +410,6 @@ const restoreTransaction = useRestoreTransaction({
             ? toast.error(t('ledger.error.restoreExpired'))
             : fail(e),
 });
-const updateTransactionNote = useUpdateTransactionNote();
 const setLedgerShare = useSetLedgerShare();
 const removeLedgerShare = useRemoveLedgerShare();
 const transferLedgerOwnership = useTransferLedgerOwnership();
@@ -503,13 +566,11 @@ const onDelete = () => {
     });
 };
 
-const addTransactionForm =
-    useTemplateRef<InstanceType<typeof AddTransactionForm>>(
-        'addTransactionForm',
-    );
+const transactionForm =
+    useTemplateRef<InstanceType<typeof TransactionForm>>('transactionForm');
 
 watch(
-    () => [pendingFocus.value, addTransactionForm.value] as const,
+    () => [pendingFocus.value, transactionForm.value] as const,
     async ([pending, form]) => {
         if (pending && form) {
             pendingFocus.value = false;
@@ -527,18 +588,27 @@ const firstTransactionHint = computed(() =>
 );
 
 const onAddTransaction = (input: AddTransactionInput) => {
-    if (ledgerId.value === null) {
+    const active = ledger.value;
+    if (!active || transactionPending.value || !canAddTransaction.value) {
         return;
     }
     awaitingBudgetReadiness.value =
         (budgetsQuery.data.value?.length ?? 0) === 0 &&
         onboarding.value?.can_create_budget === false;
     addTransaction.mutate(
-        { input },
+        { ledgerId: active.id, profileId: active.profile_id, input },
         {
             onSuccess: () => {
-                addTransactionForm.value?.reset();
-                toast.success(t('ledger.toast.transactionAdded'));
+                if (ledgerId.value === active.id)
+                    transactionForm.value?.resetAfterAdd();
+                toast.success(
+                    firstOfMonth(input.event_at) === viewMonth.value &&
+                        ledgerId.value === active.id
+                        ? t('ledger.toast.transactionAdded')
+                        : t('ledger.toast.transactionAddedOn', {
+                              date: dateLabel(input.event_at),
+                          }),
+                );
             },
             onError: fail,
             onSettled: (_data, error) => {
@@ -600,19 +670,85 @@ const onRemoveTransaction = (transactionId: number) => {
     );
 };
 
-const onUpdateTransactionNote = (
-    transactionId: number,
-    note: string | null,
-) => {
-    const tx = transactions.value.find((row) => row.id === transactionId);
-    if (tx === undefined) return;
-    updateTransactionNote.mutate(
-        { transactionId, ledgerId: tx.ledger_id, note },
-        {
-            onSuccess: () => toast.success(t('ledger.toast.noteSaved')),
-            onError: fail,
-        },
+const formHeading = useTemplateRef<HTMLElement>('formHeading');
+const batchStatus = useTemplateRef<HTMLElement>('batchStatus');
+const dateLabel = (date: string) =>
+    formatCalendarDate(date, locale.value, { dateStyle: 'medium' });
+
+function selectTransaction(id: number, checked: boolean) {
+    if (transactionPending.value || !editableIds.value.has(id)) return;
+    if (checked && !selectionFull.value) selectedIds.value.add(id);
+    if (!checked) selectedIds.value.delete(id);
+}
+
+function clearSelection() {
+    selectedIds.value = new Set();
+    transactionTable.value?.focus();
+}
+
+async function showUpdateMonth() {
+    const feedback = batchFeedback.value;
+    if (!feedback || !feedbackLedger.value) return;
+    selectedLedgerId.value = feedback.ledgerId;
+    await nextTick();
+    viewMonth.value = feedback.month;
+    transactionTable.value?.focus();
+}
+
+const onBatchUpdate = async (changes: TransactionChanges) => {
+    const active = ledger.value;
+    const rows = selectedRows.value;
+    if (!active || !rows.length || transactionPending.value) return;
+
+    const origin = { ledgerId: active.id, month: viewMonth.value };
+    const transactionIds = rows.map((row) => row.id);
+    // Keep only the same metadata already visible on the table, not amounts or notes.
+    const labels = new Map(
+        rows.map((row) => [
+            row.id,
+            t('ledger.updateFeedback.row', {
+                id: row.id,
+                envelope: row.name,
+                date: dateLabel(row.event_at),
+            }),
+        ]),
     );
+    selectedIds.value = new Set();
+    batchFeedback.value = null;
+    // A viewer-only envelope permits an edit without offering an Add form.
+    // Restore focus after the new mode is rendered, including that case.
+    void nextTick().then(() =>
+        (formHeading.value ?? batchStatus.value)?.focus(),
+    );
+
+    try {
+        const { results } = await batchUpdate.mutateAsync({
+            ledgerId: active.id,
+            profileId: active.profile_id,
+            input: { transaction_ids: transactionIds, ...changes },
+        });
+        batchFeedback.value = {
+            ...origin,
+            updated: results.filter((result) => result.status === 'updated')
+                .length,
+            failures: results.flatMap((result) =>
+                result.status === 'failed'
+                    ? [
+                          {
+                              id: result.id,
+                              label: labels.get(result.id) ?? String(result.id),
+                              code: result.code,
+                          },
+                      ]
+                    : [],
+            ),
+        };
+    } catch (error) {
+        batchFeedback.value = {
+            ...origin,
+            error: errorMessage(error, t('ledger.updateFeedback.unconfirmed')),
+        };
+    }
 };
 </script>
 
@@ -748,125 +884,289 @@ const onUpdateTransactionNote = (
                 @remove="showDelete = true"
             />
 
-            <div
-                class="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[auto_minmax(0,1fr)]"
-            >
-                <div class="lg:sticky lg:top-8">
-                    <MonthCalendar
-                        :selected-date="selectedDate"
-                        :view-month="viewMonth"
-                        :min-date="ledger?.start_date"
-                        :max-date="ledger?.end_date"
-                        @select-date="onSelectDate"
-                        @navigate-month="navigateMonth"
-                    />
-                </div>
-
-                <div class="flex flex-col gap-4">
-                    <Card v-if="isClosed" class="border-warning/40">
-                        <CardContent
-                            class="flex items-center gap-3 px-4 py-3 text-sm"
-                        >
-                            <Icon
-                                name="lock"
-                                class="size-5 shrink-0 text-warning"
-                                aria-hidden="true"
-                            />
-                            {{ $t('ledger.closedNotice') }}
-                        </CardContent>
-                    </Card>
-
-                    <Card
-                        v-else-if="
-                            !envelopesQuery.isPending.value &&
-                            pickerEnvelopes.length === 0
-                        "
-                        class="border-warning/40"
+            <div v-if="ledger" class="flex min-w-0 flex-col gap-4">
+                <Card v-if="isClosed" class="border-warning/40">
+                    <CardContent
+                        class="flex items-center gap-3 px-4 py-3 text-sm"
                     >
-                        <CardContent
-                            class="flex items-center gap-3 px-4 py-3 text-sm"
+                        <Icon
+                            name="lock"
+                            class="size-5 shrink-0 text-warning"
+                            aria-hidden="true"
+                        />
+                        {{ $t('ledger.closedNotice') }}
+                    </CardContent>
+                </Card>
+
+                <Card
+                    v-else-if="
+                        selectedRows.length === 0 &&
+                        !envelopesQuery.isPending.value &&
+                        pickerEnvelopes.length === 0
+                    "
+                    class="border-warning/40"
+                >
+                    <CardContent
+                        class="flex items-center gap-3 px-4 py-3 text-sm"
+                    >
+                        <Icon
+                            name="info"
+                            class="size-5 shrink-0 text-warning"
+                            aria-hidden="true"
+                        />
+                        <span>
+                            {{ $t('ledger.envelopesNotice.required') }}
+                            <Link
+                                :href="envelopesRoute()"
+                                class="font-medium text-primary underline underline-offset-4"
+                                >{{
+                                    $t('ledger.envelopesNotice.manage')
+                                }}</Link
+                            >
+                        </span>
+                    </CardContent>
+                </Card>
+
+                <Card
+                    v-else-if="
+                        selectedRows.length === 0 &&
+                        !envelopesQuery.isPending.value &&
+                        !canAddTransaction
+                    "
+                    class="border-warning/40"
+                >
+                    <CardContent
+                        class="flex items-center gap-3 px-4 py-3 text-sm"
+                    >
+                        <Icon
+                            name="info"
+                            class="size-5 shrink-0 text-warning"
+                            aria-hidden="true"
+                        />
+                        {{ $t('ledger.permissionNotice') }}
+                    </CardContent>
+                </Card>
+
+                <Card
+                    v-else
+                    :class="{ 'border-primary': selectedRows.length > 0 }"
+                >
+                    <CardHeader>
+                        <h2
+                            ref="formHeading"
+                            tabindex="-1"
+                            class="scroll-mt-24 text-base font-semibold focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                         >
-                            <Icon
-                                name="info"
-                                class="size-5 shrink-0 text-warning"
-                                aria-hidden="true"
-                            />
-                            <span>
-                                {{ $t('ledger.envelopesNotice.required') }}
-                                <Link
-                                    :href="envelopesRoute()"
-                                    class="font-medium text-primary underline underline-offset-4"
-                                    >{{
-                                        $t('ledger.envelopesNotice.manage')
-                                    }}</Link
+                            {{
+                                $t(
+                                    selectedRows.length > 0
+                                        ? 'ledger.editTransaction.title'
+                                        : 'ledger.newTransaction.title',
+                                )
+                            }}
+                        </h2>
+                        <CardDescription id="transaction-update-hint">
+                            {{
+                                $t(
+                                    selectedRows.length > 0
+                                        ? 'ledger.editTransaction.description'
+                                        : 'ledger.newTransaction.description',
+                                )
+                            }}
+                        </CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        <TransactionForm
+                            id="add-transaction"
+                            ref="transactionForm"
+                            class="scroll-mt-24"
+                            :ledger-id="ledger.id"
+                            :envelopes="pickerEnvelopes"
+                            :pending="transactionPending"
+                            :currency="currency"
+                            :default-date="defaultDate"
+                            :min-date="ledger.start_date"
+                            :max-date="ledger.end_date"
+                            :selected-rows="selectedRows"
+                            @add="onAddTransaction"
+                            @update="onBatchUpdate"
+                        />
+                    </CardContent>
+                </Card>
+
+                <div
+                    ref="batchStatus"
+                    role="status"
+                    aria-atomic="true"
+                    tabindex="-1"
+                    class="scroll-mt-24 rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                    <div
+                        v-if="batchUpdate.isPending.value || batchFeedback"
+                        class="rounded-lg border bg-card p-4 text-sm wrap-anywhere"
+                    >
+                        <p v-if="batchUpdate.isPending.value">
+                            {{ $t('ledger.updateFeedback.pending') }}
+                        </p>
+                        <p
+                            v-else-if="
+                                batchFeedback && 'error' in batchFeedback
+                            "
+                        >
+                            <strong>{{
+                                $t('ledger.updateFeedback.requestError')
+                            }}</strong>
+                            {{ feedbackInView ? batchFeedback.error : '' }}
+                        </p>
+                        <template v-else-if="batchFeedback">
+                            <p class="font-medium">
+                                {{
+                                    $t(
+                                        'ledger.updateFeedback.updated',
+                                        batchFeedback.updated,
+                                    )
+                                }}
+                                <template v-if="batchFeedback.failures.length">
+                                    {{
+                                        $t(
+                                            'ledger.updateFeedback.failed',
+                                            batchFeedback.failures.length,
+                                        )
+                                    }}
+                                </template>
+                            </p>
+                            <ul
+                                v-if="
+                                    feedbackInView &&
+                                    batchFeedback.failures.length
+                                "
+                                class="mt-2 list-disc space-y-1 ps-5"
+                            >
+                                <li
+                                    v-for="failure in batchFeedback.failures"
+                                    :key="failure.id"
                                 >
-                            </span>
-                        </CardContent>
-                    </Card>
-
-                    <Card
-                        v-else-if="
-                            !envelopesQuery.isPending.value &&
-                            !canAddTransaction
-                        "
-                        class="border-warning/40"
-                    >
-                        <CardContent
-                            class="flex items-center gap-3 px-4 py-3 text-sm"
+                                    {{ failure.label }} —
+                                    {{
+                                        $t(
+                                            `ledger.updateFeedback.${failure.code}`,
+                                        )
+                                    }}
+                                </li>
+                            </ul>
+                        </template>
+                        <p
+                            v-if="
+                                batchFeedback &&
+                                !feedbackInView &&
+                                feedbackLedger
+                            "
+                            class="mt-1 text-muted-foreground"
                         >
-                            <Icon
-                                name="info"
-                                class="size-5 shrink-0 text-warning"
-                                aria-hidden="true"
-                            />
-                            {{ $t('ledger.permissionNotice') }}
-                        </CardContent>
-                    </Card>
+                            {{
+                                $t('ledger.updateFeedback.origin', {
+                                    ledger: feedbackLedger.name,
+                                    month: feedbackMonthLabel,
+                                })
+                            }}
+                        </p>
+                    </div>
+                </div>
+                <Button
+                    v-if="
+                        batchFeedback &&
+                        !feedbackInView &&
+                        feedbackLedger &&
+                        ('error' in batchFeedback ||
+                            batchFeedback.failures.length > 0)
+                    "
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    class="self-start"
+                    @click="showUpdateMonth"
+                >
+                    {{ $t('ledger.updateFeedback.showOrigin') }}
+                </Button>
 
-                    <Card v-else>
-                        <CardHeader>
-                            <CardTitle class="text-base">{{
-                                $t('ledger.newTransaction.title')
-                            }}</CardTitle>
-                            <CardDescription>
-                                {{ $t('ledger.newTransaction.description') }}
-                            </CardDescription>
-                        </CardHeader>
-                        <CardContent>
-                            <AddTransactionForm
-                                id="add-transaction"
-                                ref="addTransactionForm"
-                                class="scroll-mt-24"
-                                :ledger-id="ledgerId"
-                                :envelopes="pickerEnvelopes"
-                                :pending="addTransaction.isPending.value"
-                                :currency="currency"
-                                :selected-date="selectedDate"
-                                @confirm="onAddTransaction"
-                            />
-                        </CardContent>
-                    </Card>
-
-                    <TransactionTable
-                        ref="transactionTable"
-                        :transactions="transactions"
-                        :currency="currency"
-                        :current-user-id="meId"
-                        :permission="ledgerPermission"
-                        :open="!isClosed"
-                        :pending-id="pendingTransactionId"
-                        :note-pending="updateTransactionNote.isPending.value"
-                        :loading="transactionsQuery.isPending.value"
-                        :error="
-                            transactionsQuery.isError.value &&
-                            transactionsQuery.data.value === undefined
-                        "
-                        :empty-hint="firstTransactionHint"
-                        @remove="onRemoveTransaction"
-                        @update-note="onUpdateTransactionNote"
-                        @retry="transactionsQuery.refetch()"
+                <div
+                    class="flex flex-wrap items-center justify-between gap-x-4 gap-y-3"
+                >
+                    <h2 class="text-base font-semibold">
+                        {{ $t('ledger.table.label') }}
+                    </h2>
+                    <TransactionMonthNav
+                        :month="viewMonth"
+                        :first-month="firstOfMonth(ledger.start_date)"
+                        :last-month="firstOfMonth(ledger.end_date)"
+                        @navigate="navigateMonth"
                     />
                 </div>
+
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+                    <p
+                        role="status"
+                        aria-atomic="true"
+                        class="text-sm text-muted-foreground"
+                    >
+                        <template v-if="selectedRows.length">
+                            {{
+                                $t(
+                                    'ledger.selection.count',
+                                    selectedRows.length,
+                                )
+                            }}
+                            <template v-if="selectionFull">{{
+                                $t('ledger.selection.limit', {
+                                    count: TRANSACTION_BATCH_LIMIT,
+                                })
+                            }}</template>
+                        </template>
+                        <template v-else-if="editableIds.size">{{
+                            $t('ledger.selection.hint')
+                        }}</template>
+                    </p>
+                    <template v-if="selectedRows.length">
+                        <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            @click="formHeading?.focus()"
+                        >
+                            {{ $t('ledger.selection.goToForm') }}
+                        </Button>
+                        <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            @click="clearSelection"
+                        >
+                            {{ $t('ledger.selection.clear') }}
+                        </Button>
+                    </template>
+                </div>
+
+                <TransactionTable
+                    ref="transactionTable"
+                    :transactions="transactions"
+                    :currency="currency"
+                    :current-user-id="meId"
+                    :permission="ledgerPermission"
+                    :open="!isClosed"
+                    :pending-id="pendingTransactionId"
+                    :editable-ids="editableIds"
+                    :selected-ids="selectedIds"
+                    :selection-full="selectionFull"
+                    :selection-pending="transactionPending"
+                    :loading="transactionsQuery.isPending.value"
+                    :error="transactionsQuery.isError.value"
+                    :refresh-error="transactionsQuery.data.value !== undefined"
+                    :retrying="transactionsQuery.isFetching.value"
+                    :empty-hint="firstTransactionHint"
+                    @remove="onRemoveTransaction"
+                    @select="selectTransaction"
+                    @retry="transactionsQuery.refetch()"
+                />
             </div>
         </template>
 

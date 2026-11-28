@@ -6,38 +6,32 @@ test.beforeAll(() => {
     seed('seed-ledger.php');
 });
 
+test.beforeEach(async ({ page }) => {
+    await page.clock.setFixedTime(new Date(2026, 9, 23, 12));
+});
+
 /** Shows October 2026, the seeded month with transactions. */
 async function showSeededMonth(page: Page): Promise<void> {
-    const label = page.getByTestId('month-calendar').locator('[aria-live]');
-    for (let i = 0; i < 12; i += 1) {
-        const text = (await label.textContent())?.trim() ?? '';
-        if (text === 'October 2026') {
-            break;
-        }
-        await page
-            .getByRole('button', {
-                name:
-                    text.endsWith('2026') && !text.startsWith('September')
-                        ? 'Previous month'
-                        : 'Next month',
-            })
-            .click();
-    }
-    await expect(label).toHaveText('October 2026');
+    await expect(
+        page.getByRole('group', { name: 'Displayed month' }),
+    ).toContainText('October 2026');
     await expect(page.locator('tbody tr')).toHaveCount(3);
 }
 
-test('the calendar only sticks in the two-column layout', async ({ page }) => {
+test('the date picker and month controls stay visible on narrow and wide layouts', async ({
+    page,
+}) => {
     await page.setViewportSize({ width: 390, height: 800 });
     await login(page);
     await page.goto('/ledger');
 
-    const calendar = page.getByTestId('month-calendar');
-    await expect(calendar).toBeVisible();
-    await expect(calendar.locator('..')).toHaveCSS('position', 'static');
+    const month = page.getByRole('group', { name: 'Displayed month' });
+    await expect(month).toBeVisible();
+    await expect(page.getByLabel('Event date')).toBeVisible();
 
     await page.setViewportSize({ width: 1440, height: 900 });
-    await expect(calendar.locator('..')).toHaveCSS('position', 'sticky');
+    await expect(month).toBeVisible();
+    await expect(page.getByLabel('Event date')).toBeVisible();
 });
 
 test('envelope names in the transaction table meet contrast', async ({
@@ -70,60 +64,53 @@ test('ledger form controls have accessible names', async ({ page }) => {
     expect(results.violations.map((v) => v.id)).toEqual([]);
 });
 
-test('calendar days are named, expose today/selection and use arrow keys', async ({
+test('row checkboxes work from the keyboard and announce the selection', async ({
     page,
 }) => {
     await login(page);
     await page.goto('/ledger');
-    const calendar = page.getByTestId('month-calendar');
-    const days = calendar.getByRole('group');
-    await expect(days).toHaveAccessibleName(/\d{4}/);
-
-    const selected = calendar.locator('[aria-pressed="true"]');
-    await expect(selected).toHaveCount(1);
-    await expect(selected).toHaveAttribute('tabindex', '0');
+    const checkbox = page.getByRole('checkbox', {
+        name: /^Select transaction: Food, Oct 15/,
+    });
+    await checkbox.focus();
+    await page.keyboard.press('Space');
+    await expect(checkbox).toBeFocused();
+    await expect(checkbox).toBeChecked();
     await expect(
-        calendar.locator('button[tabindex="0"][data-date]'),
-    ).toHaveCount(1);
-    // The accessible name is the full localized date, not just "12".
-    await expect(selected).toHaveAccessibleName(/\w+, \w+ \d{1,2}, \d{4}/);
-
-    const date = await selected.getAttribute('data-date');
-    const [y, m, d] = (date ?? '').split('-').map(Number);
-    const isoOf = (day: Date) =>
-        `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
-    if (date === isoOf(new Date())) {
-        await expect(selected).toHaveAttribute('aria-current', 'date');
-    }
-    // Move one day back — inside the ledger's period (2026) unless the
-    // selected day is its first day, then move forward.
-    const back = new Date(y, m - 1, d - 1);
-    const goBack = isoOf(back) >= '2026-01-01';
-    const target = isoOf(goBack ? back : new Date(y, m - 1, d + 1));
-
-    await selected.focus();
-    await page.keyboard.press(goBack ? 'ArrowLeft' : 'ArrowRight');
-    const targetDay = calendar.locator(`[data-date="${target}"]`);
-    await expect(targetDay).toBeFocused();
-    await page.keyboard.press('Enter');
-    await expect(targetDay).toHaveAttribute('aria-pressed', 'true');
+        page.getByRole('status').filter({ hasText: '1 transaction selected' }),
+    ).toBeVisible();
+    await page
+        .getByRole('button', { name: 'Go to update form' })
+        .press('Enter');
+    await expect(
+        page.getByRole('heading', { name: 'Update selected transactions' }),
+    ).toBeFocused();
+    const results = await new AxeBuilder({ page })
+        .withRules([
+            'label',
+            'button-name',
+            'select-name',
+            'aria-toggle-field-name',
+        ])
+        .analyze();
+    expect(results.violations.map((v) => v.id)).toEqual([]);
 });
 
-test('calendar arrow navigation crosses month boundaries', async ({ page }) => {
+test('month navigation works from the keyboard without changing the entry date', async ({
+    page,
+}) => {
     await login(page);
     await page.goto('/ledger');
     await showSeededMonth(page);
 
-    const calendar = page.getByTestId('month-calendar');
-    const lastDay = calendar.locator('[data-date="2026-10-31"]');
-    await lastDay.focus();
-    await page.keyboard.press('ArrowRight');
-
-    const firstDayOfNextMonth = calendar.locator('[data-date="2026-11-01"]');
-    await expect(firstDayOfNextMonth).toBeFocused();
-
-    await page.keyboard.press('ArrowLeft');
-    await expect(lastDay).toBeFocused();
+    const month = page.getByRole('group', { name: 'Displayed month' });
+    const date = page.getByLabel('Event date');
+    await month.getByRole('button', { name: 'Next month' }).press('Enter');
+    await expect(month).toContainText('November 2026');
+    await expect(date).toHaveValue('2026-10-23');
+    await month.getByRole('button', { name: 'Previous month' }).press('Space');
+    await expect(month).toContainText('October 2026');
+    await expect(date).toHaveValue('2026-10-23');
 });
 
 test('the ledger reflows at 320 px; the table scrolls in a labelled region', async ({
@@ -199,7 +186,7 @@ test('the entry form shows the currency, labels the date and explains the disabl
     const date = page.getByTestId('event-date');
     await expect(date).toHaveAccessibleName('Event date');
     await expect(date).toHaveAccessibleDescription(
-        'Pick the day on the calendar.',
+        'The date does not change the month shown below.',
     );
 
     const add = page.getByRole('button', { name: 'Add' });
@@ -210,5 +197,9 @@ test('the entry form shows the currency, labels the date and explains the disabl
     await page.getByRole('option', { name: /Food/ }).click();
     await page.getByRole('spinbutton', { name: 'Amount (CAD)' }).fill('12');
     await expect(add).toBeEnabled();
-    await expect(page.getByText(/Choose an envelope and enter/)).toHaveCount(0);
+    await expect(
+        page.getByText(
+            /Choose an envelope, enter a positive amount and select/,
+        ),
+    ).toHaveCount(0);
 });

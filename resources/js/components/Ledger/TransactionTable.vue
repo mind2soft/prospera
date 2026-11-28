@@ -1,29 +1,20 @@
 <!-- biome-ignore-all lint/a11y/noNoninteractiveTabindex: the table scroll region must be keyboard-focusable to scroll (WCAG 2.1.1) -->
 <script setup lang="ts">
-import { computed, ref, useTemplateRef } from 'vue';
+import { computed, useTemplateRef } from 'vue';
 import Currency from '@/components/Currency.vue';
 import EnvelopeChip from '@/components/EnvelopeChip.vue';
 import Icon from '@/components/Icon.vue';
 import TransactionNote from '@/components/Ledger/TransactionNote.vue';
-import TransactionNoteInput from '@/components/Ledger/TransactionNoteInput.vue';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-    Dialog,
-    DialogContent,
-    DialogDescription,
-    DialogFooter,
-    DialogHeader,
-    DialogTitle,
-} from '@/components/ui/dialog';
+import { Checkbox } from '@/components/ui/checkbox';
 import {
     Tooltip,
     TooltipContent,
     TooltipProvider,
     TooltipTrigger,
 } from '@/components/ui/tooltip';
-import { useTransactionNoteSuggestions } from '@/composables/ledgerQueries';
 import { getInitials } from '@/composables/useInitials';
 import { useLocale } from '@/composables/useLocale';
 import { formatCalendarDate } from '@/lib/calendar';
@@ -45,47 +36,32 @@ const props = defineProps<{
     /** True while the ledger is open (deletion is impossible when closed). */
     open?: boolean;
     pendingId?: number | null;
-    notePending?: boolean;
+    editableIds: ReadonlySet<number>;
+    selectedIds: ReadonlySet<number>;
+    selectionFull: boolean;
+    selectionPending: boolean;
     /** The month's transactions are still loading (no data yet). */
     loading?: boolean;
     /** The month's transactions failed to load — never shown as "no transactions". */
     error?: boolean;
+    refreshError?: boolean;
+    retrying?: boolean;
     /** Extra guidance under the empty message (first-run setup). */
     emptyHint?: string;
 }>();
 
 const emit = defineEmits<{
     remove: [transactionId: number];
-    'update-note': [transactionId: number, note: string | null];
+    select: [transactionId: number, checked: boolean];
     retry: [];
 }>();
 
-const editingTransaction = ref<Transaction | null>(null);
-const noteDraft = ref('');
-
-/** The edited row's envelope suggests its recent notes too. */
-const editSuggestions = useTransactionNoteSuggestions(
-    () => editingTransaction.value?.ledger_id ?? null,
-    () => editingTransaction.value?.envelope_id ?? null,
-);
-
-const editNote = (transaction: Transaction) => {
-    editingTransaction.value = transaction;
-    noteDraft.value = transaction.note ?? '';
-};
-
-const saveNote = () => {
-    if (editingTransaction.value === null || props.notePending) return;
-    emit(
-        'update-note',
-        editingTransaction.value.id,
-        noteDraft.value.trim() || null,
-    );
-    editingTransaction.value = null;
-};
-
 const canDelete = computed(
     () => (props.open ?? true) && props.permission !== null,
+);
+const showSelection = computed(() => props.editableIds.size > 0);
+const columnCount = computed(
+    () => 5 + Number(canDelete.value) + Number(showSelection.value),
 );
 
 const mayDelete = (transaction: Transaction): boolean => {
@@ -153,6 +129,15 @@ defineExpose({
                 <tr
                     class="border-b bg-muted/50 text-left text-xs tracking-wide text-muted-foreground uppercase"
                 >
+                    <th
+                        v-if="showSelection"
+                        scope="col"
+                        class="w-12 px-3 py-2.5"
+                    >
+                        <span class="sr-only">{{
+                            $t('ledger.table.selection')
+                        }}</span>
+                    </th>
                     <th class="px-4 py-2.5 font-medium">
                         {{ $t('ledger.table.day') }}
                     </th>
@@ -180,7 +165,30 @@ defineExpose({
                     v-for="transaction in transactions"
                     :key="transaction.id"
                     class="border-b last:border-0"
+                    :class="{ 'bg-accent/50': selectedIds.has(transaction.id) }"
                 >
+                    <td v-if="showSelection" class="px-3 py-2.5">
+                        <Checkbox
+                            v-if="editableIds.has(transaction.id)"
+                            class="size-6 align-middle"
+                            :model-value="selectedIds.has(transaction.id)"
+                            :disabled="
+                                selectionPending ||
+                                (selectionFull &&
+                                    !selectedIds.has(transaction.id))
+                            "
+                            :aria-label="
+                                $t('ledger.table.selectTransaction', {
+                                    envelope: transaction.name,
+                                    date: dayLabel(transaction.event_at),
+                                    id: transaction.id,
+                                })
+                            "
+                            @update:model-value="
+                                emit('select', transaction.id, $event === true)
+                            "
+                        />
+                    </td>
                     <td class="px-4 py-2.5 whitespace-nowrap tabular-nums">
                         {{ dayLabel(transaction.event_at) }}
                     </td>
@@ -203,7 +211,10 @@ defineExpose({
                             }}</span>
                         </Badge>
                     </td>
-                    <td class="px-4 py-2.5 text-right">
+                    <td
+                        class="px-4 py-2.5 text-right"
+                        data-testid="transaction-amount-cell"
+                    >
                         <span
                             v-if="transaction.masked"
                             class="px-1 text-muted-foreground"
@@ -235,7 +246,10 @@ defineExpose({
                             />
                         </span>
                     </td>
-                    <td class="px-4 py-2.5 text-right">
+                    <td
+                        class="px-4 py-2.5 text-right"
+                        data-testid="transaction-remaining"
+                    >
                         <span
                             v-if="remainingFor(transaction) === null"
                             class="text-muted-foreground"
@@ -300,35 +314,6 @@ defineExpose({
                     <td v-if="canDelete" class="px-4 py-2.5">
                         <div class="flex items-center justify-end gap-1">
                             <Button
-                                v-if="
-                                    mayDelete(transaction) &&
-                                    !transaction.masked
-                                "
-                                variant="ghost"
-                                size="icon-sm"
-                                :aria-label="
-                                    $t(
-                                        transaction.note
-                                            ? 'ledger.table.editNoteFor'
-                                            : 'ledger.table.writeNoteFor',
-                                        {
-                                            envelope: transaction.name,
-                                            date: dayLabel(
-                                                transaction.event_at,
-                                            ),
-                                        },
-                                    )
-                                "
-                                :disabled="notePending"
-                                @click="editNote(transaction)"
-                            >
-                                <Icon
-                                    name="edit-note"
-                                    class="size-4"
-                                    aria-hidden="true"
-                                />
-                            </Button>
-                            <Button
                                 v-if="mayDelete(transaction)"
                                 variant="ghost"
                                 size="icon-sm"
@@ -353,17 +338,24 @@ defineExpose({
                 </tr>
                 <tr v-if="error">
                     <td
-                        :colspan="canDelete ? 6 : 5"
+                        :colspan="columnCount"
                         class="px-4 py-8 text-center"
                         role="alert"
                     >
                         <span class="block text-muted-foreground">
-                            {{ $t('ledger.table.error') }}
+                            {{
+                                $t(
+                                    refreshError
+                                        ? 'ledger.table.refreshError'
+                                        : 'ledger.table.error',
+                                )
+                            }}
                         </span>
                         <Button
                             variant="outline"
                             size="sm"
                             class="mt-3"
+                            :disabled="retrying"
                             @click="emit('retry')"
                         >
                             {{ $t('common.actions.retry') }}
@@ -372,7 +364,7 @@ defineExpose({
                 </tr>
                 <tr v-else-if="loading">
                     <td
-                        :colspan="canDelete ? 6 : 5"
+                        :colspan="columnCount"
                         class="px-4 py-8 text-center text-muted-foreground"
                         role="status"
                     >
@@ -381,7 +373,7 @@ defineExpose({
                 </tr>
                 <tr v-else-if="transactions.length === 0">
                     <td
-                        :colspan="canDelete ? 6 : 5"
+                        :colspan="columnCount"
                         class="px-4 py-8 text-center text-muted-foreground"
                     >
                         {{ $t('ledger.table.empty') }}
@@ -396,36 +388,4 @@ defineExpose({
             </tbody>
         </table>
     </section>
-
-    <Dialog
-        :open="editingTransaction !== null"
-        @update:open="(open) => !open && (editingTransaction = null)"
-    >
-        <DialogContent>
-            <DialogHeader>
-                <DialogTitle>{{ $t('ledger.noteDialog.title') }}</DialogTitle>
-                <DialogDescription>{{
-                    $t('ledger.noteDialog.description')
-                }}</DialogDescription>
-            </DialogHeader>
-            <TransactionNoteInput
-                id="transaction-note-edit"
-                v-model="noteDraft"
-                :rows="3"
-                :suggestions="editSuggestions.data.value ?? []"
-            />
-            <DialogFooter>
-                <Button
-                    variant="outline"
-                    :disabled="notePending || !noteDraft"
-                    @click="noteDraft = ''"
-                >
-                    {{ $t('ledger.noteDialog.clear') }}
-                </Button>
-                <Button :disabled="notePending" @click="saveNote">
-                    {{ $t('common.actions.save') }}
-                </Button>
-            </DialogFooter>
-        </DialogContent>
-    </Dialog>
 </template>

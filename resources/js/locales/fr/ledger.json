@@ -11,9 +11,9 @@
             "ledgerReopened": "Grand livre rouvert.",
             "ledgerDeleted": "Grand livre supprimé.",
             "transactionAdded": "Transaction ajoutée.",
+            "transactionAddedOn": "Transaction ajoutée à la date du {date}.",
             "transactionDeleted": "Transaction supprimée.",
             "transactionRestored": "Transaction restaurée.",
-            "noteSaved": "Note de la transaction enregistrée.",
             "undo": "Annuler"
         },
         "error": {
@@ -43,7 +43,31 @@
         "permissionNotice": "Vous n'avez pas la permission d'enregistrer des transactions dans ce grand livre.",
         "newTransaction": {
             "title": "Nouvelle transaction",
-            "description": "Choisissez un jour sur le calendrier, sélectionnez une enveloppe et saisissez le montant."
+            "description": "Choisissez une enveloppe et saisissez un montant positif. L’enveloppe détermine s’il s’agit d’un revenu ou d’une dépense."
+        },
+        "editTransaction": {
+            "title": "Modifier les transactions sélectionnées",
+            "description": "Les modifications s’appliquent à toutes les lignes sélectionnées. Laissez un champ vide ou inchangé pour conserver ses valeurs d’origine."
+        },
+        "selection": {
+            "count": "Aucune transaction sélectionnée | {count} transaction sélectionnée | {count} transactions sélectionnées",
+            "hint": "Sélectionnez des transactions pour les modifier ensemble.",
+            "goToForm": "Aller au formulaire de modification",
+            "clear": "Effacer la sélection",
+            "limit": "Vous pouvez sélectionner jusqu’à {count} transactions à la fois."
+        },
+        "updateFeedback": {
+            "pending": "Modification des transactions sélectionnées…",
+            "updated": "Aucune transaction modifiée. | {count} transaction modifiée. | {count} transactions modifiées.",
+            "failed": "Aucun échec. | {count} transaction n’a pas pu être modifiée. | {count} transactions n’ont pas pu être modifiées.",
+            "row": "{envelope}, {date} (transaction {id})",
+            "not_found": "N’est plus disponible dans ce grand livre.",
+            "scheduled": "Gérée par un échéancier.",
+            "forbidden": "Vous ne pouvez plus modifier cette transaction.",
+            "requestError": "Impossible de confirmer la modification.",
+            "origin": "Modification envoyée depuis {ledger} · {month}.",
+            "showOrigin": "Voir les détails de la modification",
+            "unconfirmed": "Vérifiez les transactions actualisées avant de réessayer."
         },
         "share": {
             "title": "Partager le grand livre",
@@ -70,6 +94,7 @@
             "delete": "Supprimer le grand livre"
         },
         "calendar": {
+            "label": "Mois affiché",
             "previousMonth": "Mois précédent",
             "nextMonth": "Mois suivant"
         },
@@ -86,9 +111,15 @@
             "noteSuggestionsHint": "{count} note récente disponible. Appuyez sur la flèche vers le bas pour la choisir. | {count} notes récentes disponibles. Appuyez sur la flèche vers le bas pour en choisir une.",
             "eventDate": "Date de l'opération",
             "add": "Ajouter",
+            "update": "Mettre à jour",
+            "clearNotes": "Effacer les notes des transactions sélectionnées",
+            "mixed": "Valeurs différentes",
+            "mixedDate": "Dates différentes. Choisissez une date pour les remplacer.",
+            "dateInvalid": "Choisissez une date comprise dans la période du grand livre.",
+            "amountInvalid": "Saisissez un montant positif avec au plus deux décimales.",
             "inCurrency": "({currency})",
-            "eventDateHint": "Choisissez le jour dans le calendrier.",
-            "hint": "Choisissez une enveloppe et saisissez un montant entier d’au moins 1 pour ajouter la transaction."
+            "eventDateHint": "La date ne change pas le mois affiché ci-dessous.",
+            "hint": "Choisissez une enveloppe, saisissez un montant positif et sélectionnez une date comprise dans la période du grand livre."
         },
         "direction": {
             "revenue": "revenu",
@@ -124,6 +155,7 @@
             "empty": "Aucune transaction ce mois-ci.",
             "loading": "Chargement des transactions…",
             "error": "Les transactions n'ont pas pu être chargées.",
+            "refreshError": "Impossible d’actualiser les transactions. Réessayez pour voir les transactions et les affectations à jour.",
             "label": "Transactions",
             "recordedBy": "{name}, enregistré le {date}",
             "amountHidden": "Montant masqué",
@@ -131,13 +163,8 @@
             "scheduleManaged": "Opération planifiée. Modifiez son échéancier pour changer cette écriture.",
             "system": "Système",
             "hasNote": "Comporte une note",
-            "editNoteFor": "Modifier la note : {envelope}, {date}",
-            "writeNoteFor": "Rédiger une note : {envelope}, {date}"
-        },
-        "noteDialog": {
-            "title": "Note de la transaction",
-            "description": "Ajoutez du contexte à cette transaction ou effacez la note.",
-            "clear": "Effacer la note"
+            "selection": "Sélectionner",
+            "selectTransaction": "Sélectionner la transaction : {envelope}, {date} (transaction {id})"
         }
     }
 }

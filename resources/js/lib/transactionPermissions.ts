@@ -17,3 +17,17 @@ export function canDeleteTransaction(
             transaction.user.id === currentUserId)
     );
 }
+
+export function canUpdateTransaction(
+    transaction: Parameters<typeof canDeleteTransaction>[0] & {
+        masked: boolean;
+    },
+    permission: string | null,
+    currentUserId: number,
+    open: boolean,
+): boolean {
+    return (
+        !transaction.masked &&
+        canDeleteTransaction(transaction, permission, currentUserId, open)
+    );
+}

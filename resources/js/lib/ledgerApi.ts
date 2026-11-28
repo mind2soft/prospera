@@ -4,7 +4,6 @@ import * as ledgerShares from '@/routes/api/ledgers/shares';
 import * as ledgerTransactionNotes from '@/routes/api/ledgers/transaction-notes';
 import * as ledgerTransactions from '@/routes/api/ledgers/transactions';
 import * as transactions from '@/routes/api/transactions';
-import transactionNoteRoutes from '@/routes/api/transactions/note';
 import type { Ledger, ResourceMember, Transaction } from '@/types';
 
 export type CreateLedgerInput = {
@@ -25,6 +24,25 @@ export type AddTransactionInput = {
     event_at: string; // ISO date ("2026-10-30")
     note?: string | null;
 };
+
+/** Mirrors the batch API's maximum ID count. */
+export const TRANSACTION_BATCH_LIMIT = 100;
+
+export type TransactionChanges = Partial<Omit<AddTransactionInput, 'note'>> &
+    (
+        | { note?: string; clear_note?: never }
+        | { note?: never; clear_note: true }
+    );
+
+export type BatchUpdateTransactionsInput = TransactionChanges & {
+    transaction_ids: number[];
+};
+
+export type TransactionUpdateFailure = 'not_found' | 'scheduled' | 'forbidden';
+
+export type TransactionUpdateResult =
+    | { id: number; status: 'updated'; transaction: Transaction }
+    | { id: number; status: 'failed'; code: TransactionUpdateFailure };
 
 /** An envelope offered by the transaction picker (contributor+; no budget required). */
 export type PickerEnvelope = {
@@ -53,19 +71,21 @@ export const ledgerApi = {
         profileId: number,
         fromDate: string,
         toDate: string,
+        signal?: AbortSignal,
     ): Promise<{ transactions: Transaction[] }> =>
         api(
             ledgerTransactions.index(id, {
                 query: { from_date: fromDate, to_date: toDate },
             }),
-            { profileId },
+            { profileId, signal },
         ),
 
     addTransaction: (
         id: number,
+        profileId: number,
         input: AddTransactionInput,
     ): Promise<{ transaction: Transaction }> =>
-        api(ledgerTransactions.store(id), { body: input }),
+        api(ledgerTransactions.store(id), { body: input, profileId }),
 
     destroyTransaction: (transactionId: number): Promise<void> =>
         api(transactions.destroy(transactionId)),
@@ -85,11 +105,15 @@ export const ledgerApi = {
             }),
         ),
 
-    updateTransactionNote: (
-        transactionId: number,
-        note: string | null,
-    ): Promise<{ transaction: Transaction }> =>
-        api(transactionNoteRoutes.update(transactionId), { body: { note } }),
+    batchUpdateTransactions: (
+        ledgerId: number,
+        profileId: number,
+        input: BatchUpdateTransactionsInput,
+    ): Promise<{ results: TransactionUpdateResult[] }> =>
+        api(ledgerTransactions.batchUpdate(ledgerId), {
+            body: input,
+            profileId,
+        }),
 
     shares: (id: number): Promise<{ shares: ResourceMember[] }> =>
         api(ledgerShares.index(id)),

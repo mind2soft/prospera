@@ -12,28 +12,16 @@ import { login, seed } from './support';
 
 const LONG_NOTE = `${'Partial payment, the balance is due next month. '.repeat(4)}Ref 1234`;
 
-test.beforeEach(() => {
+test.beforeEach(async ({ page }) => {
     seed('seed-ledger-notes.php');
+    await page.clock.setFixedTime(new Date(2026, 9, 23, 12));
 });
 
 /** Shows October 2026, the seeded month with transactions. */
 async function showSeededMonth(page: Page): Promise<void> {
-    const label = page.getByTestId('month-calendar').locator('[aria-live]');
-    for (let i = 0; i < 12; i += 1) {
-        const text = (await label.textContent())?.trim() ?? '';
-        if (text === 'October 2026') {
-            break;
-        }
-        await page
-            .getByRole('button', {
-                name:
-                    text.endsWith('2026') && !text.startsWith('September')
-                        ? 'Previous month'
-                        : 'Next month',
-            })
-            .click();
-    }
-    await expect(label).toHaveText('October 2026');
+    await expect(
+        page.getByRole('group', { name: 'Displayed month' }),
+    ).toContainText('October 2026');
     await expect(page.locator('tbody tr')).toHaveCount(3);
 }
 
@@ -88,7 +76,9 @@ test('rows with a note show a cue on the amount, rows without do not', async ({
     // Amounts line up whether or not the row has a note: every amount ends
     // on the same right edge, and plain rows reserve the note icon's slot
     // as the same left indentation.
-    const amounts = page.locator('tbody tr td:nth-child(3) span.tabular-nums');
+    const amounts = page
+        .getByTestId('transaction-amount-cell')
+        .locator('span.tabular-nums');
     await expect(amounts).toHaveCount(3);
     const boxes = await amounts.evaluateAll((els) =>
         els.map((el) => el.getBoundingClientRect().toJSON() as DOMRect),
@@ -98,7 +88,8 @@ test('rows with a note show a cue on the amount, rows without do not', async ({
     }
     const indent = async (envelope: string) =>
         row(page, envelope)
-            .locator('td:nth-child(3) > :first-child')
+            .getByTestId('transaction-amount-cell')
+            .locator(':scope > :first-child')
             .evaluate((wrapper) => {
                 const number = wrapper.querySelector('span.tabular-nums');
                 return (
@@ -119,7 +110,7 @@ test('rows with a note show a cue on the amount, rows without do not', async ({
         .getByRole('region', { name: 'Transactions' })
         .screenshot({ path: './e2e/.out/notes-04-alignment.png' });
 
-    // The cue and the row actions (note + delete, side by side) keep rows
+    // The cue and the row actions keep rows
     // with a note as compact as rows without one.
     const plain = await row(page, 'Paychecks').boundingBox();
     const noted = await row(page, 'Mortgage').boundingBox();
@@ -139,6 +130,7 @@ test('hovering previews the note without changing the table layout', async ({
     const mortgage = row(page, 'Mortgage');
     const trigger = mortgage.getByTestId('transaction-note-trigger');
     const region = page.getByRole('region', { name: 'Transactions' });
+    await trigger.scrollIntoViewIfNeeded();
     const rowBefore = await mortgage.boundingBox();
     const regionBefore = await region.boundingBox();
     const scrollBefore = await region.evaluate((el) => el.scrollWidth);
@@ -318,7 +310,7 @@ test('the form suggests the envelope recent notes and records the chosen one', a
 
     await note.fill('Farmers market');
     await page.getByPlaceholder('e.g. 42').fill('18.50');
-    await page.getByTestId('calendar-day-2026-10-22').click();
+    await page.getByLabel('Event date').fill('2026-10-22');
     await page.getByRole('button', { name: 'Add', exact: true }).click();
     await expect(page.locator('tbody tr')).toHaveCount(4);
 
@@ -342,45 +334,54 @@ test('notes are limited to 200 characters', async ({ page }) => {
     );
 });
 
-test('a note can be edited and cleared from its row', async ({ page }) => {
+test('a note can be edited and explicitly cleared in the shared form', async ({
+    page,
+}) => {
     await login(page);
     await page.goto('/ledger');
     await showSeededMonth(page);
 
-    await page.getByRole('button', { name: 'Edit note: Food, Oct 15' }).click();
-    const dialog = page.getByRole('dialog');
-    const field = dialog.getByRole('textbox', { name: /^Note/ });
+    const checkbox = page.getByRole('checkbox', {
+        name: /^Select transaction: Food, Oct 15/,
+    });
+    await checkbox.check();
+    const field = page.getByRole('textbox', { name: /^Note/ });
     await expect(field).toHaveValue('Weekly groceries at the market');
 
     // The envelope's other recent note is suggested; Escape closes the
-    // list first and leaves the dialog open.
+    // list and leaves the transaction selected.
     await field.fill('');
-    const suggestions = dialog.getByTestId('note-suggestions');
+    const suggestions = page.getByTestId('note-suggestions');
     await expect(suggestions.getByRole('button')).toHaveText([
         'Weekly groceries at the market',
         'Farmers market',
     ]);
     await page.keyboard.press('Escape');
     await expect(suggestions).toBeHidden();
-    await expect(dialog).toBeVisible();
+    await expect(checkbox).toBeChecked();
 
     await field.fill('Groceries and cleaning supplies');
-    await dialog.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByText('Transaction note saved.')).toBeVisible();
+    await page.getByRole('button', { name: 'Update', exact: true }).click();
+    await expect(
+        page.getByText('1 transaction updated.', { exact: true }),
+    ).toBeVisible();
     await expect(
         row(page, 'Food').getByTestId('transaction-note-trigger'),
     ).toHaveAccessibleDescription('Groceries and cleaning supplies');
 
-    await page.getByRole('button', { name: 'Edit note: Food, Oct 15' }).click();
-    await dialog.getByRole('button', { name: 'Clear note' }).click();
-    await expect(field).toHaveValue('');
-    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(checkbox).not.toBeChecked();
+    await checkbox.check();
+    await page
+        .getByRole('checkbox', { name: 'Clear notes on selected transactions' })
+        .check();
+    await expect(field).toBeDisabled();
+    await page.getByRole('button', { name: 'Update', exact: true }).click();
     await expect(
         row(page, 'Food').getByTestId('transaction-note-trigger'),
     ).toHaveCount(0);
     await expect(
-        page.getByRole('button', { name: 'Write note: Food, Oct 15' }),
-    ).toBeVisible();
+        page.getByRole('button', { name: /^(Edit|Write) note:/ }),
+    ).toHaveCount(0);
 });
 
 /**

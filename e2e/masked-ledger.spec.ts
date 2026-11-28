@@ -23,22 +23,12 @@ test.beforeAll(() => {
 });
 
 /**
- * Open the ledger page and navigate the calendar to the month holding the
- * seeded transactions (October 2026). The calendar opens on the most recent
- * in-period month, which moves as time passes.
+ * Use the fixture's month as the current local month in the browser.
  */
 async function openLedgerAtOctober(page: Page): Promise<void> {
     await login(page);
+    await page.clock.setFixedTime(new Date(2026, 9, 23, 12));
     await page.goto('/ledger');
-    const today = new Date();
-    const steps =
-        (2026 - today.getFullYear()) * 12 + (10 - (today.getMonth() + 1));
-    const button = page.getByRole('button', {
-        name: steps <= 0 ? 'Previous month' : 'Next month',
-    });
-    for (let i = 0; i < Math.abs(steps); i += 1) {
-        await button.click();
-    }
 }
 
 test('transactions on non-permitted envelopes render masked amounts', async ({
@@ -53,11 +43,12 @@ test('transactions on non-permitted envelopes render masked amounts', async ({
     await expect(row).toContainText('Secret savings');
 
     // …but the amount and remaining allocated are masked with an em dash.
-    const cells = row.locator('td');
+    const amount = row.getByTestId('transaction-amount-cell');
     // Amount: a dash, announced as hidden (never as a value).
-    await expect(cells.nth(2).locator('[aria-hidden="true"]')).toHaveText('—');
-    await expect(cells.nth(2)).toHaveText('—Amount hidden');
-    await expect(cells.nth(3)).toHaveText('—'); // Remaining
+    await expect(amount.locator('[aria-hidden="true"]')).toHaveText('—');
+    await expect(amount).toHaveText('—Amount hidden');
+    await expect(row.getByTestId('transaction-remaining')).toHaveText('—');
+    await expect(row.getByRole('checkbox')).toHaveCount(0);
 
     // The raw amount never leaks into the row.
     const rowText = await row.textContent();
@@ -72,6 +63,13 @@ test('permitted transactions still show their amounts', async ({ page }) => {
     // visible with its amount and computed remaining.
     const row = page.locator('tbody tr').filter({ hasText: 'Food' });
     await expect(row).toHaveCount(1);
-    await expect(row.locator('td').nth(2)).toHaveText('($250.00)');
-    await expect(row.locator('td').nth(3)).toHaveText('$550.00');
+    await expect(row.getByTestId('transaction-amount-cell')).toHaveText(
+        '($250.00)',
+    );
+    await expect(row.getByTestId('transaction-remaining')).toHaveText(
+        '$550.00',
+    );
+    await expect(
+        row.getByRole('checkbox', { name: /^Select transaction: Food/ }),
+    ).toBeVisible();
 });

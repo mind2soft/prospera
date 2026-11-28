@@ -52,7 +52,7 @@ for (const scheme of ['light', 'dark'] as const) {
             seed('seed-ledger.php');
             await login(page);
             await page.goto('/ledger');
-            await expect(page.getByTestId('month-calendar')).toBeVisible();
+            await expect(page.getByTestId('transaction-month')).toBeVisible();
             await expectNoViolations(page, `${scheme} /ledger`);
 
             await page.goto('/dashboard');
