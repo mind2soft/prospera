@@ -1,0 +1,74 @@
+[
+    {
+        "key": "envelopeEmpty",
+        "id": "envelopes_empty-profile_01-list",
+        "scenario": "empty-profile",
+        "route": "/envelopes",
+        "step": "Empty envelope list",
+        "topic": "envelopes",
+        "section": "before"
+    },
+    {
+        "key": "envelopeForm",
+        "id": "envelopes_empty-profile_02-create-form",
+        "scenario": "empty-profile",
+        "route": "/envelopes",
+        "step": "Create an income envelope",
+        "topic": "envelopes",
+        "section": "steps"
+    },
+    {
+        "key": "ledgerForm",
+        "id": "ledgers_envelopes-no-ledger_01-create-form",
+        "scenario": "envelopes-no-ledger",
+        "route": "/ledger",
+        "step": "Fill the first ledger form",
+        "topic": "ledgers",
+        "section": "steps"
+    },
+    {
+        "key": "transactionForm",
+        "id": "transactions_ledger-no-budget_01-entry-form",
+        "scenario": "ledger-no-budget",
+        "route": "/ledger",
+        "step": "Fill the transaction form",
+        "topic": "transactions",
+        "section": "steps"
+    },
+    {
+        "key": "transactionSaved",
+        "id": "transactions_ledger-no-budget_02-entry-saved",
+        "scenario": "ledger-no-budget",
+        "route": "/ledger",
+        "step": "Find the saved grocery entry",
+        "topic": "transactions",
+        "section": "result"
+    },
+    {
+        "key": "budgetDraft",
+        "id": "budgets_budget-draft_01-review",
+        "scenario": "budget-draft",
+        "route": "/budget",
+        "step": "Review editable planned amounts",
+        "topic": "budgets",
+        "section": "steps"
+    },
+    {
+        "key": "budgetPublished",
+        "id": "budgets_budget-published_02-under-at-over",
+        "scenario": "budget-published",
+        "route": "/ledger",
+        "step": "Compare actuals with published allocations",
+        "topic": "budgets",
+        "section": "result"
+    },
+    {
+        "key": "sharedMasked",
+        "id": "shared_shared-restricted-member_01-masked-view",
+        "scenario": "shared-restricted-member",
+        "route": "/ledger",
+        "step": "Recognize a restricted amount",
+        "topic": "transactions",
+        "section": "recovery"
+    }
+]

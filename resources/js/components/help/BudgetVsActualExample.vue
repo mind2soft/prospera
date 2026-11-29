@@ -24,9 +24,11 @@ const money = useExampleMoney();
                     }}
                     {{
                         $t(
-                            row.spent > row.planned
-                                ? 'help.budgets.tutorial.over'
-                                : 'help.budgets.tutorial.under',
+                            row.spent === row.planned
+                                ? 'help.budgets.tutorial.at'
+                                : row.spent > row.planned
+                                  ? 'help.budgets.tutorial.over'
+                                  : 'help.budgets.tutorial.under',
                             {
                                 amount: money.format(
                                     Math.abs(row.planned - row.spent),
@@ -37,8 +39,5 @@ const money = useExampleMoney();
                 </dd>
             </div>
         </dl>
-        <p class="text-muted-foreground">
-            {{ $t('help.budgets.tutorial.at') }}
-        </p>
     </figure>
 </template>

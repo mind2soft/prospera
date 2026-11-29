@@ -1,5 +1,8 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+import artifacts from '../resources/js/lib/help-artifacts.json' with {
+    type: 'json',
+};
 import { t } from './i18n';
 import { login, seed } from './support';
 
@@ -10,6 +13,14 @@ test.beforeEach(() => {
 test('the task links respect unfinished setup', async ({ page }) => {
     await login(page);
     await page.goto('/help/envelopes');
+    const figure = page.locator('figure[data-capture-id]').first();
+    await expect(
+        figure.getByRole('img', { name: /Create envelope/ }),
+    ).toBeVisible();
+    await expect(figure.getByRole('img')).toHaveAttribute(
+        'src',
+        /\.en\.crop\.png$/,
+    );
     await page
         .getByRole('link', { name: t('help.envelopes.challenge.cta') })
         .click();
@@ -51,6 +62,28 @@ test('shared profile members get a page link instead of owner setup actions', as
     );
 });
 
+test('a keyboard user can open a full-size tutorial screenshot', async ({
+    page,
+}) => {
+    await login(page);
+    await page.goto('/help/envelopes');
+    const links = page.getByRole('link', { name: /^Open full-size image:/ });
+    await expect(links).toHaveCount(2);
+    await links.nth(0).focus();
+    await page.keyboard.press('Tab');
+    const formImage = links.nth(1);
+    await expect(formImage).toBeFocused();
+    expect(
+        await formImage.evaluate((element) =>
+            element.matches(':focus-visible'),
+        ),
+    ).toBe(true);
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(
+        /\/images\/help\/envelopes_empty-profile_02-create-form\.en\.crop\.png$/,
+    );
+});
+
 test('the French tutorials reflow at 320px and show localized worked examples', async ({
     browser,
 }) => {
@@ -77,6 +110,39 @@ test('the French tutorials reflow at 320px and show localized worked examples', 
                 page.getByRole('heading', { name: title, level: 1 }),
             ).toBeVisible();
             await expect(page.locator('#steps ol > li')).toHaveCount(4);
+            const expectedFigures = artifacts.filter(
+                (entry) => entry.locale === 'fr' && entry.topic === topic,
+            );
+            await expect(page.locator('figure[data-capture-id]')).toHaveCount(
+                expectedFigures.length,
+            );
+            for (const entry of expectedFigures) {
+                const figure = page.locator(
+                    `figure[data-capture-id="${entry.id}"]`,
+                );
+                const image = figure.getByRole('img');
+                await expect(figure.locator('figcaption')).toContainText(
+                    'Exemple',
+                );
+                await expect(image).toHaveAttribute(
+                    'src',
+                    `/images/help/${entry.crop.file}`,
+                );
+                await expect(image).toHaveAttribute('alt', /\S/);
+                await expect(
+                    figure.getByRole('link', {
+                        name: /^Ouvrir l’image en taille réelle/,
+                    }),
+                ).toHaveAttribute('href', `/images/help/${entry.crop.file}`);
+                await image.scrollIntoViewIfNeeded();
+                await expect
+                    .poll(() =>
+                        image.evaluate(
+                            (node: HTMLImageElement) => node.naturalWidth,
+                        ),
+                    )
+                    .toBe(entry.crop.rect.width);
+            }
             await expect(
                 page.getByRole('heading', { name: 'Avant de commencer' }),
             ).toBeVisible();

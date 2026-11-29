@@ -6,6 +6,8 @@
             "before": "Avant de commencer",
             "result": "Ce qui se passe ensuite",
             "recovery": "Si le résultat n’est pas celui attendu",
+            "openScreenshot": "Ouvrir l’image en taille réelle",
+            "openScreenshotFor": "Ouvrir l’image en taille réelle : {description}",
             "yourChallenge": "Prochaine action",
             "previous": "Précédent",
             "next": "Suivant",
@@ -23,6 +25,40 @@
             "dayOf": "Jour {day} sur {total}",
             "unlocksAfter": "Débloqué après l'étape {step}",
             "progressLabel": "Votre progression :"
+        },
+        "figures": {
+            "envelopeEmpty": {
+                "alt": "La page Enveloppes est vide et propose le bouton Créer une enveloppe.",
+                "caption": "Exemple · Dans un nouveau compte, commencez par le bouton de création d’une enveloppe."
+            },
+            "envelopeForm": {
+                "alt": "La fenêtre de création d’une enveloppe contient le nom Salaire et le type Revenu est sélectionné.",
+                "caption": "Exemple · Choisissez Revenu pour Salaire. Pour les enveloppes de dépenses, choisissez Dépense."
+            },
+            "ledgerForm": {
+                "alt": "Le formulaire affiche les dates limites de janvier et décembre 2026, un solde de départ de 1 200 et le type Espèces.",
+                "caption": "Exemple · Le grand livre couvre la période de janvier à décembre 2026 et s’ouvre avec une encaisse de 1 200 $ CA."
+            },
+            "transactionForm": {
+                "alt": "Le formulaire de transaction affiche Épicerie, un montant positif de 86,45 $ CA et le 5 mai 2026 comme date de l’opération.",
+                "caption": "Exemple · Saisissez un montant positif. C’est le type Dépense de l’enveloppe qui détermine le sens de la transaction."
+            },
+            "transactionSaved": {
+                "alt": "Le tableau affiche l’achat Épicerie du 5 mai comme une dépense de 86,45 $ CA et un tiret dans la colonne du restant.",
+                "caption": "Exemple · Après l’enregistrement, retrouvez l’achat dans le mois de sa date de transaction. Aucun montant n’a été alloué dans un budget publié dans cet exemple."
+            },
+            "budgetDraft": {
+                "alt": "Les affectations modifiables du brouillon indiquent 500 $ CA pour Épicerie, 200 pour Essence et 150 pour Restaurants.",
+                "caption": "Exemple · Modifiez les montants prévus dans le brouillon. Ce tableau n’affiche pas les dépenses réelles."
+            },
+            "budgetPublished": {
+                "alt": "Dans le grand livre, il reste 70 $ CA pour Épicerie, 20 pour Essence et zéro pour Services publics. Restaurants dépasse le montant prévu de 40 $ CA.",
+                "caption": "Exemple · Dans ce grand livre, le montant restant pour le mois est le même pour toutes les transactions d’une enveloppe. Services publics correspond au montant prévu; Restaurants le dépasse."
+            },
+            "sharedMasked": {
+                "alt": "Dans le grand livre partagé, un tiret masque le montant de Restaurants, tandis que celui d’Épicerie est visible.",
+                "caption": "Exemple · Ce membre peut consulter le grand livre, mais pas le montant de Restaurants. Le tiret ne signifie pas zéro."
+            }
         },
         "envelopes": {
             "name": "Enveloppes",

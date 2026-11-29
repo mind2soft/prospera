@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import GuideSection from '@/components/help/GuideSection.vue';
+import TutorialFigures from '@/components/help/TutorialFigures.vue';
 import { useExampleMoney } from '@/composables/useExampleMoney';
 import { useLocale } from '@/composables/useLocale';
 import { EXAMPLES, type GuideTopic } from '@/lib/helpGuides';
@@ -30,6 +31,7 @@ const formats = computed(() => {
 <template>
     <GuideSection id="before" :title="$t('help.common.before')">
         <p>{{ $t(`${key}.before`) }}</p>
+        <TutorialFigures :topic="topic" section="before" />
     </GuideSection>
 
     <GuideSection id="steps" :title="$t(`${key}.title`)">
@@ -38,6 +40,7 @@ const formats = computed(() => {
                 {{ $t(`${key}.step${step}`, formats) }}
             </li>
         </ol>
+        <TutorialFigures :topic="topic" section="steps" />
         <div v-if="$slots.example" class="mt-5">
             <slot name="example" />
         </div>
@@ -48,9 +51,11 @@ const formats = computed(() => {
         <div v-if="$slots.result" class="mt-5">
             <slot name="result" />
         </div>
+        <TutorialFigures :topic="topic" section="result" />
     </GuideSection>
 
     <GuideSection id="recovery" :title="$t('help.common.recovery')">
         <p>{{ $t(`${key}.recovery`) }}</p>
+        <TutorialFigures :topic="topic" section="recovery" />
     </GuideSection>
 </template>

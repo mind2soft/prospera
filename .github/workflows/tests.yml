@@ -183,3 +183,8 @@ jobs:
 
       - name: Run e2e tests
         run: npm run e2e
+
+      - name: Exercise help documentation captures
+        run: |
+          bash e2e/help-docs/check-isolation.sh
+          npm run help:capture
