@@ -58,6 +58,11 @@ Money-bearing reads that combine rows (including Ledger allocation reports and
 Dashboard aggregates) hold a profile share lock through JSON serialization.
 They check the requesting tab's pinned revision under that same lock, so
 converted amounts never enter a cache that still presents the old currency.
+The financial overview batch also takes shared locks on its selected envelopes
+in ascending ID order before checking grants, and holds them through the scan
+and serialization. Envelope share changes therefore cannot commit between the
+permission decision and the amount read. The batch takes no ledger or budget
+row locks beneath those envelope locks.
 
 ## Scheduled transactions
 

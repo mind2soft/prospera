@@ -482,6 +482,7 @@ class FinancialProfile extends Model
                 ->where('user_id', $member->id)
                 ->where('financial_profile_id', $this->id)
                 ->delete();
+            DashboardOverview::forUserAndProfile($member->id, $this->id)->delete();
 
             $this->members()->detach($member);
 

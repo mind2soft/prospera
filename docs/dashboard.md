@@ -1,5 +1,8 @@
 # Dashboard
 
+This page describes the current dashboard UI. The [financial overview API](dashboard-overview-api.md)
+is the backend for its planned replacement (#126); the current UI does not call it yet.
+
 The dashboard is the app's "financial pulse at a glance": a configurable
 widget grid, per financial profile, privacy-aware. Amount aggregates are
 computed **server-side** and envelope-permission masking is respected — raw
