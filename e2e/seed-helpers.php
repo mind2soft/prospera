@@ -7,6 +7,7 @@
  */
 
 use App\Models\BudgetEnvelope;
+use App\Models\DashboardOverview;
 use App\Models\Transaction;
 use App\Models\User;
 
@@ -24,7 +25,8 @@ function clear_envelopes_of(User $user): void
 {
     $envelopeIds = $user->envelopes()->select('id')->pluck('id');
 
-    Transaction::withTrashed()->whereIn('envelope_id', $envelopeIds)->delete();
+    Transaction::withTrashed()->whereIn('envelope_id', $envelopeIds)->forceDelete();
     BudgetEnvelope::whereIn('envelope_id', $envelopeIds)->delete();
+    DashboardOverview::query()->where('user_id', $user->id)->delete();
     $user->envelopes()->delete();
 }

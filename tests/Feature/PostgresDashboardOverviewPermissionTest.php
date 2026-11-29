@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Models\DashboardOverview;
 use App\Models\FinancialProfile;
 use App\Models\Ledger;
 use App\Models\User;
@@ -116,6 +117,51 @@ final class PostgresDashboardOverviewPermissionTest extends TestCase
             $this->assertTrue($attempted);
             $revoke();
             $this->getJson($data)->assertOk()->assertJsonPath("widgets.{$widget}", ['status' => 'restricted']);
+        } finally {
+            DB::purge('overview_competing');
+        }
+    }
+
+    public function test_a_losing_first_seed_reads_the_winners_layout_and_writes_lock_its_revision(): void
+    {
+        $owner = User::factory()->create();
+        $profile = FinancialProfile::createOwnedBy($owner);
+        $url = "/api/dashboard/{$profile->id}/layout";
+        $primary = DB::connection();
+        config(['database.connections.overview_competing' => array_replace($primary->getConfig(), ['name' => 'overview_competing'])]);
+        $other = DB::connection('overview_competing');
+        $seedRaced = false;
+        $writeRaced = false;
+
+        $primary->beforeExecuting(function (string $query) use ($other, $owner, $profile, &$seedRaced, &$writeRaced): void {
+            // The primary already observed no row. Have the other session
+            // insert and commit right before the primary's competing seed.
+            if (! $seedRaced && str_starts_with($query, 'insert into "dashboard_overviews"')) {
+                $seedRaced = true;
+                $other->table('dashboard_overviews')->insert([
+                    'user_id' => $owner->id, 'financial_profile_id' => $profile->id,
+                    'revision' => 1, 'period' => '3m', 'widgets' => '[]',
+                ]);
+            }
+
+            if (! $writeRaced && str_starts_with($query, 'update "dashboard_overviews"')) {
+                $writeRaced = true;
+                try {
+                    $other->selectOne('SELECT id FROM dashboard_overviews WHERE user_id = ? AND financial_profile_id = ? FOR UPDATE NOWAIT', [$owner->id, $profile->id]);
+                    $this->fail('A competing write could lock the revision while the first save was in progress.');
+                } catch (QueryException $error) {
+                    $this->assertSame('55P03', (string) $error->getCode());
+                }
+            }
+        });
+
+        try {
+            $this->actingAs($owner)->getJson($url)->assertOk()->assertJsonPath('revision', 1)->assertJsonPath('period', '3m')->assertJsonPath('widgets', []);
+            $this->assertTrue($seedRaced);
+            $this->assertSame(1, DashboardOverview::forUserAndProfile($owner->id, $profile->id)->count());
+            $this->putJson($url, ['expected_revision' => 1, 'period' => '1d', 'widgets' => []])->assertOk()->assertJsonPath('revision', 2);
+            $this->assertTrue($writeRaced);
+            $this->putJson($url, ['expected_revision' => 1, 'period' => '1y', 'widgets' => []])->assertConflict()->assertJsonPath('period', '1d');
         } finally {
             DB::purge('overview_competing');
         }

@@ -3,7 +3,7 @@
 namespace Tests\Feature;
 
 use App\Models\Budget;
-use App\Models\DashboardWidget;
+use App\Models\DashboardOverview;
 use App\Models\Envelope;
 use App\Models\FinancialProfile;
 use App\Models\FinancialProfileInvite;
@@ -358,19 +358,13 @@ class SharingLifecycleTest extends TestCase
     // WF-8 — a member's dashboard widgets go with the membership
     // ------------------------------------------------------------------
 
-    private function widgetFor(User $user, FinancialProfile $profile): DashboardWidget
+    private function widgetFor(User $user, FinancialProfile $profile): DashboardOverview
     {
-        return DashboardWidget::create([
+        return DashboardOverview::forceCreate([
             'user_id' => $user->id,
             'financial_profile_id' => $profile->id,
-            'type' => 'radial',
-            'title' => null,
-            'view_type' => 'pie',
-            'column_width' => 1,
-            'period_type' => 'months',
-            'period_range' => 1,
-            'selection' => [],
-            'sort_order' => 0,
+            'period' => '1m',
+            'widgets' => [],
         ]);
     }
 

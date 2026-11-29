@@ -3,109 +3,109 @@
         "title": "Dashboard",
         "add": "Add widget",
         "loadError": "Your dashboard could not be loaded. Your saved widgets are safe.",
-        "catalog": {
-            "envelope_spending": {
-                "name": "Envelope spending",
-                "description": "Spent totals per envelope with budget progress."
-            },
-            "income_expenses": {
-                "name": "Income & expenses history",
-                "description": "Revenues and expenses over the selected period."
-            },
-            "radial": {
-                "name": "Radial",
-                "description": "The ratio of the selected envelopes' amounts."
-            }
-        },
         "widget": {
-            "defaultTitle": {
-                "envelope_spending": "Envelope spending",
-                "income_expenses": "Income & expenses",
-                "radial": "Radial"
-            },
-            "settings": "Widget settings",
+            "settings": "Widget actions",
             "remove": "Remove widget",
-            "emptySelection": "Select envelopes in the widget settings to see data.",
-            "masked": "Amounts hidden — you don't have access to this envelope's amounts.",
-            "error": "This widget could not be loaded.",
-            "retry": "Retry",
-            "overBudget": "Over budget",
-            "noBudget": "No budget covers this period",
             "reorder": "Reorder {title}",
-            "reorderHint": "Drag, or use the arrow keys, to move this widget earlier or later.",
-            "moved": "{title} moved to position {position} of {count}.",
-            "amountHidden": "Amount hidden"
+            "reorderHint": "Drag, or use the arrow keys, to move this widget earlier or later."
         },
         "settings": {
-            "title": "Title",
             "titlePlaceholder": "Default title",
-            "viewType": "View type",
-            "viewTypes": {
-                "single": "Table",
-                "stacked_bars": "Stacked bars",
-                "line": "Line graph",
-                "pie": "Pie chart",
-                "donut": "Donut chart"
-            },
+            "viewType": "Chart style",
             "columnWidth": "Column width",
-            "periodType": "Period type",
-            "periodTypes": {
-                "days": "Days",
-                "months": "Months"
-            },
-            "periodRange": "Period range",
-            "ranges": {
-                "days": {
-                    "1": "Today",
-                    "2": "Past 2 days",
-                    "3": "Past 3 days",
-                    "7": "Past week",
-                    "14": "Past 2 weeks"
-                },
-                "months": {
-                    "1": "Current month",
-                    "2": "Past 2 months",
-                    "3": "Past 3 months",
-                    "6": "Past 6 months",
-                    "12": "Past 12 months"
-                }
-            },
             "selection": "Envelope selection",
-            "addEnvelope": "Add envelope",
-            "addGroup": "Add group",
+            "addGroup": "Add envelope group",
             "groupName": "Group name",
-            "groupNamePlaceholder": "e.g. Combine income",
-            "noEnvelopesLeft": "Every visible envelope is already selected.",
-            "done": "Done",
-            "removeItemNamed": "Remove {name} from the selection",
-            "cancelGroup": "Cancel",
-            "removeFromGroup": "Remove {name} from {group}",
-            "position": "Position",
-            "positionOf": "Position {position} of {count}",
             "moveEarlier": "Move earlier",
             "moveLater": "Move later"
         },
-        "empty": {
-            "title": "Make it yours",
-            "description": "Add widgets to see envelope spending, income trends and ratios at a glance.",
-            "add": "Add a widget"
-        },
+        "empty": { "title": "Make it yours" },
         "removeConfirm": {
             "title": "Remove widget?",
-            "description": "The widget and its settings will be removed from your dashboard. Your financial data is not affected.",
+            "description": "This removes the widget and its settings from your dashboard. Your financial data is not affected.",
             "cancel": "Cancel",
-            "confirm": "Remove"
+            "confirm": "Remove widget"
         },
-        "toast": {
-            "failed": "Something went wrong.",
-            "saveFailed": "Could not save your dashboard.",
-            "added": "Widget added to the dashboard."
-        },
-        "history": {
-            "revenue": "Revenue",
-            "expenses": "Expenses",
-            "showData": "Show data",
-            "period": "Period"
+        "toast": { "saveFailed": "Could not save your dashboard. Try again." },
+        "history": { "showData": "Show exact values", "period": "Date range" },
+        "overview": {
+            "subtitle": "See what came in, what went out, and where it went across this profile.",
+            "period": "Dashboard date range",
+            "periods": {
+                "1d": "Today",
+                "1w": "Past 7 days",
+                "1m": "Past 30 days",
+                "3m": "Past 3 months",
+                "6m": "Past 6 months",
+                "1y": "Past year"
+            },
+            "dateBounds": "{from} – {to}",
+            "restricted": "Restricted",
+            "widget": "Widget",
+            "loading": "Loading your financial overview…",
+            "saving": "Saving…",
+            "empty": "Add a widget to follow the income and spending that matter to you.",
+            "dataError": "The totals for this date range could not be loaded.",
+            "conflict": "Your dashboard changed elsewhere. The latest layout has been loaded; reopen the editor before saving again.",
+            "noSelection": "Edit this widget to choose the envelopes you want to follow.",
+            "allocation": "Published allocation",
+            "moved": "Widget moved from position {from} to {position} of {count}.",
+            "direction": { "revenue": "Income", "expense": "Expenses" },
+            "titles": {
+                "income": "Income",
+                "expenses": "Expenses",
+                "net": "Net cash flow",
+                "cash_flow": "Income and expenses over time",
+                "spending_breakdown": "Spending breakdown",
+                "envelope_trend": "Envelope trend"
+            },
+            "views": {
+                "income": "Income",
+                "expenses": "Expenses",
+                "net": "Net cash flow",
+                "bars": "Column chart",
+                "line": "Line chart",
+                "bar": "Horizontal bars",
+                "donut": "Donut chart"
+            },
+            "catalog": {
+                "summary": {
+                    "name": "Summary metric",
+                    "description": "How much came in, went out, or was left over?"
+                },
+                "cash_flow": {
+                    "name": "Income and expenses over time",
+                    "description": "When did money come in and go out?"
+                },
+                "spending_breakdown": {
+                    "name": "Spending breakdown",
+                    "description": "Which envelopes account for the most spending?"
+                },
+                "envelope_trend": {
+                    "name": "Envelope trend",
+                    "description": "How did individual envelopes or groups change over time?"
+                }
+            },
+            "editor": {
+                "edit": "Edit widget",
+                "save": "Save changes",
+                "back": "Back to widget types",
+                "catalog": "Choose the question you want this widget to answer.",
+                "configure": "Choose what this widget follows. All widgets use the dashboard date range.",
+                "metric": "Metric",
+                "envelopeError": "Your available envelopes could not be loaded.",
+                "selectionHelp": "Select envelopes individually or combine envelopes of the same direction into a named group. Each envelope can be used once.",
+                "noEnvelopes": "No amount-visible envelopes match this widget. You can add envelopes to it later.",
+                "groupNumber": "Group {position}",
+                "removeGroup": "Remove group",
+                "groupRequired": "Give each group a name and select at least one envelope of the same direction.",
+                "unavailable": "Some selections are no longer available. Review your envelope selection.",
+                "limit": "Select up to 50 envelopes per widget.",
+                "donutLimit": "A donut chart can show up to six envelopes or groups. Choose bars for longer lists.",
+                "overlay": "Show published budget allocations",
+                "overlayHelp": "Adds budget context where published allocations exist. It never changes the recorded spending totals.",
+                "optionalTitle": "Title (optional)"
+            }
         }
     }
 }

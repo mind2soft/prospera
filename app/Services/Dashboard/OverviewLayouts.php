@@ -43,10 +43,10 @@ final readonly class OverviewLayouts
     }
 
     /** @param list<mixed> $widgets */
-    public function save(User $user, FinancialProfile $profile, int $expectedRevision, DashboardPeriod $period, array $widgets): DashboardOverview
+    public function save(User $user, FinancialProfile $profile, int $expectedRevision, DashboardPeriod $period, array $widgets, ?int $expectedId = null): DashboardOverview
     {
         $layout = $this->load($user, $profile, write: true);
-        $this->ensureRevision($layout, $expectedRevision);
+        $this->ensureRevision($layout, $expectedRevision, expectedId: $expectedId);
 
         $layout->update([
             'revision' => $layout->revision + 1,
@@ -57,18 +57,19 @@ final readonly class OverviewLayouts
         return $layout;
     }
 
-    public function ensureRevision(DashboardOverview $layout, int $revision, ?DashboardPeriod $period = null): void
+    public function ensureRevision(DashboardOverview $layout, int $revision, ?DashboardPeriod $period = null, ?int $expectedId = null): void
     {
-        if ($revision !== $layout->revision || ($period !== null && $period !== $layout->period)) {
+        if (($expectedId !== null && $expectedId !== $layout->id) || $revision !== $layout->revision || ($period !== null && $period !== $layout->period)) {
             throw new HttpResponseException(response()->json([
                 'message' => __('This layout was changed elsewhere. Reload the dashboard to see the latest layout.'),
+                'layout_id' => $layout->id,
                 'revision' => $layout->revision,
                 'period' => $layout->period->value,
             ], 409)->header('Cache-Control', 'private, no-store'));
         }
     }
 
-    /** @return array{revision: int, period: string, widgets: list<WidgetConfig|array{id: string, column_width: int, status: 'restricted'}>} */
+    /** @return array{layout_id: int, revision: int, period: string, widgets: list<WidgetConfig|array{id: string, column_width: int, status: 'restricted'}>} */
     public function serialize(DashboardOverview $layout, User $user): array
     {
         $visible = $this->envelopes->visibleForWidgets($user, $layout->widgets);
@@ -80,7 +81,7 @@ final readonly class OverviewLayouts
                 : $widget;
         }
 
-        return ['revision' => $layout->revision, 'period' => $layout->period->value, 'widgets' => $widgets];
+        return ['layout_id' => $layout->id, 'revision' => $layout->revision, 'period' => $layout->period->value, 'widgets' => $widgets];
     }
 
     /** @return list<WidgetConfig> */

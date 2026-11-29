@@ -14,6 +14,7 @@ use App\Models\Transaction;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Testing\TestResponse;
 use Tests\Concerns\CountsQueries;
 use Tests\TestCase;
@@ -60,7 +61,7 @@ final class DashboardOverviewTest extends TestCase
         $this->getJson($this->url.'/layout')->assertExactJson($initial);
         $this->save([], '1w')->assertOk()->assertJsonPath('revision', 2);
         $this->save([$this->widget([$shared])], '1m')->assertConflict()->assertJsonPath('revision', 2);
-        $this->getJson($this->url.'/layout')->assertExactJson(['revision' => 2, 'period' => '1w', 'widgets' => []]);
+        $this->getJson($this->url.'/layout')->assertExactJson(['layout_id' => $initial['layout_id'], 'revision' => 2, 'period' => '1w', 'widgets' => []]);
         $this->batch('1w', 2)->assertOk()->assertJsonCount(0, 'widgets');
 
         $other = FinancialProfile::createOwnedBy($this->member, 'Other');
@@ -83,6 +84,66 @@ final class DashboardOverviewTest extends TestCase
         $this->batch('3m', 1)->assertConflict()->assertJsonPath('period', '1m');
         $this->getJson($this->url.'/data?period=1m')->assertUnprocessable()->assertJsonValidationErrors('revision');
         $this->putJson($this->url.'/layout', ['expected_revision' => 1, 'widgets' => []])->assertUnprocessable()->assertJsonValidationErrors('period');
+    }
+
+    public function test_cutover_rejects_legacy_clients_and_drops_only_retired_layout_tables(): void
+    {
+        $this->assertFalse(Schema::hasTable('dashboard_widgets'));
+        $this->assertFalse(Schema::hasTable('dashboard_layouts'));
+
+        $this->actingAs($this->owner);
+        $this->getJson($this->url.'/widgets')->assertNotFound();
+        $this->putJson($this->url.'/widgets', ['expected_revision' => 1, 'widgets' => []])->assertNotFound();
+        $this->getJson($this->url.'/layout')->assertOk()->assertJsonCount(5, 'widgets');
+    }
+
+    public function test_a_stale_tab_cannot_read_or_write_another_members_layout(): void
+    {
+        // Both users can access this profile, but the tab expects the owner
+        // while the session cookie authenticates the other member.
+        $this->actingAs($this->member)->withHeader('X-Prospera-Dashboard-User', (string) $this->owner->id);
+        $this->getJson($this->url.'/layout')->assertUnauthorized();
+        $this->save([])->assertUnauthorized();
+        $this->batch('1m', 1)->assertUnauthorized();
+        $this->getJson('/api/envelopes')->assertUnauthorized();
+        $this->assertDatabaseCount('dashboard_overviews', 0);
+        $this->withHeader('X-Prospera-Dashboard-User', (string) $this->member->id)
+            ->getJson($this->url.'/layout')->assertOk();
+    }
+
+    public function test_upgrade_keeps_existing_overviews_and_financial_rows_byte_for_byte(): void
+    {
+        $envelope = $this->envelope('Groceries');
+        $this->grant($envelope);
+        $this->budget($envelope, -250, 11, true);
+        $schedule = $envelope->schedules()->create([
+            'amount' => -925, 'period' => 'monthly', 'start_date' => '2026-01-01', 'day_of_month' => 10,
+        ]);
+        $ledger = $this->ledger($this->profile, '2026-01-01', '2026-12-31');
+        $ledger->transactions()->make([
+            'user_id' => $this->owner->id, 'envelope_id' => $envelope->id, 'amount' => -9.25, 'event_at' => '2026-11-10',
+        ])->forceFill(['schedule_id' => $schedule->id])->save();
+        $this->actingAs($this->owner)->getJson($this->url.'/layout')->assertOk();
+        $saved = $this->save([], '6m')->assertOk()->json();
+
+        $migration = require database_path('migrations/2026_11_28_000004_drop_legacy_dashboard_layouts.php');
+        $migration->down();
+        $owner = ['user_id' => $this->owner->id, 'financial_profile_id' => $this->profile->id];
+        DB::table('dashboard_layouts')->insert($owner + ['revision' => 42]);
+        DB::table('dashboard_widgets')->insert($owner + [
+            'type' => 'radial', 'title' => 'Legacy title', 'view_type' => 'pie', 'column_width' => 1,
+            'period_type' => 'months', 'period_range' => 1, 'selection' => '[]', 'sort_order' => 0,
+        ]);
+
+        $tables = ['financial_profiles', 'financial_profile_user', 'envelopes', 'envelope_permissions', 'envelope_schedules', 'budgets', 'budget_envelopes', 'ledgers', 'transactions', 'dashboard_overviews'];
+        $snapshot = static fn (string $table): array => DB::table($table)->get()->map(static fn (object $row): array => (array) $row)->all();
+        $before = array_map($snapshot, $tables);
+        $migration->up();
+
+        $this->assertSame($before, array_map($snapshot, $tables));
+        $this->assertFalse(Schema::hasTable('dashboard_widgets'));
+        $this->assertFalse(Schema::hasTable('dashboard_layouts'));
+        $this->getJson($this->url.'/layout')->assertExactJson($saved);
     }
 
     public function test_local_calendar_all_ledgers_and_signed_minor_totals_without_a_budget(): void
@@ -222,6 +283,23 @@ final class DashboardOverviewTest extends TestCase
         $this->getJson($this->url.'/layout')->assertNotFound();
         $this->assertFalse(DashboardOverview::forUserAndProfile($this->member->id, $this->profile->id)->exists());
         $this->assertTrue(DashboardOverview::forUserAndProfile($this->owner->id, $this->profile->id)->exists());
+    }
+
+    public function test_rejoining_creates_a_new_layout_instance_and_rejects_the_old_tab_even_with_equal_revisions(): void
+    {
+        $this->actingAs($this->member);
+        $oldId = $this->getJson($this->url.'/layout')->assertOk()->assertJsonPath('revision', 1)->json('layout_id');
+        $this->profile->removeMember($this->member);
+        $this->profile->members()->attach($this->member->id, ['is_owner' => false]);
+        $newId = $this->getJson($this->url.'/layout')->assertOk()->assertJsonPath('revision', 1)->json('layout_id');
+        $this->assertGreaterThan($oldId, $newId);
+
+        $this->putJson($this->url.'/layout', ['layout_id' => $oldId, 'expected_revision' => 1, 'period' => '1y', 'widgets' => []])
+            ->assertConflict()->assertJsonPath('layout_id', $newId)->assertJsonPath('period', '1m');
+        $this->getJson($this->url."/data?layout_id={$oldId}&revision=1&period=1m&timezone=UTC")
+            ->assertConflict()->assertJsonPath('layout_id', $newId);
+        $this->getJson($this->url."/data?layout_id={$newId}&revision=1&period=1m&timezone=UTC")
+            ->assertOk()->assertJsonPath('layout_id', $newId)->assertJsonCount(5, 'widgets');
     }
 
     private function envelope(string $name, string $type = 'expense'): Envelope

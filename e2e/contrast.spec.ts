@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, type Locator, type Page, test } from '@playwright/test';
+import { expect, type Locator, test } from '@playwright/test';
 import { login, seed } from './support';
 
 /**
@@ -64,43 +64,27 @@ async function contrastOf(locator: Locator): Promise<number> {
     });
 }
 
-async function addSpendingWidget(page: Page): Promise<void> {
-    await page.getByRole('button', { name: 'Add a widget' }).click();
-    await page
-        .getByRole('menuitem', { name: 'Envelope spending' })
-        .click({ force: true });
-    await page
-        .locator('[data-widget-card]')
-        .getByRole('button', { name: 'Widget settings' })
-        .click();
-    await page.getByRole('combobox', { name: 'Add envelope' }).first().click();
-    // Not allocated on any budget → "No budget covers this period".
-    await page.getByRole('option', { name: 'Fun money' }).click();
-    await page.getByRole('button', { name: 'Done' }).click();
-    await expect(page.getByRole('dialog')).toBeHidden();
-}
-
 test('dashboard widget controls and quiet text meet contrast in light mode', async ({
     page,
 }) => {
     seed('seed-dashboard.php');
     await login(page);
     await page.goto('/dashboard');
-    await addSpendingWidget(page);
-
-    const card = page.locator('[data-widget-card]').first();
-    const noBudget = card.getByText('No budget covers this period');
-    await expect(noBudget).toBeVisible({ timeout: 15_000 });
+    const card = page.getByRole('article', {
+        name: 'Income and expenses over time',
+    });
+    const legend = card.getByRole('listitem').filter({ hasText: 'Expenses' });
+    await expect(legend).toBeVisible();
 
     // Icons: ≥ 3:1 (the handle is the keyboard reorder control).
     const handle = card.getByRole('button', { name: /^Reorder / });
     expect(await contrastOf(handle)).toBeGreaterThanOrEqual(3);
-    const settings = card.getByRole('button', { name: 'Widget settings' });
+    const settings = card.getByRole('button', { name: 'Widget actions' });
     await card.hover();
     expect(await contrastOf(settings)).toBeGreaterThanOrEqual(3);
 
     // Text: ≥ 4.5:1 (measured here and by axe).
-    expect(await contrastOf(noBudget)).toBeGreaterThanOrEqual(4.5);
+    expect(await contrastOf(legend)).toBeGreaterThanOrEqual(4.5);
     const results = await new AxeBuilder({ page })
         .include('[data-widget-card]')
         .withRules(['color-contrast'])

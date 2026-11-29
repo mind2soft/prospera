@@ -1,18 +1,15 @@
 <script setup lang="ts">
 import { Head } from '@inertiajs/vue3';
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
-import { toast } from 'vue-sonner';
 import DashboardGrid from '@/components/dashboard/DashboardGrid.vue';
-import DashboardWidgetContent from '@/components/dashboard/DashboardWidgetContent.vue';
-import WidgetCatalog from '@/components/dashboard/WidgetCatalog.vue';
-import WidgetSettingsSheet from '@/components/dashboard/WidgetSettingsSheet.vue';
+import OverviewEditor from '@/components/dashboard/OverviewEditor.vue';
+import OverviewWidget from '@/components/dashboard/OverviewWidget.vue';
 import Heading from '@/components/Heading.vue';
 import Icon from '@/components/Icon.vue';
 import DashboardJourney from '@/components/onboarding/DashboardJourney.vue';
 import QueryErrorState from '@/components/QueryErrorState.vue';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent } from '@/components/ui/card';
 import {
     Dialog,
     DialogContent,
@@ -22,20 +19,19 @@ import {
     DialogTitle,
 } from '@/components/ui/dialog';
 import { Skeleton } from '@/components/ui/skeleton';
-import {
-    useDashboardWidgets,
-    useRemoveDashboardWidget,
-} from '@/composables/dashboardQueries';
 import { useCurrentProfile } from '@/composables/useCurrentProfile';
-import { useLayoutAutosave } from '@/composables/useLayoutAutosave';
-import { errorMessage } from '@/lib/api';
-import { moveItem } from '@/lib/list';
+import { useDashboardOverview } from '@/composables/useDashboardOverview';
+import { useLocale } from '@/composables/useLocale';
+import { ApiError, errorMessage } from '@/lib/api';
+import { formatCalendarDate } from '@/lib/calendar';
+import {
+    type Available,
+    type Period,
+    periods,
+    type Widget,
+    type WidgetConfig,
+} from '@/lib/dashboardOverview';
 import { dashboard as dashboardRoute } from '@/routes';
-import type {
-    DashboardWidgetConfig,
-    DashboardWidgetType,
-    DashboardWidgetViewType,
-} from '@/types';
 
 defineOptions({
     layout: {
@@ -44,282 +40,431 @@ defineOptions({
 });
 
 const { t } = useI18n();
+const { locale } = useLocale();
 const {
     profileId,
     currentProfile,
     isError: profilesError,
     refetch: refetchProfiles,
 } = useCurrentProfile();
-
-const widgetsQuery = useDashboardWidgets();
-// Destructured for the template — refs nested in plain objects do not
-// auto-unwrap in templates.
 const {
-    isPending: widgetsPending,
-    isFetching: widgetsFetching,
-    refetch: refetchWidgets,
-} = widgetsQuery;
-
-/** The widget list waits on the profile list: a failed profile load fails it too. */
-const retryLoad = (): void => {
-    void (profilesError.value ? refetchProfiles() : refetchWidgets());
-};
-const removeWidget = useRemoveDashboardWidget();
-
-const currency = computed(() => currentProfile.value?.currency ?? '');
-
-const DEFAULT_VIEWS: Record<DashboardWidgetType, DashboardWidgetViewType> = {
-    envelope_spending: 'single',
-    income_expenses: 'stacked_bars',
-    radial: 'donut',
-};
-
-/** Default composition: the stock widgets fill whole rows (2 + 3, then 2). */
-const DEFAULT_WIDTH: Record<DashboardWidgetType, 1 | 2 | 3 | 4 | 5> = {
-    envelope_spending: 2,
-    income_expenses: 3,
-    radial: 2,
-};
-
-// The editable layout, autosaved (no save buttons) and flushed on leave.
-const { widgets, layoutLoaded, layoutSyncing, withoutAutosave, saveNow } =
-    useLayoutAutosave({ profileId, layout: widgetsQuery.data });
-let tempId = 0;
-
-// ---- Adding widgets --------------------------------------------------------
-
-const onAdd = (type: DashboardWidgetType): void => {
-    if (!layoutLoaded.value) {
-        return;
-    }
-
-    widgets.value.push({
-        id: --tempId,
-        type,
-        title: null,
-        view_type: DEFAULT_VIEWS[type],
-        column_width: DEFAULT_WIDTH[type],
-        period: { type: 'months', range: 1 },
-        selection: [],
+    userId,
+    layoutQuery,
+    layout,
+    batchQuery,
+    batch,
+    saving,
+    saveError,
+    save,
+    accessError,
+    rejectAccess,
+} = useDashboardOverview(
+    profileId,
+    computed(() => currentProfile.value?.currency_revision),
+);
+const date = (value: string) =>
+    formatCalendarDate(value, locale.value, {
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
     });
+const range = computed(
+    () =>
+        batch.value &&
+        (batch.value.from === batch.value.to
+            ? date(batch.value.to)
+            : t('dashboard.overview.dateBounds', {
+                  from: date(batch.value.from),
+                  to: date(batch.value.to),
+              })),
+);
+const announcement = ref('');
+const editor = ref<{
+    id?: string;
+    layoutId: number;
+    revision: number;
+    restricted: boolean;
+    trigger?: HTMLElement;
+}>();
+const removal = ref<{ id: string; revision: number; layoutId: number }>();
+const removalTrigger = ref<HTMLElement>();
+const addButton = ref<{ $el: HTMLElement }>();
+const failure = computed(() =>
+    !saveError.value
+        ? undefined
+        : saveError.value instanceof ApiError && saveError.value.status === 409
+          ? t('dashboard.overview.conflict')
+          : errorMessage(saveError.value, t('dashboard.toast.saveFailed')),
+);
 
-    toast.success(t('dashboard.toast.added'));
-};
+function resultOf(id: string): Available | undefined {
+    const result = batch.value?.widgets[id];
+    return result?.status === 'available' ? result : undefined;
+}
 
-// ---- Reordering ------------------------------------------------------------
+function restricted(widget: Widget) {
+    return (
+        'status' in widget ||
+        batch.value?.widgets[widget.id]?.status === 'restricted'
+    );
+}
 
-const onReorder = (ids: number[]): void => {
-    const byId = new Map(widgets.value.map((widget) => [widget.id, widget]));
-
-    const reordered = ids
-        .map((id) => byId.get(id))
-        .filter((widget) => widget !== undefined);
-
-    if (reordered.length !== widgets.value.length) {
-        return;
+const cards = computed(() =>
+    (layout.value?.widgets ?? []).map((widget) => ({
+        id: widget.id,
+        column_width: widget.column_width,
+        restricted: restricted(widget),
+        editable: restricted(widget) || !!resultOf(widget.id),
+        title: restricted(widget)
+            ? t('dashboard.overview.restricted')
+            : !resultOf(widget.id) || 'status' in widget
+              ? t('dashboard.overview.widget')
+              : (widget.title ??
+                t(
+                    `dashboard.overview.titles.${widget.type === 'summary' ? widget.view_type : widget.type}`,
+                )),
+    })),
+);
+const contentById = computed(() => {
+    const content: Record<
+        string,
+        { widget: WidgetConfig; result: Available } | undefined
+    > = {};
+    for (const widget of layout.value?.widgets ?? []) {
+        const result = resultOf(widget.id);
+        if (!('status' in widget) && result)
+            content[widget.id] = { widget, result };
     }
-
-    // Reordering is a discrete action, not a stream of edits: save
-    // immediately (a debounced save would be lost if the user navigates or
-    // reloads right after dropping the widget).
-    withoutAutosave(() => {
-        widgets.value = reordered;
-    });
-
-    saveNow();
-};
-
-// ---- Settings & removal ----------------------------------------------------
-
-const settingsOpen = ref(false);
-const settingsWidget = ref<DashboardWidgetConfig | null>(null);
-
-const openSettings = (widget: DashboardWidgetConfig): void => {
-    settingsWidget.value = widget;
-    settingsOpen.value = true;
-};
-
-const settingsPosition = computed(() => {
-    const widget = settingsWidget.value;
-    const index = widget === null ? -1 : widgets.value.indexOf(widget);
-
-    return index === -1 ? undefined : index;
+    return content;
+});
+const editWidget = computed(() =>
+    layout.value?.widgets.find((widget) => widget.id === editor.value?.id),
+);
+const editorConfiguration = computed(() => {
+    const widget = editWidget.value;
+    return widget && restricted(widget)
+        ? {
+              id: widget.id,
+              column_width: widget.column_width,
+              status: 'restricted' as const,
+          }
+        : widget;
 });
 
-const onMoveFromSettings = (direction: 'earlier' | 'later'): void => {
-    const from = settingsPosition.value;
-
-    if (from === undefined) {
-        return;
+watch(
+    [profileId, userId],
+    () => {
+        editor.value = undefined;
+        removal.value = undefined;
+        announcement.value = '';
+    },
+    { flush: 'sync' },
+);
+watch(
+    accessError,
+    (rejected) => {
+        if (rejected) {
+            editor.value = undefined;
+            removal.value = undefined;
+        }
+    },
+    { flush: 'sync' },
+);
+watch(
+    () => layout.value?.layout_id,
+    (id, previous) => {
+        if (previous !== undefined && id !== previous) {
+            editor.value = undefined;
+            removal.value = undefined;
+            announcement.value = '';
+        }
+    },
+);
+watch([editWidget, batch, layout], () => {
+    if (
+        editor.value?.id &&
+        (!editWidget.value ||
+            (!editor.value.restricted && restricted(editWidget.value)))
+    ) {
+        editor.value.trigger?.focus();
+        editor.value = undefined;
     }
+});
 
-    const to = direction === 'earlier' ? from - 1 : from + 1;
+function trigger() {
+    return document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : undefined;
+}
 
-    if (to < 0 || to >= widgets.value.length) {
-        return;
-    }
+function openEditor(id?: string, focusTarget = trigger()) {
+    if (!layout.value) return;
+    const widget = layout.value.widgets.find((entry) => entry.id === id);
+    if (widget && !restricted(widget) && !resultOf(widget.id)) return;
+    saveError.value = undefined;
+    editor.value = {
+        id,
+        layoutId: layout.value.layout_id,
+        revision: layout.value.revision,
+        restricted: widget ? restricted(widget) : false,
+        trigger: focusTarget,
+    };
+}
 
-    onReorder(
-        moveItem(
-            widgets.value.map((w) => w.id),
-            from,
-            to,
-        ),
+async function changePeriod(period: Period) {
+    const current = layout.value;
+    if (current && period !== current.period)
+        await save(
+            period,
+            current.widgets.map(({ id }) => ({ id })),
+        );
+}
+
+async function configure(config: WidgetConfig) {
+    if (!layout.value || !editor.value) return;
+    const current = editor.value;
+    const widgets = layout.value.widgets.map(({ id }) => ({
+        id,
+        ...(id === current.id ? config : {}),
+    }));
+    const success = await save(
+        layout.value.period,
+        current.id ? widgets : [...widgets, config],
+        current.revision,
+        current.layoutId,
     );
-};
+    if (success && editor.value === current) editor.value = undefined;
+}
 
-const onSettingsUpdate = (patch: Partial<DashboardWidgetConfig>): void => {
-    if (settingsWidget.value) {
-        Object.assign(settingsWidget.value, patch);
+async function reorder(ids: string[], from: number, to: number) {
+    if (!layout.value || saving.value) return;
+    const profile = profileId.value;
+    if (
+        await save(
+            layout.value.period,
+            ids.map((id) => ({ id })),
+        )
+    ) {
+        if (profile === profileId.value) {
+            announcement.value = t('dashboard.overview.moved', {
+                from: from + 1,
+                position: to + 1,
+                count: ids.length,
+            });
+        }
     }
-};
+}
 
-const confirmRemove = ref(false);
-
-const onRemove = (): void => {
-    settingsOpen.value = false;
-    confirmRemove.value = true;
-};
-
-const onDestroy = (): void => {
-    const widget = settingsWidget.value;
-
-    if (widget === null) {
-        return;
+function askRemove(id: string, focusTarget = trigger()) {
+    if (layout.value) {
+        saveError.value = undefined;
+        removal.value = {
+            id,
+            layoutId: layout.value.layout_id,
+            revision: layout.value.revision,
+        };
+        removalTrigger.value = focusTarget;
     }
+}
 
-    if (widget.id <= 0 || profileId.value === null) {
-        // Not saved yet — drop it locally.
-        widgets.value = widgets.value.filter((w) => w !== widget);
-        confirmRemove.value = false;
-        return;
+async function removeWidget() {
+    if (!layout.value || !removal.value) return;
+    const current = removal.value;
+    if (
+        (await save(
+            layout.value.period,
+            layout.value.widgets
+                .filter(({ id }) => id !== current.id)
+                .map(({ id }) => ({ id })),
+            current.revision,
+            current.layoutId,
+        )) &&
+        removal.value === current
+    ) {
+        removal.value = undefined;
     }
+}
 
-    // The removal edits against the profile's layout revision (issue #55);
-    // the profile id travels with the mutation so its callbacks can never
-    // land on another profile's cache if the user switches mid-request.
-    removeWidget.mutate(
-        { profileId: profileId.value, widgetId: widget.id },
-        {
-            onSuccess: () => {
-                confirmRemove.value = false;
-                // The canonical list is invalidated by the mutation; keep the
-                // UI responsive by removing the row immediately too (without a
-                // redundant autosave round-trip).
-                withoutAutosave(() => {
-                    widgets.value = widgets.value.filter((w) => w !== widget);
-                });
-            },
-            onError: (error) => {
-                // A refused removal (409) carries the server's localized
-                // reconciliation message (issue #55).
-                toast.error(errorMessage(error, t('dashboard.toast.failed')));
-            },
-        },
-    );
-};
+function retryLoad() {
+    void (profilesError.value ? refetchProfiles() : layoutQuery.refetch());
+}
+
+function restoreRemovalFocus(event: Event) {
+    event.preventDefault();
+    const target = removalTrigger.value;
+    if (target?.isConnected) target.focus();
+    else addButton.value?.$el.focus();
+    removalTrigger.value = undefined;
+}
 </script>
 
 <template>
     <Head :title="$t('dashboard.title')" />
-
-    <div class="flex h-full flex-1 flex-col gap-6 p-4">
-        <header class="flex items-start justify-between gap-4">
-            <Heading :title="$t('dashboard.title')" />
-
-            <WidgetCatalog :disabled="!layoutLoaded" @add="onAdd" />
-        </header>
+    <div class="flex min-w-0 flex-1 flex-col gap-6 p-4 sm:p-6">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+            <Heading
+                :title="$t('dashboard.title')"
+                :description="$t('dashboard.overview.subtitle')"
+            />
+            <Button
+                ref="addButton"
+                class="min-h-11"
+                :disabled="!layout || saving || layout.widgets.length >= 20"
+                @click="openEditor()"
+            >
+                <Icon name="add" class="size-4" aria-hidden="true" />
+                {{ $t('dashboard.add') }}
+            </Button>
+        </div>
 
         <DashboardJourney />
 
-        <!-- Loading -->
-        <div
-            v-if="(widgetsPending || layoutSyncing) && !profilesError"
-            class="grid grid-cols-1 gap-4 md:grid-cols-3 xl:grid-cols-5"
-        >
-            <Skeleton v-for="i in 3" :key="i" class="h-56 rounded-xl" />
-        </div>
-
-        <!-- Load failed: never the empty state (it would invite re-creating the layout). -->
         <QueryErrorState
-            v-else-if="!layoutLoaded"
+            v-if="profilesError || accessError || layoutQuery.isError.value"
             :message="$t('dashboard.loadError')"
-            :retrying="widgetsFetching"
+            :retrying="layoutQuery.isFetching.value"
             @retry="retryLoad"
         />
-
-        <!-- Empty dashboard: no seeded widgets — the user composes their own. -->
-        <Card v-else-if="widgets.length === 0" class="border-dashed">
-            <CardContent
-                class="flex flex-col items-center gap-4 py-16 text-center"
-            >
-                <span
-                    class="flex size-14 items-center justify-center rounded-2xl bg-primary/10 text-primary"
-                >
-                    <Icon name="dashboard" class="size-7" aria-hidden="true" />
-                </span>
-                <div class="space-y-1">
-                    <h2 class="font-display text-3xl leading-9 tracking-tight">
-                        {{ $t('dashboard.empty.title') }}
-                    </h2>
-                    <p class="mx-auto max-w-md text-sm text-muted-foreground">
-                        {{ $t('dashboard.empty.description') }}
-                    </p>
-                </div>
-                <WidgetCatalog variant="labelled" @add="onAdd" />
-            </CardContent>
-        </Card>
-
-        <!-- Widget grid -->
-        <DashboardGrid
-            v-else
-            :widgets="widgets"
-            @reorder="onReorder"
-            @settings="openSettings"
+        <p
+            v-else-if="!layout"
+            role="status"
+            class="rounded-xl border bg-card p-5 text-sm text-muted-foreground"
         >
-            <template #widget="{ widget }">
-                <DashboardWidgetContent :widget="widget" :currency="currency" />
+            {{ $t('dashboard.overview.loading') }}
+        </p>
+        <template v-else>
+            <section
+                :aria-label="$t('dashboard.overview.period')"
+                class="flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-xl border bg-card px-3 py-2.5 sm:px-4"
+            >
+                <fieldset
+                    class="flex flex-wrap items-center gap-0.5 rounded-lg bg-muted p-1"
+                    :aria-label="$t('dashboard.overview.period')"
+                >
+                    <Button
+                        v-for="period in periods"
+                        :key="period"
+                        :variant="
+                            layout.period === period ? 'default' : 'ghost'
+                        "
+                        :aria-pressed="layout.period === period"
+                        :aria-label="`${period.toUpperCase()} · ${$t(`dashboard.overview.periods.${period}`)}`"
+                        size="sm"
+                        class="min-h-10 min-w-10 px-2.5 motion-reduce:transition-none"
+                        :aria-disabled="saving || undefined"
+                        @click="!saving && changePeriod(period)"
+                    >
+                        {{ period.toUpperCase() }}
+                    </Button>
+                </fieldset>
+                <p aria-live="polite" class="text-sm text-muted-foreground">
+                    {{
+                        range ||
+                        $t(`dashboard.overview.periods.${layout.period}`)
+                    }}<span v-if="saving">
+                        · {{ $t('dashboard.overview.saving') }}</span
+                    >
+                </p>
+            </section>
+            <p
+                v-if="failure && !editor && !removal"
+                role="alert"
+                class="text-sm text-destructive"
+            >
+                {{ failure }}
+            </p>
+            <p class="sr-only" role="status">{{ announcement }}</p>
+            <section
+                v-if="!layout.widgets.length"
+                class="space-y-2 rounded-xl border border-dashed bg-card p-8 text-center"
+            >
+                <h2 class="font-display text-3xl leading-9">
+                    {{ $t('dashboard.empty.title') }}
+                </h2>
+                <p class="text-sm text-muted-foreground">
+                    {{ $t('dashboard.overview.empty') }}
+                </p>
+            </section>
+            <template v-else>
+                <QueryErrorState
+                    v-if="batchQuery.isError.value"
+                    :message="$t('dashboard.overview.dataError')"
+                    :retrying="batchQuery.isFetching.value"
+                    @retry="batchQuery.refetch()"
+                />
+                <p v-else-if="!batch" role="status" class="sr-only">
+                    {{ $t('dashboard.overview.loading') }}
+                </p>
+                <DashboardGrid
+                    :widgets="cards"
+                    :busy="saving"
+                    @reorder="reorder"
+                    @settings="openEditor"
+                    @remove="askRemove"
+                >
+                    <template #widget="{ id }">
+                        <OverviewWidget
+                            v-if="batch && contentById[id]"
+                            :widget="contentById[id].widget"
+                            :result="contentById[id].result"
+                            :batch="batch"
+                        />
+                        <Skeleton
+                            v-else-if="!batchQuery.isError.value"
+                            class="mt-3 h-8 w-3/4 motion-reduce:animate-none"
+                        />
+                    </template>
+                </DashboardGrid>
             </template>
-        </DashboardGrid>
+        </template>
 
-        <!-- Widget settings (right sidebar, same convention as the Share drawer) -->
-        <WidgetSettingsSheet
-            :open="settingsOpen"
-            :widget="settingsWidget"
-            :position="settingsPosition"
-            :count="widgets.length"
-            @update:open="settingsOpen = $event"
-            @move="onMoveFromSettings"
-            @update="onSettingsUpdate"
-            @remove="onRemove"
+        <OverviewEditor
+            v-if="editor && layout"
+            :viewer-id="userId"
+            :widget="editorConfiguration"
+            :saving="saving"
+            :error="failure"
+            :return-focus="editor.trigger"
+            @close="editor = undefined"
+            @save="configure"
+            @access-rejected="rejectAccess($event)"
         />
-
-        <!-- Removal is destructive → confirmation. -->
-        <Dialog :open="confirmRemove" @update:open="confirmRemove = $event">
-            <DialogContent class="sm:max-w-md">
+        <Dialog
+            :open="!!removal"
+            @update:open="!$event && !saving && (removal = undefined)"
+        >
+            <DialogContent
+                class="motion-reduce:animate-none"
+                @close-auto-focus="restoreRemovalFocus"
+            >
                 <DialogHeader>
-                    <DialogTitle>
-                        {{ $t('dashboard.removeConfirm.title') }}
-                    </DialogTitle>
-                    <DialogDescription>
-                        {{ $t('dashboard.removeConfirm.description') }}
-                    </DialogDescription>
+                    <DialogTitle>{{
+                        $t('dashboard.removeConfirm.title')
+                    }}</DialogTitle>
+                    <DialogDescription>{{
+                        $t('dashboard.removeConfirm.description')
+                    }}</DialogDescription>
                 </DialogHeader>
+                <p v-if="failure" role="alert" class="text-sm text-destructive">
+                    {{ failure }}
+                </p>
                 <DialogFooter>
                     <Button
-                        variant="ghost"
-                        :disabled="removeWidget.isPending.value"
-                        @click="confirmRemove = false"
+                        variant="outline"
+                        :disabled="saving"
+                        @click="removal = undefined"
+                        >{{
+                            $t('dashboard.removeConfirm.cancel')
+                        }}</Button
                     >
-                        {{ $t('dashboard.removeConfirm.cancel') }}
-                    </Button>
                     <Button
                         variant="destructive"
-                        :disabled="removeWidget.isPending.value"
-                        @click="onDestroy"
+                        :disabled="saving"
+                        @click="removeWidget"
+                        >{{
+                            $t('dashboard.removeConfirm.confirm')
+                        }}</Button
                     >
-                        {{ $t('dashboard.removeConfirm.confirm') }}
-                    </Button>
                 </DialogFooter>
             </DialogContent>
         </Dialog>

@@ -1,250 +1,322 @@
-import { execSync } from 'node:child_process';
 import { expect, type Page, test } from '@playwright/test';
+import { seed, login as signIn } from './support';
 
-const LOGIN = {
-    email: 'playwright@example.com',
-    password: 'Password!234',
-};
+const batch = /\/api\/dashboard\/\d+\/data\?/;
+const layout = /\/api\/dashboard\/\d+\/layout$/;
+const titles = [
+    'Income',
+    'Expenses',
+    'Net cash flow',
+    'Income and expenses over time',
+    'Spending breakdown',
+];
+test.use({ timezoneId: 'UTC' });
 
-const SHOT = (name: string) => `./e2e/.out/${name}.png`;
-
-async function login(page: Page): Promise<void> {
-    // Reset Fortify's login rate limiter (5/min per email+IP).
-    execSync('php artisan cache:clear --env=e2e', { cwd: '.' });
-    await page.goto('/login');
-    await page
-        .getByRole('textbox', { name: 'Email address' })
-        .fill(LOGIN.email);
-    await page.getByRole('textbox', { name: 'Password' }).fill(LOGIN.password);
-    await page.getByRole('button', { name: 'Log in' }).click();
-    await page.waitForURL((url) => !url.pathname.endsWith('/login'));
+async function login(page: Page) {
+    await signIn(page);
+    if (new URL(page.url()).pathname !== '/dashboard')
+        await page.goto('/dashboard');
 }
 
-test.beforeAll(() => {
-    execSync('npm run e2e:seed -- seed-dashboard.php', { cwd: '.' });
-});
+class Dashboard {
+    constructor(readonly page: Page) {}
 
-/**
- * Adds a widget from the catalog through the "+" control and opens its
- * settings sheet. `expectedCount` is the dashboard's widget count after the
- * add (the catalog appends last).
- */
-async function addWidget(
-    page: Page,
-    name: string,
-    expectedCount: number,
-): Promise<void> {
-    const trigger = page.getByRole('button', { name: 'Add widget' });
-
-    if ((await trigger.count()) === 0) {
-        // Empty state CTA ("Add a widget") — same catalog, labelled button.
-        await page.getByRole('button', { name: 'Add a widget' }).click();
-    } else {
-        await trigger.click();
+    card(name: string) {
+        return this.page.getByRole('article', { name, exact: true });
+    }
+    range(name: string) {
+        return this.page.getByRole('button', {
+            name: new RegExp(` · ${name}$`),
+        });
+    }
+    get add() {
+        return this.page.getByRole('button', {
+            name: 'Add widget',
+            exact: true,
+        });
+    }
+    get dialog() {
+        return this.page.getByRole('dialog');
+    }
+    get cards() {
+        return this.page.locator('[data-widget-card]');
     }
 
-    const item = page.getByRole('menuitem', { name });
-    await item.waitFor();
+    async actions(name: string, item: string) {
+        await this.card(name)
+            .getByRole('button', { name: 'Widget actions' })
+            .click();
+        await this.page.getByRole('menuitem', { name: item }).click();
+    }
 
-    // Selecting the item adds the widget and closes the menu in the same
-    // tick — the element may detach while the click resolves, so skip the
-    // actionability retries (the click itself has fired by then).
-    await item.click({ force: true });
-
-    await expect(page.locator('[data-widget-card]')).toHaveCount(
-        expectedCount,
-        { timeout: 15_000 },
-    );
-
-    // Open the new widget's settings (the catalog appends it last).
-    await page
-        .locator('[data-widget-card]')
-        .last()
-        .getByRole('button', { name: 'Widget settings' })
-        .click();
-    await expect(page.getByRole('dialog')).toBeVisible();
+    async configure(type: string) {
+        await this.add.click();
+        await this.dialog
+            .getByRole('button', { name: new RegExp(`^${type}`) })
+            .click();
+    }
 }
 
-/** Adds an envelope row from the settings sheet's "Add envelope" select. */
-async function selectEnvelope(
-    page: Page,
-    triggerName: string,
-    envelope: string,
-): Promise<void> {
-    await page.getByRole('combobox', { name: triggerName }).first().click();
-    await page.getByRole('option', { name: envelope }).click();
-}
-
-/**
- * Closes the settings sheet and waits for it to fully unmount — while the
- * sheet is animating out, reka keeps `aria-hidden` on the page content and
- * role-based queries would miss the widgets.
- */
-async function closeSettings(page: Page): Promise<void> {
-    await page.getByRole('button', { name: 'Done' }).click();
-    await expect(page.getByRole('dialog')).toBeHidden();
-}
-
-test('dashboard audit', async ({ page }) => {
-    // Three widgets, a drag & drop, a removal and two reloads — well beyond
-    // the default timeout.
-    test.slow();
-
-    const consoleErrors: string[] = [];
-    page.on('console', (msg) => {
-        if (msg.type() === 'error') {
-            consoleErrors.push(msg.text());
-        }
+test('starter widgets share a batched range that persists across reloads', async ({
+    page,
+}) => {
+    seed('seed-dashboard.php');
+    const requests: URL[] = [];
+    page.on('request', (request) => {
+        if (batch.test(request.url())) requests.push(new URL(request.url()));
     });
-    page.on('pageerror', (error) => consoleErrors.push(String(error)));
-
     await login(page);
-    await page.goto('/dashboard');
-
-    // The dashboard starts empty — no seeded widgets.
-    await expect(page.getByText('Make it yours')).toBeVisible();
-    await page.screenshot({ path: SHOT('01-dashboard-empty'), fullPage: true });
-
-    // Add an envelope-spending widget and configure its selection.
-    await addWidget(page, 'Envelope spending', 1);
-    await selectEnvelope(page, 'Add envelope', 'Food');
-    await selectEnvelope(page, 'Add envelope', 'Mortgage');
-    await closeSettings(page);
-
-    // Autosave lands (debounced) — wait for the aggregate, not the skeleton.
-    const spendingCard = page.locator('[data-widget-card]').first();
-    await expect(
-        spendingCard.getByText('$570.00', { exact: true }),
-    ).toBeVisible({ timeout: 15_000 });
-    await expect(spendingCard.getByText('/ $800.00')).toBeVisible(); // Food's allocation
-    await expect(spendingCard.getByText('/ $1,300.00')).toBeVisible(); // Mortgage's allocation
-
-    // The entertainment envelope has no covering allocation → no bar, but
-    // its spent total still shows. Add it to check the empty progress.
-    await page
-        .locator('[data-widget-card]')
-        .first()
-        .getByRole('button', { name: 'Widget settings' })
-        .click();
-    await selectEnvelope(page, 'Add envelope', 'Fun money');
-    await closeSettings(page);
-    await expect(spendingCard.getByText('$25')).toBeVisible({
-        timeout: 15_000,
-    });
-    await expect(
-        spendingCard.getByText('No budget covers this period'),
-    ).toBeVisible();
-
-    await page.screenshot({
-        path: SHOT('02-envelope-spending'),
-        fullPage: true,
-    });
-
-    // Add the history widget with a line graph view.
-    await addWidget(page, 'Income & expenses history', 2);
-    await selectEnvelope(page, 'Add envelope', 'Paychecks');
-    await selectEnvelope(page, 'Add envelope', 'Food');
-    // Switch the view type to the line graph.
-    await page.getByRole('combobox', { name: 'View type' }).click();
-    await page.getByRole('option', { name: 'Line graph' }).click();
-    await closeSettings(page);
-
-    const historyCard = page.locator('[data-widget-card]').last();
-    await expect(historyCard.locator('svg').first()).toBeVisible({
-        timeout: 15_000,
-    });
-
-    // Add the radial widget (donut default view).
-    await addWidget(page, 'Radial', 3);
-    await selectEnvelope(page, 'Add envelope', 'Paychecks');
-    await selectEnvelope(page, 'Add envelope', 'Food');
-    await closeSettings(page);
-
-    const radialCard = page.locator('[data-widget-card]').last();
-    await expect(radialCard.locator('svg').first()).toBeVisible({
-        timeout: 15_000,
-    });
-    await page.screenshot({ path: SHOT('03-full-dashboard'), fullPage: true });
-
-    // Drag & drop reorder: move the radial (last) onto the spending widget
-    // (first) — the order is an ordered list, autosaved.
-    const firstCard = page.locator('[data-widget-card]').first();
-    const radialHandle = radialCard.getByRole('button', {
-        name: /^Reorder /,
-    });
-    // Drop on the target's leading edge — the insertion point is derived
-    // from the pointer half of the hovered card.
-    // The reorder is saved right away (queued behind an in-flight autosave
-    // if any): wait for the save carrying the new order before reloading.
-    const reorderSaved = page.waitForResponse(
-        (r) =>
-            r.request().method() === 'PUT' &&
-            /\/api\/dashboard\/\d+\/widgets$/.test(r.url()) &&
-            r.request().postDataJSON()?.widgets?.[0]?.type === 'radial' &&
-            r.ok(),
+    const dashboard = new Dashboard(page);
+    for (const title of titles)
+        await expect(dashboard.card(title)).toBeVisible();
+    await expect(dashboard.range('Past 30 days')).toHaveAttribute(
+        'aria-pressed',
+        'true',
     );
-    await radialHandle.dragTo(firstCard, {
-        targetPosition: { x: 10, y: 10 },
-    });
+    await expect(dashboard.card('Expenses')).toContainText('$1,895.00');
+    await expect(dashboard.card('Net cash flow')).toContainText('$105.00');
+    await expect(dashboard.card('Spending breakdown')).not.toContainText(
+        'Published allocation',
+    );
 
-    await expect(
-        page.locator('[data-widget-card]').first().getByText('Radial'),
-    ).toBeVisible({ timeout: 15_000 });
+    await dashboard.range('Today').click();
+    await expect(dashboard.range('Today')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+    );
+    await expect(dashboard.card('Income')).toContainText('$2,000.00');
+    await expect(dashboard.card('Expenses')).toContainText('$145.00');
+    await expect(dashboard.card('Net cash flow')).toContainText('$1,855.00');
+    const chart = dashboard.card('Income and expenses over time');
+    await chart.getByText('Show exact values').press('Enter');
+    await expect(chart.getByRole('cell', { name: '-$145.00' })).toBeVisible();
+    expect(requests.map((url) => url.searchParams.get('period'))).toEqual([
+        '1m',
+        '1d',
+    ]);
 
-    // The reorder survives a reload (autosave persisted the new order).
-    await reorderSaved;
     await page.reload();
-    await expect(
-        page.locator('[data-widget-card]').first().getByText('Radial'),
-    ).toBeVisible({ timeout: 15_000 });
-    await expect(page.locator('[data-widget-card]')).toHaveCount(3);
-
-    // Removal is destructive → confirmation.
-    await page
-        .locator('[data-widget-card]')
-        .first()
-        .getByRole('button', { name: 'Widget settings' })
-        .click();
-    await page.getByRole('button', { name: 'Remove widget' }).click();
-    await expect(page.getByText('Remove widget?')).toBeVisible();
-    await page
-        .getByRole('dialog')
-        .getByRole('button', { name: 'Remove', exact: true })
-        .click();
-    await expect(page.locator('[data-widget-card]')).toHaveCount(2);
-
-    await page.screenshot({ path: SHOT('04-after-remove'), fullPage: true });
-
-    // The remaining layout (spending first now that the radial is gone)
-    // survives a reload.
-    await page.reload();
-    await expect(page.locator('[data-widget-card]')).toHaveCount(2);
-    await expect(
-        page
-            .locator('[data-widget-card]')
-            .first()
-            .getByText('Envelope spending'),
-    ).toBeVisible({ timeout: 15_000 });
-
-    expect(consoleErrors).toEqual([]);
+    await expect(dashboard.range('Today')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+    );
+    await expect(dashboard.card('Expenses')).toContainText('$145.00');
 });
 
-test('dashboard persists per profile and stays localized', async ({ page }) => {
+test('guided configuration groups envelopes, keeps budgets optional and treats names as text', async ({
+    page,
+}) => {
+    seed('seed-dashboard.php');
     await login(page);
-    await page.goto('/dashboard');
+    const dashboard = new Dashboard(page);
+    await dashboard.configure('Spending breakdown');
+    await dashboard.dialog
+        .getByRole('button', { name: 'Add envelope group' })
+        .click();
+    const group = dashboard.dialog.getByRole('group', { name: 'Group 1' });
+    const markup = '<img src=example> Home';
+    await group.getByLabel('Group name').fill(markup);
+    await group.getByRole('checkbox', { name: /^Food/ }).click();
+    await group.getByRole('checkbox', { name: /^Mortgage/ }).click();
+    await expect(
+        dashboard.dialog.getByRole('checkbox', { name: /^Food/ }).first(),
+    ).toBeDisabled();
+    await dashboard.dialog
+        .getByRole('checkbox', { name: /Show published budget/ })
+        .click();
+    await dashboard.dialog.getByLabel('Title (optional)').fill('Home costs');
+    await dashboard.dialog.getByLabel('Chart style').selectOption('donut');
+    await dashboard.dialog.getByRole('button', { name: 'Add widget' }).click();
 
-    // The French locale translates the dashboard chrome (locale.spec.ts
-    // switches the locale via settings; here we assert the English default
-    // and that the localized catalog descriptions render).
-    await expect(page.getByText('Envelope spending').first()).toBeVisible();
+    const custom = dashboard.card('Home costs');
+    await expect(custom.getByText(markup, { exact: true })).toBeVisible();
+    await expect(custom.locator('img')).toHaveCount(0);
+    await expect(custom.getByText('$1,870.00')).toBeVisible();
+    await expect(custom.getByText('$2,100.00')).toBeVisible();
+    await expect(dashboard.card('Spending breakdown')).not.toContainText(
+        'Published allocation',
+    );
+    await dashboard.actions('Home costs', 'Edit widget');
+    await dashboard.dialog.getByLabel('Title (optional)').fill('');
+    await dashboard.dialog
+        .getByRole('button', { name: 'Save changes' })
+        .click();
+    await expect(dashboard.card('Spending breakdown')).toHaveCount(2);
+});
 
-    const consoleErrors: string[] = [];
-    page.on('console', (msg) => {
-        if (msg.type() === 'error') {
-            consoleErrors.push(msg.text());
-        }
+test('keyboard, menu and drag reorder persist even on narrow screens with reduced motion', async ({
+    page,
+}) => {
+    seed('seed-dashboard.php');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await login(page);
+    const dashboard = new Dashboard(page);
+    const income = dashboard.card('Income');
+    const handle = income.getByRole('button', { name: 'Reorder Income' });
+    await handle.press('ArrowDown');
+    await expect(
+        page.getByRole('status').filter({ hasText: 'to 2 of 5' }),
+    ).toBeVisible();
+    await expect(handle).toBeFocused();
+    await expect(dashboard.cards.nth(1)).toContainText('$2,000.00');
+    await dashboard.actions('Income', 'Move earlier');
+    await expect(dashboard.cards.first()).toContainText('$2,000.00');
+    // The app-wide reduced-motion rule leaves at most a 0.01ms transition.
+    expect(
+        await dashboard.cards
+            .first()
+            .evaluate((card) =>
+                Number.parseFloat(getComputedStyle(card).transitionDuration),
+            ),
+    ).toBeLessThan(0.001);
+    await handle.dragTo(dashboard.card('Net cash flow'));
+    await expect(dashboard.cards.nth(2)).toContainText('$2,000.00');
+    await page.reload();
+    await expect(dashboard.cards.nth(2)).toContainText('$2,000.00');
+    expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+    ).toBeLessThanOrEqual(390);
+});
+
+test('a stale save loads the winning layout and an explicitly empty profile stays empty', async ({
+    page,
+}) => {
+    seed('seed-dashboard-profiles.php');
+    await login(page);
+    const dashboard = new Dashboard(page);
+    await expect(dashboard.card('Home spending')).toContainText(
+        'choose the envelopes',
+    );
+    await expect(dashboard.range('Past 30 days')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+    );
+    await page.locator('[data-test="sidebar-menu-button"]').click();
+    await page.getByRole('menuitem', { name: 'Profiles' }).click();
+    await page
+        .getByRole('menu', { name: 'Profiles' })
+        .getByRole('menuitemradio', { name: /Family/ })
+        .click();
+    await expect(dashboard.card('Family spending')).toContainText('$64.26');
+    await expect(dashboard.card('Home spending')).toHaveCount(0);
+    await expect(dashboard.range('Past 6 months')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+    );
+    await dashboard.actions('Family trend', 'Remove widget');
+    await dashboard.dialog
+        .getByRole('button', { name: 'Remove widget' })
+        .click();
+    await expect(dashboard.card('Family trend')).toHaveCount(0);
+
+    // Simulate another tab winning a revision before our calendar save.
+    await page.route(layout, async (route) => {
+        if (route.request().method() !== 'PUT') return route.fallback();
+        const body = route.request().postDataJSON();
+        const winner = await route.fetch({
+            postData: { ...body, period: '3m', widgets: [] },
+        });
+        expect(winner.ok()).toBe(true);
+        await route.fulfill({ status: 409, json: { message: 'Conflict' } });
     });
-    page.on('pageerror', (error) => consoleErrors.push(String(error)));
+    await dashboard.range('Today').click();
+    await expect(page.getByRole('alert')).toContainText('changed elsewhere');
+    await expect(dashboard.range('Past 3 months')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+    );
+    await expect(
+        page.getByRole('heading', { name: 'Make it yours' }),
+    ).toBeVisible();
+    await page.reload();
+    await expect(
+        page.getByRole('heading', { name: 'Make it yours' }),
+    ).toBeVisible();
+    await expect(dashboard.cards).toHaveCount(0);
+});
 
-    expect(consoleErrors).toEqual([]);
+test.describe('French compact dashboard', () => {
+    test.use({
+        locale: 'fr-CA',
+        colorScheme: 'dark',
+        viewport: { width: 320, height: 800 },
+    });
+
+    test('localized amounts and a narrow catalog do not overflow', async ({
+        page,
+    }, testInfo) => {
+        seed('seed-dashboard.php');
+        await login(page);
+        await expect(
+            page.getByRole('heading', { name: 'Tableau de bord', level: 1 }),
+        ).toBeVisible();
+        await expect(
+            page.getByRole('article', { name: 'Dépenses', exact: true }),
+        ).toContainText('1 895,00 $');
+        expect(
+            await page.evaluate(() => document.documentElement.scrollWidth),
+        ).toBeLessThanOrEqual(320);
+        await page.screenshot({
+            path: testInfo.outputPath('overview-fr-compact.png'),
+            fullPage: true,
+        });
+        await page.getByRole('button', { name: 'Ajouter un widget' }).click();
+        await expect(page.getByRole('dialog')).toBeVisible();
+        await page
+            .getByRole('button', { name: /^Indicateur sommaire/ })
+            .click();
+        await expect(
+            page.getByRole('combobox', { name: 'Indicateur', exact: true }),
+        ).toBeVisible();
+        expect(
+            await page.evaluate(() => document.documentElement.scrollWidth),
+        ).toBeLessThanOrEqual(320);
+    });
+});
+
+test('a rejoined profile replaces the old layout even when the new revision is lower', async ({
+    page,
+}) => {
+    seed('seed-dashboard.php');
+    await login(page);
+    const dashboard = new Dashboard(page);
+    await dashboard.range('Past 7 days').click();
+    await expect(dashboard.range('Past 7 days')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+    );
+    await dashboard.actions('Spending breakdown', 'Edit widget');
+    await dashboard.dialog
+        .getByLabel('Title (optional)')
+        .fill('Old membership draft');
+    await page.route(layout, async (route) => {
+        const response = await route.fetch();
+        const old = await response.json();
+        expect(old.revision).toBeGreaterThan(1);
+        await route.fulfill({
+            response,
+            json: {
+                layout_id: old.layout_id + 1,
+                revision: 1,
+                period: '1m',
+                widgets: [],
+            },
+        });
+    });
+    await page.route(batch, (route) =>
+        route.fulfill({ status: 409, json: { message: 'Layout changed.' } }),
+    );
+    await page.evaluate(() =>
+        window.dispatchEvent(new Event('visibilitychange')),
+    );
+    await expect(dashboard.dialog).toHaveCount(0);
+    await expect(dashboard.range('Past 30 days')).toHaveAttribute(
+        'aria-pressed',
+        'true',
+    );
+    await expect(
+        page.getByRole('heading', { name: 'Make it yours' }),
+    ).toBeVisible();
+    await expect(page.getByText('Old membership draft')).toHaveCount(0);
 });

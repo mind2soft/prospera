@@ -5,13 +5,11 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Services\Dashboard\DashboardPeriod;
-use App\Services\Dashboard\WidgetSelection;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 /**
- * @phpstan-import-type SelectionItem from WidgetSelection
- *
+ * @phpstan-type SelectionItem array{kind: 'envelope', envelope_id: int}|array{kind: 'group', name: string, envelope_ids: list<int>}
  * @phpstan-type WidgetConfig array{id: string, type: string, title: string|null, view_type: string, column_width: int, selection: list<SelectionItem>, budget_overlay: bool}
  *
  * @property int $revision

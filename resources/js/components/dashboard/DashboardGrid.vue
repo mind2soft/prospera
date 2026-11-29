@@ -1,210 +1,328 @@
 <script setup lang="ts">
 import { useElementSize } from '@vueuse/core';
-import { computed, nextTick, ref } from 'vue';
-import { useI18n } from 'vue-i18n';
-import WidgetCard from '@/components/dashboard/WidgetCard.vue';
+import { computed, ref, watch } from 'vue';
+import Icon from '@/components/Icon.vue';
+import { Button } from '@/components/ui/button';
+import {
+    DropdownMenu,
+    DropdownMenuContent,
+    DropdownMenuItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
 import { moveItem } from '@/lib/list';
-import type { DashboardWidgetConfig } from '@/types';
 
-const props = defineProps<{
-    widgets: DashboardWidgetConfig[];
-}>();
-
+type Card = {
+    id: string;
+    column_width: number;
+    title: string;
+    restricted: boolean;
+    editable?: boolean;
+};
+const props = defineProps<{ widgets: Card[]; busy: boolean }>();
 const emit = defineEmits<{
-    /** The widget ids in their new display order after a drag & drop. */
-    reorder: [ids: number[]];
-    settings: [widget: DashboardWidgetConfig];
+    reorder: [ids: string[], from: number, to: number];
+    settings: [id: string, trigger?: HTMLElement];
+    remove: [id: string, trigger?: HTMLElement];
 }>();
-
-const container = ref<HTMLElement | null>(null);
+const container = ref<HTMLElement>();
 const { width } = useElementSize(container);
-
-/**
- * Responsive columns: 1 at `xs` up to 5 at `xl` (docs/dashboard.md).
- * Server-rendered pages assume `xl` (5) and correct after the first client
- * measurement — the initial render matches SSR, so hydration is safe.
- */
-const columns = computed(() => {
-    const w = width.value;
-
-    if (w === 0) {
-        return 5;
+const columns = computed(() =>
+    width.value >= 1100
+        ? 5
+        : width.value >= 1024
+          ? 4
+          : width.value >= 768
+            ? 3
+            : width.value >= 640
+              ? 2
+              : 1,
+);
+// Use subtracks so a row of compact tiles can share a partial row evenly
+// (e.g. three starter metrics at wide widths). Keep normal width choices
+// for mixed rows and never visually reorder widgets to fill holes.
+const trackCount = 60;
+const spans = computed(() => {
+    const result = new Map<string, number>();
+    const capacity = columns.value;
+    let row: Card[] = [];
+    let used = 0;
+    const flush = () => {
+        const even =
+            row.length > 1 && row.every((card) => card.column_width === 1);
+        for (const card of row) {
+            result.set(
+                card.id,
+                even
+                    ? trackCount / row.length
+                    : (Math.min(card.column_width, capacity) * trackCount) /
+                          capacity,
+            );
+        }
+        row = [];
+        used = 0;
+    };
+    for (const card of props.widgets) {
+        const width = Math.min(card.column_width, capacity);
+        if (used + width > capacity) flush();
+        row.push(card);
+        used += width;
     }
-
-    if (w >= 1100) {
-        return 5;
-    }
-
-    if (w >= 1024) {
-        return 4;
-    }
-
-    if (w >= 768) {
-        return 3;
-    }
-
-    if (w >= 640) {
-        return 2;
-    }
-
-    return 1;
+    flush();
+    return result;
 });
+const dragging = ref<string>();
+const target = ref<string>();
+let handingFocusToDialog = false;
 
-/** A widget never spans more than the viewport's column count. */
-const spanOf = (widget: DashboardWidgetConfig): number =>
-    Math.min(widget.column_width, columns.value);
+function menuAction(action: 'settings' | 'remove', id: string) {
+    const trigger =
+        container.value?.querySelector<HTMLElement>(
+            `[data-widget-id="${CSS.escape(id)}"] [data-widget-actions]`,
+        ) ?? undefined;
+    handingFocusToDialog = true;
+    if (action === 'settings') emit('settings', id, trigger);
+    else emit('remove', id, trigger);
+}
 
-const { t } = useI18n();
-
-/** Polite announcement of keyboard moves ("Moved to position 2 of 5"). */
-const announcement = ref('');
-
-const titleOf = (widget: DashboardWidgetConfig): string =>
-    widget.title ?? t(`dashboard.widget.defaultTitle.${widget.type}`);
-
-const onKeyboardMove = async (
-    widget: DashboardWidgetConfig,
-    move: 'earlier' | 'later' | 'first' | 'last',
-): Promise<void> => {
-    const ids = props.widgets.map((w) => w.id);
-    const from = ids.indexOf(widget.id);
-    const last = ids.length - 1;
-    const to = {
-        earlier: Math.max(0, from - 1),
-        later: Math.min(last, from + 1),
-        first: 0,
-        last,
-    }[move];
-
-    if (from === -1 || to === from) {
-        return;
-    }
-
-    emit('reorder', moveItem(ids, from, to));
-
-    announcement.value = t('dashboard.widget.moved', {
-        title: titleOf(widget),
-        position: to + 1,
-        count: ids.length,
-    });
-
-    // The card re-renders at its new place: keep focus on its handle.
-    await nextTick();
-    container.value
-        ?.querySelector<HTMLElement>(
-            `[data-widget-id="${widget.id}"] [data-reorder-handle]`,
-        )
-        ?.focus();
-};
-
-const draggingId = ref<number | null>(null);
-
-const onCardDragStart = (widget: DashboardWidgetConfig): void => {
-    draggingId.value = widget.id;
-};
-
-const onCardDragEnd = (): void => {
-    draggingId.value = null;
-};
-
-const onCardDragOver = (
-    event: DragEvent,
-    target: DashboardWidgetConfig,
-): void => {
-    const draggedId = draggingId.value;
-    const targetId = target.id;
-
-    if (draggedId === null || draggedId === targetId) {
-        return;
-    }
-
+function exitMenu(event: Event) {
+    if (!handingFocusToDialog) return;
     event.preventDefault();
+    handingFocusToDialog = false;
+}
 
-    if (!(event.target instanceof HTMLElement) || !container.value) {
+function move(from: number, to: number) {
+    if (
+        props.busy ||
+        from === to ||
+        Math.min(from, to) < 0 ||
+        Math.max(from, to) >= props.widgets.length
+    )
         return;
-    }
-
-    const targetCard = event.target.closest('[data-widget-card]');
-
-    if (!(targetCard instanceof HTMLElement)) {
-        return;
-    }
-
-    const from = props.widgets.findIndex((w) => w.id === draggedId);
-    const to = props.widgets.findIndex((w) => w.id === targetId);
-
-    if (from === -1 || to === -1) {
-        return;
-    }
-
-    // In RTL the DOM order flows right-to-left, so the pointer half of the
-    // target maps to the opposite insertion side.
-    const rtl =
-        container.value.parentElement !== null &&
-        getComputedStyle(container.value.parentElement).direction === 'rtl';
-
-    const beforePointer =
-        event.clientX <
-        targetCard.getBoundingClientRect().left +
-            targetCard.getBoundingClientRect().width / 2;
-
-    const insertBefore = rtl ? !beforePointer : beforePointer;
-
-    const targetIndex = insertBefore
-        ? to > from
-            ? to - 1
-            : to
-        : to > from
-          ? to
-          : to + 1;
-
-    if (targetIndex === from) {
-        return;
-    }
-
     emit(
         'reorder',
         moveItem(
-            props.widgets.map((w) => w.id),
+            props.widgets.map(({ id }) => id),
             from,
-            targetIndex,
+            to,
         ),
+        from,
+        to,
     );
-};
+}
+
+function keyMove(event: KeyboardEvent, index: number) {
+    const rtl =
+        event.currentTarget instanceof HTMLElement &&
+        getComputedStyle(event.currentTarget).direction === 'rtl';
+    const next: Record<string, number> = {
+        ArrowUp: index - 1,
+        ArrowDown: index + 1,
+        ArrowLeft: index + (rtl ? 1 : -1),
+        ArrowRight: index + (rtl ? -1 : 1),
+        Home: 0,
+        End: props.widgets.length - 1,
+    };
+    if (!Object.hasOwn(next, event.key)) return;
+    event.preventDefault();
+    move(index, next[event.key]);
+}
+
+function startDrag(event: DragEvent, id: string) {
+    if (props.busy || !event.dataTransfer) {
+        event.preventDefault();
+        return;
+    }
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('text/plain', id);
+    dragging.value = id;
+}
+
+function clearDrag() {
+    dragging.value = undefined;
+    target.value = undefined;
+}
+function dragOver(event: DragEvent, id: string) {
+    if (!dragging.value || dragging.value === id || props.busy) return;
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+    target.value = id;
+}
+
+function drop(event: DragEvent, index: number) {
+    if (!dragging.value) return;
+    event.preventDefault();
+    move(
+        props.widgets.findIndex(({ id }) => id === dragging.value),
+        index,
+    );
+    clearDrag();
+}
+
+// Restore focus when a keyed DOM move causes a focused handle to blur.
+watch(
+    () => props.widgets.map(({ id }) => id).join(','),
+    (_, __, onCleanup) => {
+        const handle = document.activeElement;
+        if (
+            !(handle instanceof HTMLElement) ||
+            !handle.hasAttribute('data-reorder-handle') ||
+            !container.value?.contains(handle)
+        )
+            return;
+        const frame = requestAnimationFrame(() => {
+            if (document.activeElement === document.body && handle.isConnected)
+                handle.focus();
+        });
+        onCleanup(() => cancelAnimationFrame(frame));
+    },
+    { flush: 'pre' },
+);
 </script>
 
 <template>
-    <ul
-        ref="container"
-        class="grid list-none gap-4"
-        :style="{
-            gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`,
-        }"
-    >
-        <li
-            v-for="widget in widgets"
-            :key="widget.id"
-            data-widget-card
-            :data-widget-id="widget.id"
-            :class="widget.id === draggingId ? 'opacity-50' : ''"
-            :style="{ gridColumn: `span ${spanOf(widget)}` }"
-            @dragover="onCardDragOver($event, widget)"
-            @drop.prevent
+    <div ref="container" class="min-w-0">
+        <TransitionGroup
+            tag="ul"
+            name="overview-card"
+            class="-mx-2 grid list-none gap-y-4"
+            :style="{
+                gridTemplateColumns: `repeat(${trackCount}, minmax(0, 1fr))`,
+            }"
         >
-            <WidgetCard
-                :widget="widget"
-                @drag-start="onCardDragStart(widget)"
-                @drag-end="onCardDragEnd"
-                @move="onKeyboardMove(widget, $event)"
-                @settings="emit('settings', widget)"
+            <li
+                v-for="(card, index) in widgets"
+                :key="card.id"
+                :style="{
+                    gridColumn: `span ${spans.get(card.id)}`,
+                }"
+                data-widget-card
+                :data-widget-id="card.id"
+                class="mx-2 min-w-0 rounded-xl"
+                :class="{
+                    'ring-2 ring-ring': target === card.id,
+                    'opacity-60': dragging === card.id,
+                }"
+                @dragover="dragOver($event, card.id)"
+                @drop="drop($event, index)"
             >
-                <template #default>
-                    <slot name="widget" :widget="widget" />
-                </template>
-            </WidgetCard>
-        </li>
-    </ul>
-    <p class="sr-only" aria-live="polite" data-testid="reorder-announcement">
-        {{ announcement }}
-    </p>
+                <article
+                    class="h-full min-w-0 rounded-xl border bg-card p-3 text-card-foreground sm:p-4"
+                    :aria-label="card.title"
+                >
+                    <header class="flex min-w-0 items-center gap-1">
+                        <button
+                            type="button"
+                            class="-ms-1.5 grid size-9 shrink-0 cursor-grab touch-none place-items-center rounded-md text-muted-foreground hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+                            draggable="true"
+                            :aria-label="
+                                $t('dashboard.widget.reorder', {
+                                    title: card.title,
+                                })
+                            "
+                            :title="$t('dashboard.widget.reorderHint')"
+                            :aria-disabled="busy || undefined"
+                            data-reorder-handle
+                            @keydown="keyMove($event, index)"
+                            @dragstart="startDrag($event, card.id)"
+                            @dragend="clearDrag"
+                        >
+                            <Icon
+                                name="drag-indicator"
+                                class="size-4"
+                                aria-hidden="true"
+                            />
+                        </button>
+                        <h2
+                            class="flex min-w-0 flex-1 items-center gap-2 text-base font-medium wrap-break-word"
+                        >
+                            <Icon
+                                v-if="card.restricted"
+                                name="lock"
+                                class="size-4 shrink-0"
+                                aria-hidden="true"
+                            />
+                            <span class="min-w-0 wrap-anywhere">{{
+                                card.title
+                            }}</span>
+                        </h2>
+                        <DropdownMenu>
+                            <DropdownMenuTrigger as-child>
+                                <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    class="size-9 shrink-0 text-muted-foreground"
+                                    :aria-label="
+                                        $t('dashboard.widget.settings')
+                                    "
+                                    :aria-disabled="busy || undefined"
+                                    data-widget-actions
+                                    @click="busy && $event.preventDefault()"
+                                >
+                                    <Icon
+                                        name="settings"
+                                        class="size-4"
+                                        aria-hidden="true"
+                                    />
+                                </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent
+                                align="end"
+                                @close-auto-focus="exitMenu"
+                            >
+                                <DropdownMenuItem
+                                    :disabled="busy || card.editable === false"
+                                    @select="menuAction('settings', card.id)"
+                                    >{{
+                                        $t('dashboard.overview.editor.edit')
+                                    }}</DropdownMenuItem
+                                >
+                                <DropdownMenuItem
+                                    :disabled="busy || index === 0"
+                                    @select="move(index, index - 1)"
+                                    >{{
+                                        $t('dashboard.settings.moveEarlier')
+                                    }}</DropdownMenuItem
+                                >
+                                <DropdownMenuItem
+                                    :disabled="
+                                        busy || index === widgets.length - 1
+                                    "
+                                    @select="move(index, index + 1)"
+                                    >{{
+                                        $t('dashboard.settings.moveLater')
+                                    }}</DropdownMenuItem
+                                >
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem
+                                    :disabled="busy"
+                                    @select="menuAction('remove', card.id)"
+                                    >{{
+                                        $t('dashboard.widget.remove')
+                                    }}</DropdownMenuItem
+                                >
+                            </DropdownMenuContent>
+                        </DropdownMenu>
+                    </header>
+                    <slot v-if="!card.restricted" name="widget" :id="card.id" />
+                </article>
+            </li>
+        </TransitionGroup>
+    </div>
 </template>
+
+<style scoped>
+@media (prefers-reduced-motion: no-preference) {
+    .overview-card-move {
+        transition: transform 180ms ease;
+    }
+    .overview-card-enter-active,
+    .overview-card-leave-active {
+        transition: opacity 150ms ease;
+    }
+    .overview-card-enter-from,
+    .overview-card-leave-to {
+        opacity: 0;
+    }
+}
+</style>

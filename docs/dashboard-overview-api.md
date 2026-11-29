@@ -1,20 +1,30 @@
 # Financial overview API
 
-This is the backend contract for the customizable dashboard (#126). The
-current dashboard continues to use its original widget endpoints. This
-migration only creates `dashboard_overviews`; it does not read, reset, or
-delete the original configurations or any financial records. The UI cutover,
-browser cache, and retirement of the old endpoints are follow-up work.
+This is the backend contract for the [financial overview](dashboard.md)
+(#126). It replaces the original `/widgets` routes. The cutover drops only the
+obsolete widget and layout tables; `dashboard_overviews` and all financial
+records are preserved.
 
 All routes are authenticated and profile members only (`404` for other
 users). Layouts are personal to a `(user, profile)` pair. Successful responses
 are private and marked `no-store` for HTTP caches.
+The browser sends `X-Prospera-Dashboard-User` with the user ID in the app shell
+on dashboard requests and on the editor’s envelope-picker request.
+If present and different from the authenticated identity, the server returns
+`401` without serving that other member’s layout or aggregates. The header is
+a session-consistency check, never an authorization credential.
 
 | Method | Route under `/api/dashboard/{profile}` | Contract |
 | --- | --- | --- |
-| GET | `/layout` | Reads `{revision, period, widgets}` in display order. First access seeds five widgets and `1m`; an empty saved layout does not reseed. |
-| PUT | `/layout` | Replaces the ordered list using `{expected_revision, period, widgets}`. The revision advances once under a row lock. A stale save returns `409` with the current revision and period. |
-| GET | `/data?period=1m&revision=1&timezone=America/Toronto` | Uses only the caller's saved layout. The period and revision must match that layout or the response is `409`. `timezone` is optional; invalid IANA zones return `422`. The usual `X-Prospera-Currency-Revision` precondition applies to money data. |
+| GET | `/layout` | Reads `{layout_id, revision, period, widgets}` in display order. First access seeds five widgets and `1m`; an empty saved layout does not reseed. |
+| PUT | `/layout` | Replaces the ordered list using `{layout_id, expected_revision, period, widgets}`. The revision advances once under a row lock. A stale save returns `409` with the current layout ID, revision and period. |
+| GET | `/data?layout_id=1&period=1m&revision=1&timezone=America/Toronto` | Uses only the caller's saved layout. The supplied layout ID, period and revision must match or the response is `409`. `timezone` is optional; invalid IANA zones return `422`. The usual `X-Prospera-Currency-Revision` precondition applies to money data. |
+
+The client always includes `layout_id` in batch reads and saves. A returning
+member gets a new layout ID after removal from a profile, even when its
+revision restarts at 1. The API still accepts the initial revision-only
+overview request shape for compatibility; it never accepts the retired
+per-widget schema or routes.
 
 ## Widget configuration
 
@@ -43,7 +53,7 @@ definition, submit a new complete configuration against the ID.
 
 ## Batch payload
 
-The response includes `revision`, `period`, `currency` (from the profile),
+The response includes `layout_id`, `revision`, `period`, `currency` (from the profile),
 inclusive `from` and `to` calendar dates, `resolution`, and `buckets` (ordered
 `{from, to}` dates). Date presets end on the requester's local today:
 

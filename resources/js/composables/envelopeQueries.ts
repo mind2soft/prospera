@@ -15,11 +15,21 @@ export const envelopeKeys = {
  * All envelopes visible to the user (own + shared via profile membership),
  * each with its effective permission ("none" = metadata-only).
  */
-export function useEnvelopeOptions() {
+export function useEnvelopeOptions(dashboardUserId?: number) {
     return useQuery({
-        queryKey: envelopeKeys.options,
-        queryFn: () => envelopeApi.list(),
+        queryKey:
+            dashboardUserId === undefined
+                ? envelopeKeys.options
+                : ([
+                      ...envelopeKeys.options,
+                      'dashboard',
+                      dashboardUserId,
+                  ] as const),
+        queryFn: ({ signal }) => envelopeApi.list(dashboardUserId, signal),
         select: (data) => data.envelopes,
+        ...(dashboardUserId === undefined
+            ? {}
+            : { gcTime: 0, staleTime: 0, refetchOnWindowFocus: true }),
     });
 }
 
@@ -79,6 +89,7 @@ export function useRemoveEnvelopeShare() {
 export function useTransferEnvelopeOwnership() {
     const queryClient = useQueryClient();
     const invalidateAll = () => {
+        invalidateDashboardData(queryClient);
         void queryClient.invalidateQueries();
     };
 
