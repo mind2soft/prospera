@@ -41,16 +41,23 @@ final class SelectionEnvelopes
      * @param  array<int, int>  $envelopeIds
      * @return Collection<int, Envelope>
      */
-    public static function loadFor(User $user, array $envelopeIds): Collection
+    public static function loadFor(User $user, array $envelopeIds, bool $lock = false): Collection
     {
         if ($envelopeIds === []) {
             return collect();
         }
 
-        return Envelope::query()
+        $query = Envelope::query()
             ->whereIn('id', array_values(array_unique($envelopeIds)))
-            ->with(['permissions' => fn ($query) => $query->where('user_id', $user->id)])
-            ->get()
-            ->keyBy('id');
+            ->with(['permissions' => fn ($query) => $query->where('user_id', $user->id)]);
+
+        if ($lock) {
+            // Callers hold the profile root first. Acquire every envelope in
+            // ID order before eager loading grants, and retain these shares
+            // through the amount scan. Revocation takes the exclusive lock.
+            $query->orderBy('id')->sharedLock();
+        }
+
+        return $query->get()->keyBy('id');
     }
 }

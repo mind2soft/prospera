@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Http\Controllers\BudgetController;
 use App\Http\Controllers\ContactController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DashboardOverviewController;
 use App\Http\Controllers\EnvelopeController;
 use App\Http\Controllers\EnvelopeScheduleController;
 use App\Http\Controllers\FinancialProfileController;
@@ -189,9 +190,12 @@ Route::middleware(['auth', 'verified', EnsureAccountHasProfile::class])->group(f
         Route::post('transactions/{transaction}/restore', [LedgerController::class, 'restoreTransaction'])
             ->name('transactions.restore')->whereNumber('transaction')->withTrashed();
 
-        // Dashboard (issue #29): per-user widget configuration per profile
-        // plus the server-computed aggregate data per widget.
+        // The financial overview (#126) runs alongside the original widget
+        // endpoints until the dashboard UI switches to the new batch API.
         Route::prefix('dashboard')->name('dashboard.')->group(function () {
+            Route::get('{profile}/layout', [DashboardOverviewController::class, 'index'])->name('layout.index');
+            Route::put('{profile}/layout', [DashboardOverviewController::class, 'save'])->name('layout.save');
+            Route::get('{profile}/data', [DashboardOverviewController::class, 'data'])->name('data');
             Route::get('{profile}/widgets', [DashboardController::class, 'index'])->name('widgets.index');
             Route::put('{profile}/widgets', [DashboardController::class, 'save'])->name('widgets.save');
             Route::delete('{profile}/widgets/{widget}', [DashboardController::class, 'destroy'])->name('widgets.destroy')
