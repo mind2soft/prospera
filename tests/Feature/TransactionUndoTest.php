@@ -4,7 +4,6 @@ namespace Tests\Feature;
 
 use App\Actions\DeleteAccount;
 use App\Models\Budget;
-use App\Models\DashboardWidget;
 use App\Models\Envelope;
 use App\Models\EnvelopePermission;
 use App\Models\FinancialProfile;
@@ -438,23 +437,11 @@ class TransactionUndoTest extends TestCase
         ]);
         $budget->envelopes()->create(['envelope_id' => $this->envelope->id, 'amount' => -200, 'type' => 'fixed']);
 
-        $widget = DashboardWidget::create([
-            'user_id' => $this->owner->id,
-            'financial_profile_id' => $this->profile->id,
-            'type' => 'envelope_spending',
-            'title' => null,
-            'view_type' => 'single',
-            'column_width' => 3,
-            'period_type' => 'months',
-            'period_range' => 1,
-            'selection' => [['kind' => 'envelope', 'envelope_id' => $this->envelope->id]],
-            'sort_order' => 0,
-        ]);
-
-        $this->actingAs($this->owner)
-            ->getJson("/api/dashboard/{$this->profile->id}/widgets/{$widget->id}/data")
+        $url = "/api/dashboard/{$this->profile->id}";
+        $widget = $this->actingAs($this->owner)->getJson($url.'/layout')->assertOk()->json('widgets.4.id');
+        $this->getJson($url.'/data?period=1m&revision=1')
             ->assertOk()
-            ->assertJsonPath('rows.0.spent', -10);
+            ->assertJsonPath("widgets.{$widget}.envelopes.0.amounts_minor.24", '-1000');
     }
 
     public function test_the_restore_window_and_the_purge_agree_on_the_boundary(): void

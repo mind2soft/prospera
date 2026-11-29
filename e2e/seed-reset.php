@@ -11,7 +11,7 @@
  */
 
 use App\Models\Budget;
-use App\Models\DashboardWidget;
+use App\Models\DashboardOverview;
 use App\Models\Envelope;
 use App\Models\EnvelopePermission;
 use App\Models\FinancialProfile;
@@ -25,7 +25,7 @@ Ledger::query()->delete();
 Budget::query()->delete();
 EnvelopePermission::query()->delete();
 Envelope::query()->delete();
-DashboardWidget::query()->delete();
+DashboardOverview::query()->delete();
 FinancialProfileInvite::query()->delete();
 FinancialProfile::query()->delete();
 User::query()->delete();

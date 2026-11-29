@@ -3,14 +3,12 @@
 namespace Tests\Feature;
 
 use App\Models\Budget;
-use App\Models\DashboardWidget;
 use App\Models\Envelope;
 use App\Models\FinancialProfile;
 use App\Models\FinancialProfileInvite;
 use App\Models\Ledger;
 use App\Models\Transaction;
 use App\Policies\BudgetPolicy;
-use App\Policies\DashboardWidgetPolicy;
 use App\Policies\EnvelopePolicy;
 use App\Policies\FinancialProfileInvitePolicy;
 use App\Policies\FinancialProfilePolicy;
@@ -34,7 +32,6 @@ class PoliciesTest extends TestCase
             'ledger' => [Ledger::class, LedgerPolicy::class],
             'transaction' => [Transaction::class, TransactionPolicy::class],
             'envelope' => [Envelope::class, EnvelopePolicy::class],
-            'dashboard widget' => [DashboardWidget::class, DashboardWidgetPolicy::class],
             'invite' => [FinancialProfileInvite::class, FinancialProfileInvitePolicy::class],
         ];
     }

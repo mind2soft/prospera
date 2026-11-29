@@ -7,7 +7,11 @@ export type TransferEnvelopeOwnershipInput = { user_id: number };
 export type EnvelopeShareInput = { user_id: number; permission: string };
 
 export const envelopeApi = {
-    list: (): Promise<{ envelopes: Envelope[] }> => api(envelopes.index()),
+    list: (
+        dashboardUserId?: number,
+        signal?: AbortSignal,
+    ): Promise<{ envelopes: Envelope[] }> =>
+        api(envelopes.index(), { dashboardUserId, signal }),
 
     shares: (id: number): Promise<{ shares: ResourceMember[] }> =>
         api(envelopeShares.index(id)),

@@ -12,6 +12,8 @@ use App\Security\Amounts\AmountKeyRing;
 
 final readonly class OverviewTransactionScan
 {
+    public const int CHUNK_SIZE = 500;
+
     public function __construct(private AmountKeyRing $keys) {}
 
     /**
@@ -34,7 +36,7 @@ final readonly class OverviewTransactionScan
             ->whereIntegerInRaw('envelope_id', $allowedEnvelopeIds)
             ->where('event_at', '>=', $window->from)
             ->where('event_at', '<', $window->to->addDay())
-            ->lazyById(TransactionScan::CHUNK_SIZE) as $row) {
+            ->lazyById(self::CHUNK_SIZE) as $row) {
             $attributes = $row->getRawOriginal();
             $payload = $attributes['amount'];
 

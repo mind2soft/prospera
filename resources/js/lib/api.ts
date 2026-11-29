@@ -81,6 +81,8 @@ type ApiOptions = {
     signal?: AbortSignal;
     /** Override the selected profile when the target is already explicit. */
     profileId?: number;
+    /** Bind a dashboard request to the viewer in the mounted app shell. */
+    dashboardUserId?: number;
     /**
      * The request may outlive the page (an autosave flushed on `pagehide`).
      * It is sent as a `keepalive` request when its body fits the browser's
@@ -158,6 +160,9 @@ export async function api<T>(
         Accept: 'application/json',
         ...(method === 'GET' ? {} : financeWriteHeaders),
     };
+    if (options.dashboardUserId !== undefined) {
+        headers['X-Prospera-Dashboard-User'] = String(options.dashboardUserId);
+    }
     const profileId =
         options.profileId ?? (method === 'GET' ? null : selectedFinanceProfile);
     if (profileId !== null) {

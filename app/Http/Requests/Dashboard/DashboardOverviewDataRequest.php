@@ -24,6 +24,7 @@ final class DashboardOverviewDataRequest extends FormRequest
     public function rules(): array
     {
         return $this->timezoneRules() + [
+            'layout_id' => ['sometimes', 'integer', 'min:1'],
             'revision' => ['required', 'integer', 'min:1'],
             'period' => ['required', Rule::enum(DashboardPeriod::class)],
         ];

@@ -12,6 +12,7 @@ use App\Models\FinancialProfile;
 use App\Models\Transaction;
 use App\Models\User;
 use App\Services\ResourcePermissionService;
+use App\Support\DashboardViewIdentity;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -46,7 +47,10 @@ class EnvelopeController extends Controller
      */
     public function apiIndex(Request $request): JsonResponse
     {
-        return response()->json(['envelopes' => $this->visibleEnvelopes($this->currentUser($request))]);
+        $user = $this->currentUser($request);
+        DashboardViewIdentity::check($request, $user);
+
+        return response()->json(['envelopes' => $this->visibleEnvelopes($user)])->header('Cache-Control', 'private, no-store');
     }
 
     public function store(EnvelopeRequest $request): RedirectResponse

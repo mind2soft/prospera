@@ -1,6 +1,7 @@
 import { usePage } from '@inertiajs/vue3';
 import { useQueryClient } from '@tanstack/vue-query';
 import { computed, type MaybeRefOrGetter, toValue } from 'vue';
+import { invalidateDashboardData } from '@/composables/dashboardQueries';
 import {
     useMutation,
     useOptimisticMutation,
@@ -11,6 +12,7 @@ import {
     reloadFinancialData,
     rememberCurrencyRevision,
 } from '@/lib/api';
+import { purgeOverviewCache } from '@/lib/dashboardOverviewCache';
 import { profileApi } from '@/lib/profileApi';
 import type { FinancialProfile, ProfileInvite, ProfileMember } from '@/types';
 
@@ -117,6 +119,7 @@ function useInvalidateAll() {
     const queryClient = useQueryClient();
 
     return () => {
+        invalidateDashboardData(queryClient);
         void queryClient.invalidateQueries();
     };
 }
@@ -135,7 +138,10 @@ export function useConvertProfileCurrency() {
         mutationFn: profileApi.convertCurrency,
         // Rebuild all financial queries and forms together, including any
         // old in-flight responses and the tab's pinned currency revisions.
-        onSuccess: () => reloadFinancialData(),
+        onSuccess: async () => {
+            await purgeOverviewCache();
+            reloadFinancialData();
+        },
     });
 }
 

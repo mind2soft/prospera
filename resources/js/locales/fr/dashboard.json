@@ -2,110 +2,115 @@
     "dashboard": {
         "title": "Tableau de bord",
         "add": "Ajouter un widget",
-        "loadError": "Votre tableau de bord n'a pas pu être chargé. Vos widgets enregistrés sont conservés.",
-        "catalog": {
-            "envelope_spending": {
-                "name": "Dépenses par enveloppe",
-                "description": "Totaux dépensés par enveloppe avec progression du budget."
-            },
-            "income_expenses": {
-                "name": "Historique revenus et dépenses",
-                "description": "Revenus et dépenses sur la période choisie."
-            },
-            "radial": {
-                "name": "Radial",
-                "description": "La proportion des montants des enveloppes choisies."
-            }
-        },
+        "loadError": "Impossible de charger votre tableau de bord. Vos widgets sont toujours enregistrés.",
         "widget": {
-            "defaultTitle": {
-                "envelope_spending": "Dépenses par enveloppe",
-                "income_expenses": "Revenus et dépenses",
-                "radial": "Radial"
-            },
-            "settings": "Paramètres du widget",
-            "remove": "Supprimer le widget",
-            "emptySelection": "Choisissez des enveloppes dans les paramètres du widget pour voir des données.",
-            "masked": "Montants masqués — vous n'avez pas accès aux montants de cette enveloppe.",
-            "error": "Ce widget n'a pas pu être chargé.",
-            "retry": "Réessayer",
-            "overBudget": "Hors budget",
-            "noBudget": "Aucun budget ne couvre cette période",
-            "reorder": "Réordonner {title}",
-            "reorderHint": "Faites glisser, ou utilisez les flèches, pour déplacer ce widget plus tôt ou plus tard.",
-            "moved": "{title} déplacé en position {position} sur {count}.",
-            "amountHidden": "Montant masqué"
+            "settings": "Actions du widget",
+            "remove": "Retirer le widget",
+            "reorder": "Déplacer : {title}",
+            "reorderHint": "Faites glisser le widget ou utilisez les touches fléchées pour le déplacer."
         },
         "settings": {
-            "title": "Titre",
             "titlePlaceholder": "Titre par défaut",
-            "viewType": "Type de vue",
-            "viewTypes": {
-                "single": "Tableau",
-                "stacked_bars": "Barres empilées",
-                "line": "Graphique linéaire",
-                "pie": "Diagramme circulaire",
-                "donut": "Anneau"
-            },
+            "viewType": "Style du graphique",
             "columnWidth": "Largeur en colonnes",
-            "periodType": "Type de période",
-            "periodTypes": {
-                "days": "Jours",
-                "months": "Mois"
-            },
-            "periodRange": "Plage de la période",
-            "ranges": {
-                "days": {
-                    "1": "Aujourd'hui",
-                    "2": "2 derniers jours",
-                    "3": "3 derniers jours",
-                    "7": "Semaine dernière",
-                    "14": "2 dernières semaines"
-                },
-                "months": {
-                    "1": "Mois courant",
-                    "2": "2 derniers mois",
-                    "3": "3 derniers mois",
-                    "6": "6 derniers mois",
-                    "12": "12 derniers mois"
-                }
-            },
-            "selection": "Sélection d'enveloppes",
-            "addEnvelope": "Ajouter une enveloppe",
-            "addGroup": "Ajouter un groupe",
+            "selection": "Choix des enveloppes",
+            "addGroup": "Ajouter un groupe d’enveloppes",
             "groupName": "Nom du groupe",
-            "groupNamePlaceholder": "p. ex. Revenus combinés",
-            "noEnvelopesLeft": "Toutes les enveloppes visibles sont déjà sélectionnées.",
-            "done": "Terminé",
-            "removeItemNamed": "Retirer {name} de la sélection",
-            "cancelGroup": "Annuler",
-            "removeFromGroup": "Retirer {name} de {group}",
-            "position": "Position",
-            "positionOf": "Position {position} sur {count}",
-            "moveEarlier": "Déplacer plus tôt",
-            "moveLater": "Déplacer plus tard"
+            "moveEarlier": "Déplacer vers le début",
+            "moveLater": "Déplacer vers la fin"
         },
-        "empty": {
-            "title": "Personnalisez-le",
-            "description": "Ajoutez des widgets pour voir les dépenses par enveloppe, les tendances de revenus et les proportions d'un coup d'œil.",
-            "add": "Ajouter un widget"
-        },
+        "empty": { "title": "À vous de jouer" },
         "removeConfirm": {
-            "title": "Supprimer le widget ?",
-            "description": "Le widget et ses paramètres seront retirés de votre tableau de bord. Vos données financières ne sont pas touchées.",
+            "title": "Retirer le widget?",
+            "description": "Le widget et ses réglages seront retirés du tableau de bord. Vos données financières ne seront pas modifiées.",
             "cancel": "Annuler",
-            "confirm": "Supprimer"
+            "confirm": "Retirer le widget"
         },
         "toast": {
-            "failed": "Une erreur est survenue.",
-            "saveFailed": "Impossible d'enregistrer votre tableau de bord.",
-            "added": "Widget ajouté au tableau de bord."
+            "saveFailed": "Impossible d’enregistrer votre tableau de bord. Réessayez."
         },
         "history": {
-            "revenue": "Revenus",
-            "expenses": "Dépenses",
-            "showData": "Afficher les données",
+            "showData": "Voir les valeurs exactes",
             "period": "Période"
+        },
+        "overview": {
+            "subtitle": "Voyez d’où vient votre argent, ce que vous dépensez et où va votre argent dans ce profil.",
+            "period": "Période du tableau de bord",
+            "periods": {
+                "1d": "Aujourd’hui",
+                "1w": "7 derniers jours",
+                "1m": "30 derniers jours",
+                "3m": "3 derniers mois",
+                "6m": "6 derniers mois",
+                "1y": "Dernière année"
+            },
+            "dateBounds": "{from} – {to}",
+            "restricted": "Accès restreint",
+            "widget": "Widget",
+            "loading": "Chargement de votre aperçu financier…",
+            "saving": "Enregistrement…",
+            "empty": "Ajoutez un widget pour suivre les revenus et les dépenses qui comptent pour vous.",
+            "dataError": "Impossible de charger les totaux pour cette période.",
+            "conflict": "Votre tableau de bord a été modifié ailleurs. La dernière version est chargée; rouvrez l’éditeur avant de réessayer.",
+            "noSelection": "Modifiez ce widget pour choisir les enveloppes à suivre.",
+            "allocation": "Allocation publiée",
+            "moved": "Widget déplacé de la position {from} à la position {position} sur {count}.",
+            "direction": { "revenue": "Revenus", "expense": "Dépenses" },
+            "titles": {
+                "income": "Revenus",
+                "expenses": "Dépenses",
+                "net": "Flux net de trésorerie",
+                "cash_flow": "Évolution des revenus et des dépenses",
+                "spending_breakdown": "Répartition des dépenses",
+                "envelope_trend": "Évolution des enveloppes"
+            },
+            "views": {
+                "income": "Revenus",
+                "expenses": "Dépenses",
+                "net": "Flux net de trésorerie",
+                "bars": "Graphique à colonnes",
+                "line": "Graphique linéaire",
+                "bar": "Barres horizontales",
+                "donut": "Graphique en anneau"
+            },
+            "catalog": {
+                "summary": {
+                    "name": "Indicateur sommaire",
+                    "description": "Combien avez-vous reçu, dépensé ou conservé?"
+                },
+                "cash_flow": {
+                    "name": "Évolution des revenus et des dépenses",
+                    "description": "Quand l’argent est-il entré ou sorti?"
+                },
+                "spending_breakdown": {
+                    "name": "Répartition des dépenses",
+                    "description": "Dans quelles enveloppes avez-vous le plus dépensé?"
+                },
+                "envelope_trend": {
+                    "name": "Évolution des enveloppes",
+                    "description": "Comment les enveloppes ou les groupes ont-ils évolué?"
+                }
+            },
+            "editor": {
+                "edit": "Modifier le widget",
+                "save": "Enregistrer les modifications",
+                "back": "Retour aux types de widgets",
+                "catalog": "Choisissez la question à laquelle ce widget doit répondre.",
+                "configure": "Choisissez ce que ce widget suit. Tous les widgets utilisent la période du tableau de bord.",
+                "metric": "Indicateur",
+                "envelopeError": "Impossible de charger les enveloppes disponibles.",
+                "selectionHelp": "Sélectionnez les enveloppes individuellement ou regroupez celles du même type sous un nom. Chaque enveloppe ne peut être utilisée qu’une fois.",
+                "noEnvelopes": "Aucune enveloppe aux montants visibles ne correspond à ce widget. Vous pourrez en ajouter plus tard.",
+                "groupNumber": "Groupe {position}",
+                "removeGroup": "Retirer le groupe",
+                "groupRequired": "Nommez chaque groupe et sélectionnez au moins une enveloppe. Toutes doivent être du même type.",
+                "unavailable": "Certaines sélections ne sont plus disponibles. Vérifiez votre choix d’enveloppes.",
+                "limit": "Sélectionnez jusqu’à 50 enveloppes par widget.",
+                "donutLimit": "Un graphique en anneau affiche au plus six enveloppes ou groupes. Choisissez des barres pour une liste plus longue.",
+                "overlay": "Afficher les allocations budgétaires publiées",
+                "overlayHelp": "Affiche les allocations publiées, s’il y en a. Elles ne changent jamais les dépenses enregistrées.",
+                "optionalTitle": "Titre (facultatif)"
+            }
         }
     }
 }

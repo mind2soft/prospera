@@ -4,7 +4,7 @@
  * Playwright seed for the dashboard spec: resets the playwright@example.com
  * user to a known state — one published budget (current month) covering the
  * envelope allocations, one open ledger with recent transactions, and no
- * dashboard widgets (the dashboard starts empty).
+ * saved dashboard (the overview seeds its starter widgets on access).
  *
  * Run order: after seed.php (it wipes budgets/ledgers/envelopes). Run against
  * the isolated e2e database (.env.e2e — see e2e/serve.sh), never the
@@ -15,7 +15,6 @@
 
 use App\Models\Budget;
 use App\Models\BudgetPermission;
-use App\Models\DashboardWidget;
 use App\Models\FinancialProfile;
 use App\Models\Ledger;
 use App\Models\LedgerPermission;
@@ -39,8 +38,6 @@ Ledger::query()->where('profile_id', $profile->id)->get()->each(fn (Ledger $l) =
 Budget::query()->where('profile_id', $profile->id)->get()->each(fn (Budget $b) => $b->delete());
 require_once __DIR__.'/seed-helpers.php';
 clear_envelopes_of($u);
-// The dashboard starts empty, whatever an earlier spec left behind.
-DashboardWidget::query()->where('user_id', $u->id)->delete();
 
 $today = Carbon::today();
 

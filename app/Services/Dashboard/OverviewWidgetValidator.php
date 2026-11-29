@@ -11,7 +11,7 @@ use Illuminate\Validation\ValidationException;
 
 /**
  * @phpstan-import-type WidgetConfig from DashboardOverview
- * @phpstan-import-type SelectionItem from WidgetSelection
+ * @phpstan-import-type SelectionItem from DashboardOverview
  */
 final readonly class OverviewWidgetValidator
 {

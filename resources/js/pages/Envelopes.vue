@@ -40,7 +40,9 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { invalidateDashboardData } from '@/composables/dashboardQueries';
 import {
+    envelopeKeys,
     useEnvelopeShares,
     useRemoveEnvelopeShare,
     useSetEnvelopeShare,
@@ -80,6 +82,10 @@ const props = withDefaults(defineProps<Props>(), {
 const { currentProfile } = useCurrentProfile();
 const onboardingQuery = useOnboardingProgress();
 const queryClient = useQueryClient();
+const refreshEnvelopeOptions = () => {
+    void queryClient.invalidateQueries({ queryKey: envelopeKeys.options });
+    invalidateDashboardData(queryClient);
+};
 const onboarding = computed(() => onboardingQuery.data.value);
 const { journey } = useOnboardingJourney();
 const congratulationsOpen = ref(false);
@@ -220,6 +226,7 @@ const save = () => {
             preserveScroll: true,
             onSuccess: () => {
                 dialogOpen.value = false;
+                refreshEnvelopeOptions();
             },
             onError: failForm,
         });
@@ -230,6 +237,7 @@ const save = () => {
             preserveScroll: true,
             onSuccess: () => {
                 dialogOpen.value = false;
+                refreshEnvelopeOptions();
                 form.reset();
                 void queryClient.invalidateQueries({
                     queryKey: ['onboarding', 'progress'],
@@ -257,6 +265,7 @@ const remove = () => {
         onSuccess: () => {
             deleteDialogOpen.value = false;
             toDelete.value = null;
+            refreshEnvelopeOptions();
             void queryClient.invalidateQueries({
                 queryKey: ['onboarding', 'progress'],
             });

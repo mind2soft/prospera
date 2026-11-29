@@ -13,7 +13,7 @@ use Illuminate\Support\Collection;
 
 /**
  * @phpstan-import-type WidgetConfig from DashboardOverview
- * @phpstan-import-type SelectionItem from WidgetSelection
+ * @phpstan-import-type SelectionItem from DashboardOverview
  */
 final class OverviewEnvelopes
 {

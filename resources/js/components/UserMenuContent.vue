@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Link, router } from '@inertiajs/vue3';
-import { computed } from 'vue';
+import { useQueryClient } from '@tanstack/vue-query';
+import { computed, ref } from 'vue';
 import Icon from '@/components/Icon.vue';
 import UserInfo from '@/components/UserInfo.vue';
 import {
@@ -15,6 +16,7 @@ import {
     DropdownMenuSubTrigger,
 } from '@/components/ui/dropdown-menu';
 import { useCurrentProfile } from '@/composables/useCurrentProfile';
+import { purgeOverviewCache } from '@/lib/dashboardOverviewCache';
 import { logout, privacy } from '@/routes';
 import { show as contact } from '@/routes/contact';
 import { edit } from '@/routes/profile';
@@ -25,11 +27,26 @@ type Props = {
     user: User;
 };
 
-const handleLogout = () => {
-    router.flushAll();
-};
+const props = defineProps<Props>();
+const client = useQueryClient();
+const signingOut = ref(false);
 
-defineProps<Props>();
+async function handleLogout() {
+    if (signingOut.value) return;
+    signingOut.value = true;
+    await client.cancelQueries({ queryKey: ['dashboard', props.user.id] });
+    await purgeOverviewCache(props.user.id);
+    router.flushAll();
+    router.post(
+        logout.url(),
+        {},
+        {
+            onFinish: () => {
+                signingOut.value = false;
+            },
+        },
+    );
+}
 
 const {
     profiles,
@@ -175,16 +192,13 @@ const menuProfiles = computed(() =>
         </DropdownMenuItem>
     </DropdownMenuGroup>
     <DropdownMenuSeparator />
-    <DropdownMenuItem :as-child="true">
-        <Link
-            class="block w-full cursor-pointer"
-            :href="logout()"
-            @click="handleLogout"
-            as="button"
-            data-test="logout-button"
-        >
-            <Icon name="logout" class="size-4" aria-hidden="true" />
-            {{ $t('layout.user.logOut') }}
-        </Link>
+    <DropdownMenuItem
+        :disabled="signingOut"
+        class="cursor-pointer"
+        data-test="logout-button"
+        @select="handleLogout"
+    >
+        <Icon name="logout" class="size-4" aria-hidden="true" />
+        {{ $t('layout.user.logOut') }}
     </DropdownMenuItem>
 </template>

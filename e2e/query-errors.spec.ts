@@ -46,16 +46,15 @@ async function failGets(
     return { count: () => count };
 }
 
-const WIDGETS = /\/api\/dashboard\/\d+\/widgets$/;
+const WIDGETS = /\/api\/dashboard\/\d+\/layout$/;
 const LEDGERS = /\/api\/ledgers\?/;
 const TRANSACTIONS = /\/api\/ledgers\/\d+\/transactions\?/;
 const BUDGETS = /\/api\/budgets\?/;
 const BUDGET_DETAIL = /\/api\/budgets\/\d+$/;
 
 test.beforeAll(() => {
-    // One budget, one ledger with transactions, and one saved widget.
+    // One budget and one ledger with transactions for the starter overview.
     execSync('npm run e2e:seed -- seed-dashboard.php', { cwd: '.' });
-    execSync('npm run e2e:seed -- seed-dashboard-xss.php', { cwd: '.' });
 });
 
 test('a failed dashboard load shows an error with retry and never saves over the layout', async ({
@@ -74,7 +73,7 @@ test('a failed dashboard load shows an error with retry and never saves over the
     await page.goto('/dashboard');
 
     await expect(
-        page.getByText('Your dashboard could not be loaded.'),
+        page.getByText(/Your dashboard could not be loaded/),
     ).toBeVisible({ timeout: 15_000 });
     // Idempotent reads are retried before giving up (1 + 2 retries).
     expect(widgets.count()).toBe(3);
@@ -88,7 +87,7 @@ test('a failed dashboard load shows an error with retry and never saves over the
     // Recovery: the retry loads the saved layout, untouched.
     await page.unroute(WIDGETS);
     await page.getByRole('button', { name: 'Retry' }).click();
-    await expect(page.locator('[data-widget-card]')).toHaveCount(1, {
+    await expect(page.locator('[data-widget-card]')).toHaveCount(5, {
         timeout: 15_000,
     });
     await expect(
@@ -104,7 +103,7 @@ test('client errors are not retried', async ({ page }) => {
     await page.goto('/dashboard');
 
     await expect(
-        page.getByText('Your dashboard could not be loaded.'),
+        page.getByText(/Your dashboard could not be loaded/),
     ).toBeVisible({ timeout: 15_000 });
     expect(widgets.count()).toBe(1);
 });

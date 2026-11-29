@@ -22,6 +22,7 @@ final class SaveDashboardOverviewRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'layout_id' => ['sometimes', 'integer', 'min:1'],
             'expected_revision' => ['required', 'integer', 'min:1'],
             'period' => ['required', Rule::enum(DashboardPeriod::class)],
             'widgets' => ['present', 'array', 'list', 'max:'.OverviewWidgetValidator::MAX_WIDGETS],

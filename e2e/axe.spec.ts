@@ -5,7 +5,7 @@ import { login, seed } from './support';
 /**
  * Automated WCAG 2.2 A/AA checks (axe-core) on the main screens, in both
  * themes. Complements the focused keyboard/flow specs (a11y.spec.ts,
- * ledger-a11y.spec.ts, dashboard-a11y.spec.ts, …): axe catches regressions
+ * ledger-a11y.spec.ts, dashboard.spec.ts, …): axe catches regressions
  * in names, roles, contrast and structure.
  */
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
@@ -59,33 +59,30 @@ for (const scheme of ['light', 'dark'] as const) {
             await expect(
                 page.getByRole('heading', { name: 'Dashboard', level: 1 }),
             ).toBeVisible();
-            await expectNoViolations(page, `${scheme} /dashboard`);
-
-            // With widgets (and their settings sheet open).
-            for (const name of ['Envelope spending', 'Radial']) {
-                const add = page.getByRole('button', { name: 'Add widget' });
-                if ((await add.count()) === 0) {
-                    await page
-                        .getByRole('button', { name: 'Add a widget' })
-                        .click();
-                } else {
-                    await add.click();
-                }
-                await page
-                    .getByRole('menuitem', { name })
-                    .click({ force: true });
-                await expect(page.getByRole('menu')).toBeHidden();
-            }
-            // (The dark run finds the light run's widgets too.)
-            await expect(page.locator('[data-widget-card]')).not.toHaveCount(0);
+            await expect(
+                page.getByRole('article', { name: 'Spending breakdown' }),
+            ).toBeVisible();
             await expectNoViolations(page, `${scheme} /dashboard widgets`);
+            await page.getByRole('button', { name: 'Add widget' }).click();
+            const catalog = page.getByRole('dialog');
+            await expect(catalog).toBeVisible();
+            // Measure the rendered colors, not their blend with the backdrop
+            // partway through the dialog's entrance fade.
+            await catalog.evaluate(async (dialog) => {
+                await Promise.allSettled(
+                    dialog
+                        .getAnimations()
+                        .map((animation) => animation.finished),
+                );
+            });
+            await expectNoViolations(page, `${scheme} widget catalog`);
             await page
-                .locator('[data-widget-card]')
-                .first()
-                .getByRole('button', { name: 'Widget settings' })
+                .getByRole('button', { name: /^Spending breakdown/ })
                 .click();
-            await expect(page.getByRole('dialog')).toBeVisible();
-            await expectNoViolations(page, `${scheme} widget settings`);
+            await expect(
+                page.getByRole('checkbox', { name: /published budget/i }),
+            ).toBeVisible();
+            await expectNoViolations(page, `${scheme} widget editor`);
         });
     });
 }

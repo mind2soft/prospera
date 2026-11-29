@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Services\Dashboard\DashboardPeriod;
 use App\Services\Dashboard\OverviewAggregator;
 use App\Services\Dashboard\OverviewLayouts;
+use App\Support\DashboardViewIdentity;
 use App\Support\ProfileCurrencyRevision;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -43,6 +44,7 @@ final readonly class DashboardOverviewController
                 $request->integer('expected_revision'),
                 DashboardPeriod::from($request->string('period')->toString()),
                 array_values($request->array('widgets')),
+                $request->has('layout_id') ? $request->integer('layout_id') : null,
             );
 
             return $this->json($this->layouts->serialize($layout, $user));
@@ -55,9 +57,14 @@ final readonly class DashboardOverviewController
 
         return ProfileCurrencyRevision::snapshot($request, $profile->id, function (FinancialProfile $locked) use ($request, $user): JsonResponse {
             $layout = $this->layouts->load($user, $locked);
-            $this->layouts->ensureRevision($layout, $request->integer('revision'), DashboardPeriod::from($request->string('period')->toString()));
+            $this->layouts->ensureRevision(
+                $layout,
+                $request->integer('revision'),
+                DashboardPeriod::from($request->string('period')->toString()),
+                $request->has('layout_id') ? $request->integer('layout_id') : null,
+            );
 
-            return $this->json($this->aggregator->data($layout, $locked, $user, $request->calendar()->today()));
+            return $this->json(['layout_id' => $layout->id] + $this->aggregator->data($layout, $locked, $user, $request->calendar()->today()));
         });
     }
 
@@ -73,6 +80,8 @@ final readonly class DashboardOverviewController
     {
         $user = $request->user();
         abort_unless($user instanceof User, 401);
+
+        DashboardViewIdentity::check($request, $user);
 
         return $user;
     }

@@ -118,17 +118,17 @@ test('profile conversion updates Budget, Ledger, Dashboard and future schedules 
     ).toContainText('(€37.77)');
 
     await page.goto('/dashboard');
-    await page.getByRole('button', { name: 'Add a widget' }).click();
-    await page
-        .getByRole('menuitem', { name: 'Envelope spending' })
-        .click({ force: true });
-    const widget = page.locator('[data-widget-card]');
-    await widget.getByRole('button', { name: 'Widget settings' }).click();
-    await page.getByRole('combobox', { name: 'Add envelope' }).click();
-    await page.getByRole('option', { name: 'Rent' }).click();
-    await page.getByRole('button', { name: 'Done' }).click();
+    const widget = page.getByRole('article', { name: 'Spending breakdown' });
+    await widget.getByRole('button', { name: 'Widget actions' }).click();
+    await page.getByRole('menuitem', { name: 'Edit widget' }).click();
+    const widgetEditor = page.getByRole('dialog', { name: 'Edit widget' });
+    await widgetEditor
+        .getByRole('checkbox', { name: /Show published budget/ })
+        .click();
+    await widgetEditor.getByRole('button', { name: 'Save changes' }).click();
+    await expect(widgetEditor).toBeHidden();
     await expect(widget.getByText('€37.77', { exact: true })).toBeVisible();
-    await expect(widget.getByText('/ €1,079.00')).toBeVisible();
+    await expect(widget.getByText('€1,079.00')).toBeVisible();
 });
 
 test('an owner creates, edits and deletes a schedule; the open ledger follows', async ({

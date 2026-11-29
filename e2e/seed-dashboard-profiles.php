@@ -1,7 +1,7 @@
 <?php
 
 /**
- * Playwright seed for e2e/dashboard-autosave.spec.ts: the playwright user is
+ * Playwright seed for the dashboard profile flow: the playwright user is
  * a member of two profiles — their own "Default profile" and a shared
  * "Family" profile — with two titled widgets on each profile's dashboard.
  *
@@ -10,9 +10,11 @@
  * npm run e2e:seed -- seed-dashboard-profiles.php
  */
 
-use App\Models\DashboardWidget;
+use App\Models\DashboardOverview;
 use App\Models\FinancialProfile;
+use App\Models\Ledger;
 use App\Models\User;
+use Illuminate\Support\Str;
 
 require __DIR__.'/seed-reset.php';
 
@@ -36,26 +38,31 @@ $family = FinancialProfile::create(['name' => 'Family']);
 $family->members()->attach($partner->id, ['is_owner' => true]);
 $family->members()->attach($user->id, ['is_owner' => false]);
 
+$groceries = $user->envelopes()->create(['name' => 'Groceries', 'type' => 'expense']);
+$today = now()->toDateString();
+$ledger = Ledger::create(['profile_id' => $family->id, 'name' => 'Family ledger', 'start_date' => $today, 'end_date' => $today, 'starting_balance' => 0]);
+$ledger->transactions()->create(['user_id' => $user->id, 'envelope_id' => $groceries->id, 'amount' => -64.26, 'event_at' => $today]);
+
 $widgets = [
     [$default, ['Home spending', 'Home trend']],
     [$family, ['Family spending', 'Family trend']],
 ];
 
 foreach ($widgets as [$profile, $titles]) {
-    foreach ($titles as $order => $title) {
-        DashboardWidget::create([
-            'user_id' => $user->id,
-            'financial_profile_id' => $profile->id,
-            'type' => DashboardWidget::TYPE_ENVELOPE_SPENDING,
-            'title' => $title,
-            'view_type' => 'single',
+    DashboardOverview::forceCreate([
+        'user_id' => $user->id,
+        'financial_profile_id' => $profile->id,
+        'period' => $profile->id === $default->id ? '1m' : '6m',
+        'widgets' => array_map(fn ($title) => [
+            'id' => (string) Str::uuid(),
+            'type' => 'spending_breakdown',
+            'view_type' => 'bar',
             'column_width' => 2,
-            'period_type' => DashboardWidget::PERIOD_MONTHS,
-            'period_range' => 1,
-            'selection' => [],
-            'sort_order' => $order,
-        ]);
-    }
+            'title' => $title,
+            'budget_overlay' => false,
+            'selection' => $title === 'Family spending' ? [['kind' => 'envelope', 'envelope_id' => $groceries->id]] : [],
+        ], $titles),
+    ]);
 }
 
 echo 'seeded default_profile='.$default->id.' family_profile='.$family->id.PHP_EOL;

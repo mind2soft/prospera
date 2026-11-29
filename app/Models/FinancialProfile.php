@@ -478,10 +478,6 @@ class FinancialProfile extends Model
 
             // The member's dashboard layout for this profile is per-member
             // configuration: it goes with the membership.
-            DashboardWidget::query()
-                ->where('user_id', $member->id)
-                ->where('financial_profile_id', $this->id)
-                ->delete();
             DashboardOverview::forUserAndProfile($member->id, $this->id)->delete();
 
             $this->members()->detach($member);
