@@ -14,7 +14,16 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+# Keep the lock through the server lifetime: port availability alone does
+# not serialize builds/migrations before the port is bound.
+exec 9< .
+if ! flock -n 9; then
+    echo 'Another E2E server is starting or running in this workspace.' >&2
+    exit 1
+fi
 source e2e/guard-e2e-env.sh
+php e2e/assert-isolated-runtime.php --env=e2e
+export APP_ENV=e2e DB_DATABASE="$(pwd -P)/$E2E_DATABASE"
 
 # fsockopen succeeds (exit 1) when the port is already taken.
 if ! php -r 'exit((int) (bool) @fsockopen("127.0.0.1", 8000, $errno, $errstr, 0.2));'; then
@@ -35,4 +44,4 @@ npm run build
 rm -f database/e2e.sqlite database/e2e.sqlite-journal
 
 php artisan migrate:fresh --env=e2e --force
-exec php artisan serve --env=e2e --no-reload
+exec php artisan serve --env=e2e --no-reload --host=127.0.0.1 --port=8000 --tries=1

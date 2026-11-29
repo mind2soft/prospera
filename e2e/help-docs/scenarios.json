@@ -1,0 +1,28 @@
+{
+    "clock": "2026-05-24T12:00:00Z",
+    "domain": "help-docs.example.test",
+    "names": {
+        "en": {
+            "Paycheck": "Paycheck",
+            "Groceries": "Groceries",
+            "Gas": "Gas",
+            "Restaurants": "Restaurants",
+            "Utilities": "Utilities"
+        },
+        "fr": {
+            "Paycheck": "Salaire",
+            "Groceries": "Épicerie",
+            "Gas": "Essence",
+            "Restaurants": "Restaurants",
+            "Utilities": "Services publics"
+        }
+    },
+    "keys": [
+        "empty-profile",
+        "envelopes-no-ledger",
+        "ledger-no-budget",
+        "budget-draft",
+        "budget-published",
+        "shared-restricted-member"
+    ]
+}

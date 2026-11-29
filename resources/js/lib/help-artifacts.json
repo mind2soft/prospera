@@ -1,0 +1,546 @@
+[
+    {
+        "key": "envelopeEmpty",
+        "id": "envelopes_empty-profile_01-list.en",
+        "scenario": "empty-profile",
+        "route": "/envelopes",
+        "step": "Empty envelope list",
+        "topic": "envelopes",
+        "section": "before",
+        "locale": "en",
+        "viewport": {
+            "width": 1440,
+            "height": 900
+        },
+        "account": "en-empty-profile@help-docs.example.test",
+        "source": {
+            "file": "envelopes_empty-profile_01-list.en.png",
+            "sha256": "22a291d3e5375f61c8f59cff4368436d2fdbfe59689125e82a09be9e08dac00c",
+            "width": 1440,
+            "height": 900
+        },
+        "crop": {
+            "file": "envelopes_empty-profile_01-list.en.crop.png",
+            "sha256": "a10b326876ed4a9a3451a41d9f83cc9d93e89bf5c19e3e3e0914b8b509e5a57c",
+            "source": "envelopes_empty-profile_01-list.en.png",
+            "purpose": "Empty envelope list",
+            "rect": {
+                "x": 517,
+                "y": 275,
+                "width": 878,
+                "height": 416
+            }
+        },
+        "copySha256": "788dbbc8d034137be1a4b2446aee6214be98653c61eddc11c675d60acd46f336"
+    },
+    {
+        "key": "envelopeEmpty",
+        "id": "envelopes_empty-profile_01-list.fr",
+        "scenario": "empty-profile",
+        "route": "/envelopes",
+        "step": "Empty envelope list",
+        "topic": "envelopes",
+        "section": "before",
+        "locale": "fr",
+        "viewport": {
+            "width": 1440,
+            "height": 900
+        },
+        "account": "fr-empty-profile@help-docs.example.test",
+        "source": {
+            "file": "envelopes_empty-profile_01-list.fr.png",
+            "sha256": "03f5409d78a4d6f3467547a984e6fdc223762f1cfa97e779403c7a892da24ee6",
+            "width": 1440,
+            "height": 900
+        },
+        "crop": {
+            "file": "envelopes_empty-profile_01-list.fr.crop.png",
+            "sha256": "6ec874c1bfa10096e95bdcedc5d0ca428dfe7ac6f660fd60e4ad0718493934ce",
+            "source": "envelopes_empty-profile_01-list.fr.png",
+            "purpose": "Empty envelope list",
+            "rect": {
+                "x": 517,
+                "y": 275,
+                "width": 878,
+                "height": 416
+            }
+        },
+        "copySha256": "a8f6ea10865f459d57834662854d71cd8b28d4ed6cf6d5a08e6f29f2a4f67173"
+    },
+    {
+        "key": "envelopeForm",
+        "id": "envelopes_empty-profile_02-create-form.en",
+        "scenario": "empty-profile",
+        "route": "/envelopes",
+        "step": "Create an income envelope",
+        "topic": "envelopes",
+        "section": "steps",
+        "locale": "en",
+        "viewport": {
+            "width": 1440,
+            "height": 900
+        },
+        "account": "en-empty-profile@help-docs.example.test",
+        "source": {
+            "file": "envelopes_empty-profile_02-create-form.en.png",
+            "sha256": "029044f67f367578361b6821215da6543b13b8a40ec50d5bdbdaf58f3245ca24",
+            "width": 1440,
+            "height": 900
+        },
+        "crop": {
+            "file": "envelopes_empty-profile_02-create-form.en.crop.png",
+            "sha256": "233b4c845a0a6ce99cea04e1182eb107ccba61079611afc0bcb63fd1bf355dc6",
+            "source": "envelopes_empty-profile_02-create-form.en.png",
+            "purpose": "Create an income envelope",
+            "rect": {
+                "x": 484,
+                "y": 240,
+                "width": 472,
+                "height": 420
+            }
+        },
+        "copySha256": "e6c89e6d4b716f781903f7be798802c0aa75fc9ce91cc021d121d0a82043de56"
+    },
+    {
+        "key": "envelopeForm",
+        "id": "envelopes_empty-profile_02-create-form.fr",
+        "scenario": "empty-profile",
+        "route": "/envelopes",
+        "step": "Create an income envelope",
+        "topic": "envelopes",
+        "section": "steps",
+        "locale": "fr",
+        "viewport": {
+            "width": 1440,
+            "height": 900
+        },
+        "account": "fr-empty-profile@help-docs.example.test",
+        "source": {
+            "file": "envelopes_empty-profile_02-create-form.fr.png",
+            "sha256": "367f396c129ea4243e26c010f9f3f15e1e4e405e7f6728ab08dde45e29e27365",
+            "width": 1440,
+            "height": 900
+        },
+        "crop": {
+            "file": "envelopes_empty-profile_02-create-form.fr.crop.png",
+            "sha256": "764fdbdccae181f4993d2defb575e81051fa997e951f756a697febed6362c03b",
+            "source": "envelopes_empty-profile_02-create-form.fr.png",
+            "purpose": "Create an income envelope",
+            "rect": {
+                "x": 484,
+                "y": 240,
+                "width": 472,
+                "height": 420
+            }
+        },
+        "copySha256": "aac32919d3a2c457b9c4633bcfce421fe7548f2933aab8a192e75c7a7182bdd5"
+    },
+    {
+        "key": "ledgerForm",
+        "id": "ledgers_envelopes-no-ledger_01-create-form.en",
+        "scenario": "envelopes-no-ledger",
+        "route": "/ledger",
+        "step": "Fill the first ledger form",
+        "topic": "ledgers",
+        "section": "steps",
+        "locale": "en",
+        "viewport": {
+            "width": 1440,
+            "height": 900
+        },
+        "account": "en-envelopes-no-ledger@help-docs.example.test",
+        "source": {
+            "file": "ledgers_envelopes-no-ledger_01-create-form.en.png",
+            "sha256": "df436b2215d495dad124fc9e35b23d32f7aeac015ec008277aef6fce65c09d32",
+            "width": 1440,
+            "height": 900
+        },
+        "crop": {
+            "file": "ledgers_envelopes-no-ledger_01-create-form.en.crop.png",
+            "sha256": "cf5b57190e54339d7b7df1b0de7ce2ba0513cac79f11c894d360fe2f197d1357",
+            "source": "ledgers_envelopes-no-ledger_01-create-form.en.png",
+            "purpose": "Fill the first ledger form",
+            "rect": {
+                "x": 484,
+                "y": 168,
+                "width": 472,
+                "height": 564
+            }
+        },
+        "copySha256": "ac22bebd97e0fe53d04cc2b24f574c573ead90ca8db6c751a018a426bcb4d865"
+    },
+    {
+        "key": "ledgerForm",
+        "id": "ledgers_envelopes-no-ledger_01-create-form.fr",
+        "scenario": "envelopes-no-ledger",
+        "route": "/ledger",
+        "step": "Fill the first ledger form",
+        "topic": "ledgers",
+        "section": "steps",
+        "locale": "fr",
+        "viewport": {
+            "width": 1440,
+            "height": 900
+        },
+        "account": "fr-envelopes-no-ledger@help-docs.example.test",
+        "source": {
+            "file": "ledgers_envelopes-no-ledger_01-create-form.fr.png",
+            "sha256": "d55ea79ca6803a145aa2c54ae9932ba707b9c2f743fdf0ab262b30d6342093f9",
+            "width": 1440,
+            "height": 900
+        },
+        "crop": {
+            "file": "ledgers_envelopes-no-ledger_01-create-form.fr.crop.png",
+            "sha256": "64b2e87b95562a762f7d88ec21f2e3af6adb90075dcf2437d3e146b5be5ad920",
+            "source": "ledgers_envelopes-no-ledger_01-create-form.fr.png",
+            "purpose": "Fill the first ledger form",
+            "rect": {
+                "x": 484,
+                "y": 168,
+                "width": 472,
+                "height": 564
+            }
+        },
+        "copySha256": "e9be3083e2d2bb72cd6eeedf8f88bc280ce130589cda42b90dd9b424d27674b3"
+    },
+    {
+        "key": "transactionForm",
+        "id": "transactions_ledger-no-budget_01-entry-form.en",
+        "scenario": "ledger-no-budget",
+        "route": "/ledger",
+        "step": "Fill the transaction form",
+        "topic": "transactions",
+        "section": "steps",
+        "locale": "en",
+        "viewport": {
+            "width": 1440,
+            "height": 900
+        },
+        "account": "en-ledger-no-budget@help-docs.example.test",
+        "source": {
+            "file": "transactions_ledger-no-budget_01-entry-form.en.png",
+            "sha256": "ff572b9bedd3b093f230837052153533948cde624c6fcdc5182ff50ece207287",
+            "width": 1440,
+            "height": 1189
+        },
+        "crop": {
+            "file": "transactions_ledger-no-budget_01-entry-form.en.crop.png",
+            "sha256": "1cdfd8af692750dc8632fbf3ba1ff105b5eabff89c5435e1862c401f2ed5bd9f",
+            "source": "transactions_ledger-no-budget_01-entry-form.en.png",
+            "purpose": "Fill the transaction form",
+            "rect": {
+                "x": 260,
+                "y": 433,
+                "width": 1168,
+                "height": 321
+            }
+        },
+        "copySha256": "b8318ba404ad8d2bb434584e7fe8727c9977320904aa7919fd8ed353dba16249"
+    },
+    {
+        "key": "transactionForm",
+        "id": "transactions_ledger-no-budget_01-entry-form.fr",
+        "scenario": "ledger-no-budget",
+        "route": "/ledger",
+        "step": "Fill the transaction form",
+        "topic": "transactions",
+        "section": "steps",
+        "locale": "fr",
+        "viewport": {
+            "width": 1440,
+            "height": 900
+        },
+        "account": "fr-ledger-no-budget@help-docs.example.test",
+        "source": {
+            "file": "transactions_ledger-no-budget_01-entry-form.fr.png",
+            "sha256": "e0b88a974a72a8b01c9ab0357a3a77681379fda6df2f7eaafebbb01b643ea747",
+            "width": 1440,
+            "height": 1189
+        },
+        "crop": {
+            "file": "transactions_ledger-no-budget_01-entry-form.fr.crop.png",
+            "sha256": "51c401880f76e32b02709c2db7956efdf499805436c4ccc872b274a0355c4c6f",
+            "source": "transactions_ledger-no-budget_01-entry-form.fr.png",
+            "purpose": "Fill the transaction form",
+            "rect": {
+                "x": 260,
+                "y": 433,
+                "width": 1168,
+                "height": 321
+            }
+        },
+        "copySha256": "0a1c7d0f457867be3bffa0f100cf0c1e867315f61154f213a951880d54a739e0"
+    },
+    {
+        "key": "transactionSaved",
+        "id": "transactions_ledger-no-budget_02-entry-saved.en",
+        "scenario": "ledger-no-budget",
+        "route": "/ledger",
+        "step": "Find the saved grocery entry",
+        "topic": "transactions",
+        "section": "result",
+        "locale": "en",
+        "viewport": {
+            "width": 1440,
+            "height": 900
+        },
+        "account": "en-ledger-no-budget@help-docs.example.test",
+        "source": {
+            "file": "transactions_ledger-no-budget_02-entry-saved.en.png",
+            "sha256": "d914a8393e5ddf7815e2fbbf3b9fc2a7eb3acc05f11b15f91c24805892bfebcd",
+            "width": 1440,
+            "height": 1242
+        },
+        "crop": {
+            "file": "transactions_ledger-no-budget_02-entry-saved.en.crop.png",
+            "sha256": "d694f02d02f36bb2cf7ef67c8485e3113eb261d75af2c602bca02e54d9cabdcf",
+            "source": "transactions_ledger-no-budget_02-entry-saved.en.png",
+            "purpose": "Find the saved grocery entry",
+            "rect": {
+                "x": 260,
+                "y": 768,
+                "width": 1167,
+                "height": 461
+            }
+        },
+        "copySha256": "da085394d6b37ec820178ab62ef9bda83d3ff4ac3d546dfdd733f15cae6c8147"
+    },
+    {
+        "key": "transactionSaved",
+        "id": "transactions_ledger-no-budget_02-entry-saved.fr",
+        "scenario": "ledger-no-budget",
+        "route": "/ledger",
+        "step": "Find the saved grocery entry",
+        "topic": "transactions",
+        "section": "result",
+        "locale": "fr",
+        "viewport": {
+            "width": 1440,
+            "height": 900
+        },
+        "account": "fr-ledger-no-budget@help-docs.example.test",
+        "source": {
+            "file": "transactions_ledger-no-budget_02-entry-saved.fr.png",
+            "sha256": "eb9f3d54e3410a127ada794ad98b8e6b3d96737a84803b66d1cb964eb92573c0",
+            "width": 1440,
+            "height": 1242
+        },
+        "crop": {
+            "file": "transactions_ledger-no-budget_02-entry-saved.fr.crop.png",
+            "sha256": "cd1c6f3191e832d07f54224e0fc4c4818412ba84a69c14006d02e5ac1501324a",
+            "source": "transactions_ledger-no-budget_02-entry-saved.fr.png",
+            "purpose": "Find the saved grocery entry",
+            "rect": {
+                "x": 260,
+                "y": 768,
+                "width": 1167,
+                "height": 461
+            }
+        },
+        "copySha256": "e70232af003f127029aec91eda3ab6419e88948fa3a82a39548c2df00a710c7a"
+    },
+    {
+        "key": "budgetDraft",
+        "id": "budgets_budget-draft_01-review.en",
+        "scenario": "budget-draft",
+        "route": "/budget",
+        "step": "Review editable planned amounts",
+        "topic": "budgets",
+        "section": "steps",
+        "locale": "en",
+        "viewport": {
+            "width": 1440,
+            "height": 900
+        },
+        "account": "en-budget-draft@help-docs.example.test",
+        "source": {
+            "file": "budgets_budget-draft_01-review.en.png",
+            "sha256": "78fea6b1c4f83cb4baf2775b225e54b8acfd6bab44be3cf880af857278783207",
+            "width": 1440,
+            "height": 900
+        },
+        "crop": {
+            "file": "budgets_budget-draft_01-review.en.crop.png",
+            "sha256": "cbeb5777660677cf5a03bb0e1579722d39b9b66a74ce494a22ce032a281699d0",
+            "source": "budgets_budget-draft_01-review.en.png",
+            "purpose": "Review editable planned amounts",
+            "rect": {
+                "x": 260,
+                "y": 414,
+                "width": 1168,
+                "height": 435
+            }
+        },
+        "copySha256": "57fdf94921fe75ebac97fc5b9d998631c69dae0e0d9500cb01ed8134d396c883"
+    },
+    {
+        "key": "budgetDraft",
+        "id": "budgets_budget-draft_01-review.fr",
+        "scenario": "budget-draft",
+        "route": "/budget",
+        "step": "Review editable planned amounts",
+        "topic": "budgets",
+        "section": "steps",
+        "locale": "fr",
+        "viewport": {
+            "width": 1440,
+            "height": 900
+        },
+        "account": "fr-budget-draft@help-docs.example.test",
+        "source": {
+            "file": "budgets_budget-draft_01-review.fr.png",
+            "sha256": "8232664a9ff2402f402781f77e4187d8a27cc620125baf052390f524ea51711b",
+            "width": 1440,
+            "height": 900
+        },
+        "crop": {
+            "file": "budgets_budget-draft_01-review.fr.crop.png",
+            "sha256": "9206bdef93678064091a3860222ec11fbf17bd64b5640d7773c5cf06133538ee",
+            "source": "budgets_budget-draft_01-review.fr.png",
+            "purpose": "Review editable planned amounts",
+            "rect": {
+                "x": 260,
+                "y": 414,
+                "width": 1168,
+                "height": 435
+            }
+        },
+        "copySha256": "2b25196d979d2f05e799c3c88805b850cc31442ed0d4828e11a9fd7ef518a108"
+    },
+    {
+        "key": "budgetPublished",
+        "id": "budgets_budget-published_02-under-at-over.en",
+        "scenario": "budget-published",
+        "route": "/ledger",
+        "step": "Compare actuals with published allocations",
+        "topic": "budgets",
+        "section": "result",
+        "locale": "en",
+        "viewport": {
+            "width": 1440,
+            "height": 900
+        },
+        "account": "en-budget-published@help-docs.example.test",
+        "source": {
+            "file": "budgets_budget-published_02-under-at-over.en.png",
+            "sha256": "454bac2168852715ddf43aff0ec3cf5fdf148e15c12d5e47d0b1bafab2ffc86e",
+            "width": 1440,
+            "height": 1090
+        },
+        "crop": {
+            "file": "budgets_budget-published_02-under-at-over.en.crop.png",
+            "sha256": "ffa5929af8fceea2b7236dadb082d7457c9445d19e183bf5010a98b1dfb7c692",
+            "source": "budgets_budget-published_02-under-at-over.en.png",
+            "purpose": "Compare actuals with published allocations",
+            "rect": {
+                "x": 260,
+                "y": 563,
+                "width": 1167,
+                "height": 514
+            }
+        },
+        "copySha256": "63938536758726f5ab7a3cd6a91635bb053d0f3c3811e0413f01a250e5f93052"
+    },
+    {
+        "key": "budgetPublished",
+        "id": "budgets_budget-published_02-under-at-over.fr",
+        "scenario": "budget-published",
+        "route": "/ledger",
+        "step": "Compare actuals with published allocations",
+        "topic": "budgets",
+        "section": "result",
+        "locale": "fr",
+        "viewport": {
+            "width": 1440,
+            "height": 900
+        },
+        "account": "fr-budget-published@help-docs.example.test",
+        "source": {
+            "file": "budgets_budget-published_02-under-at-over.fr.png",
+            "sha256": "1f842460ef9d64a68723fcec56935ba2598127b332f79394ce6518589551a7d1",
+            "width": 1440,
+            "height": 1090
+        },
+        "crop": {
+            "file": "budgets_budget-published_02-under-at-over.fr.crop.png",
+            "sha256": "e8112902e8c610c9a2d55fce28b5c6f1c3b51cb992c18679b1d8add86d142074",
+            "source": "budgets_budget-published_02-under-at-over.fr.png",
+            "purpose": "Compare actuals with published allocations",
+            "rect": {
+                "x": 260,
+                "y": 563,
+                "width": 1167,
+                "height": 514
+            }
+        },
+        "copySha256": "17ee03d3021be9bccfba0dfacd658e3d3f0a38e74f7b6c083ac27e469f303c92"
+    },
+    {
+        "key": "sharedMasked",
+        "id": "shared_shared-restricted-member_01-masked-view.en",
+        "scenario": "shared-restricted-member",
+        "route": "/ledger",
+        "step": "Recognize a restricted amount",
+        "topic": "transactions",
+        "section": "recovery",
+        "locale": "en",
+        "viewport": {
+            "width": 1440,
+            "height": 900
+        },
+        "account": "en-shared-restricted-member@help-docs.example.test",
+        "source": {
+            "file": "shared_shared-restricted-member_01-masked-view.en.png",
+            "sha256": "2a0d32a23b2ca9e3c61a1579a7fefa247688790acf7bb6fb47d7b652d85297c9",
+            "width": 1440,
+            "height": 900
+        },
+        "crop": {
+            "file": "shared_shared-restricted-member_01-masked-view.en.crop.png",
+            "sha256": "d49c137af84a10529191385d4358807e44e284b5faea0bc9867762f2edc7725e",
+            "source": "shared_shared-restricted-member_01-masked-view.en.png",
+            "purpose": "Recognize a restricted amount",
+            "rect": {
+                "x": 260,
+                "y": 360,
+                "width": 1167,
+                "height": 221
+            }
+        },
+        "copySha256": "5801a3cf3582970cf3a8d80c62caf2787b9767adc3cc60f878a0f82ef81a7386"
+    },
+    {
+        "key": "sharedMasked",
+        "id": "shared_shared-restricted-member_01-masked-view.fr",
+        "scenario": "shared-restricted-member",
+        "route": "/ledger",
+        "step": "Recognize a restricted amount",
+        "topic": "transactions",
+        "section": "recovery",
+        "locale": "fr",
+        "viewport": {
+            "width": 1440,
+            "height": 900
+        },
+        "account": "fr-shared-restricted-member@help-docs.example.test",
+        "source": {
+            "file": "shared_shared-restricted-member_01-masked-view.fr.png",
+            "sha256": "a67196071575aa9833d16448fc00049b1c364d2d7b38f7edb0c466903815e991",
+            "width": 1440,
+            "height": 900
+        },
+        "crop": {
+            "file": "shared_shared-restricted-member_01-masked-view.fr.crop.png",
+            "sha256": "aebc7f2ef3774b9a6f10fef97c7f1a9ac0b30a02889f84058eba4d1020648c87",
+            "source": "shared_shared-restricted-member_01-masked-view.fr.png",
+            "purpose": "Recognize a restricted amount",
+            "rect": {
+                "x": 260,
+                "y": 360,
+                "width": 1167,
+                "height": 221
+            }
+        },
+        "copySha256": "cbd82de752d551577cf9812c60ad830fabeca481481413d3ae811ed93f91fb2c"
+    }
+]

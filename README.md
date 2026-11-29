@@ -118,6 +118,7 @@ npm run check:fix        # fix frontend formatting + lint issues
 npm run types:check      # vue-tsc
 npm run test             # JS unit tests (Vitest) — no browser or dev server
 npm run e2e              # Playwright end-to-end tests
+npm run help:validate    # Validate the reviewed bilingual tutorial figures
 npm run build            # production build
 ```
 

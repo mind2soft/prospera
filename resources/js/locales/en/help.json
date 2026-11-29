@@ -6,6 +6,8 @@
             "before": "Before you start",
             "result": "What happens next",
             "recovery": "If something doesn’t look right",
+            "openScreenshot": "Open full-size image",
+            "openScreenshotFor": "Open full-size image: {description}",
             "yourChallenge": "Next action",
             "previous": "Previous",
             "next": "Next",
@@ -23,6 +25,40 @@
             "dayOf": "Day {day} of {total}",
             "unlocksAfter": "Unlocks after step {step}",
             "progressLabel": "Your progress:"
+        },
+        "figures": {
+            "envelopeEmpty": {
+                "alt": "An empty Envelopes page with a Create envelope button.",
+                "caption": "Example · On a new account, start with Create envelope."
+            },
+            "envelopeForm": {
+                "alt": "The New envelope dialog with Paycheck entered as the name and Revenue selected.",
+                "caption": "Example · Choose Revenue for Paycheck. For the spending envelopes, choose Expense instead."
+            },
+            "ledgerForm": {
+                "alt": "The new ledger form with January and December 2026 as the boundaries, a starting balance of 1200, and Cash selected.",
+                "caption": "Example · The ledger covers January through December 2026 and opens with 1,200 CAD in cash."
+            },
+            "transactionForm": {
+                "alt": "The New transaction form with Groceries selected, a positive CAD amount of 86.45, and May 5, 2026 as the event date.",
+                "caption": "Example · Enter the purchase as a positive amount. The expense envelope determines its direction."
+            },
+            "transactionSaved": {
+                "alt": "The transactions table shows the May 5 Groceries purchase as an expense of 86.45 CAD and a dash under Remaining.",
+                "caption": "Example · After saving, find the purchase in the month of its event date. There’s no published allocation in this example."
+            },
+            "budgetDraft": {
+                "alt": "The editable budget assignments table shows planned amounts of 500 for Groceries, 200 for Gas, and 150 for Restaurants, in CAD.",
+                "caption": "Example · Edit the draft’s planned amounts here. This table doesn’t show actual spending."
+            },
+            "budgetPublished": {
+                "alt": "Ledger rows show 70 CAD remaining for Groceries, 20 for Gas, zero for Utilities, and 40 over plan for Restaurants.",
+                "caption": "Example · The May rows show the same monthly remainder for each envelope. Utilities is exactly on plan; Restaurants is over."
+            },
+            "sharedMasked": {
+                "alt": "A shared ledger shows a dash in the Restaurants amount cell while the permitted Groceries amount is visible.",
+                "caption": "Example · This member can view the ledger but not the Restaurants amount. The dash does not mean zero."
+            }
         },
         "envelopes": {
             "name": "Envelopes",

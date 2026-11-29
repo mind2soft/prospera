@@ -15,6 +15,9 @@
         "types:check": "node ./scripts/vue-tsc-compat.cjs --noEmit",
         "e2e": "playwright test",
         "e2e:seed": "bash e2e/seed.sh",
+        "help:capture": "bash e2e/help-docs/capture.sh",
+        "help:approve": "node scripts/help-docs.mjs approve",
+        "help:validate": "node scripts/help-docs.mjs validate",
         "test": "vitest run"
     },
     "dependencies": {
@@ -52,6 +55,7 @@
         "@vitejs/plugin-vue": "^6.0.0",
         "happy-dom": "^21.0.4",
         "laravel-vite-plugin": "^3.0.0",
+        "pngjs": "^7.0.0",
         "typescript": "^7.0.2",
         "typescript-classic": "npm:@typescript/typescript6@^6.0.2",
         "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8000",

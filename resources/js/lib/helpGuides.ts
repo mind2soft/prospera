@@ -94,5 +94,6 @@ export const EXAMPLES = {
         { key: 'groceries', planned: 500, spent: 430 },
         { key: 'gas', planned: 200, spent: 180 },
         { key: 'restaurants', planned: 150, spent: 190 },
+        { key: 'utilities', planned: 75, spent: 75 },
     ],
 } as const;

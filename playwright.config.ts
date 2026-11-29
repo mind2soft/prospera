@@ -17,6 +17,7 @@ import { defineConfig } from '@playwright/test';
 
 export default defineConfig({
     testDir: './e2e',
+    testIgnore: '**/help-docs/**',
     timeout: 60_000,
     // Every spec's beforeAll reseeds the one shared e2e database
     // (e2e/seed*.php), so parallel workers would destroy each other's fixture
@@ -36,5 +37,6 @@ export default defineConfig({
         screenshot: 'only-on-failure',
         viewport: { width: 1440, height: 900 },
     },
-    outputDir: './e2e/.out',
+    // Keep the Playwright cleanup from deleting the last documentation run.
+    outputDir: './e2e/.out/playwright',
 });

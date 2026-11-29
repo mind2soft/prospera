@@ -9,6 +9,8 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source e2e/guard-e2e-env.sh
+php e2e/assert-isolated-runtime.php --env=e2e
+export APP_ENV=e2e DB_DATABASE="$(pwd -P)/$E2E_DATABASE"
 
 # Tinker exits 0 even when the seed script throws, so the "seeded …" line
 # every seed script ends with is the real success signal: a seed aborted

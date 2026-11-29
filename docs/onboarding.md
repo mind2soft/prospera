@@ -103,14 +103,15 @@ The examples use a fictional CAD profile. The dates and amounts in
 `resources/js/lib/helpGuides.ts` are fixed; the active locale changes their
 formatting, not the currency or the dates. The transaction examples are part
 of the same sample month as the budget comparison, not the full transaction
-history. These examples are instructional, not account data or screenshots.
+history. The figures are screenshots of separate synthetic E2E profiles, never
+the reader’s account. The instructions and examples also work without images.
 
 When updating a guide, change both catalogs together. Check step labels against
 the product UI and check rules against [envelopes](envelope.md),
 [ledgers](ledger.md), or [budgets](budget.md), as appropriate. Run
 `npm run e2e -- help.spec.ts onboarding.spec.ts` to check the guides and live
-setup navigation. Issue [#128](https://github.com/mind2soft/prospera/issues/128)
-tracks the remaining screenshot capture and publishing workflow.
+setup navigation. See [Maintaining tutorials and screenshots](help-authoring.md)
+for the fixture matrix, capture and review commands, and release checklist.
 
 ## Deep links
 
