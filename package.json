@@ -58,7 +58,7 @@
         "pngjs": "^7.0.0",
         "typescript": "^7.0.2",
         "typescript-classic": "npm:@typescript/typescript6@^6.0.2",
-        "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8000",
+        "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001",
         "vite-plus": "1.8.0",
         "vitest": "^5.1.2",
         "vue-tsc": "^3.3.14"
@@ -73,7 +73,7 @@
         "lightningcss-win32-x64-msvc": "^1.29.1"
     },
     "overrides": {
-        "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8000",
+        "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001",
         "stylus": "^0.64.0",
         "glob": "^14.0.6"
     }
