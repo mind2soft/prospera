@@ -12,7 +12,7 @@ import { computed } from 'vue';
 import AppLogoIcon from '@/components/AppLogoIcon.vue';
 import GithubIcon from '@/components/GithubIcon.vue';
 import { useLocale } from '@/composables/useLocale';
-import { dashboard, login, privacy, register } from '@/routes';
+import { dashboard, login, privacy, register, tiers } from '@/routes';
 import { show as contact } from '@/routes/contact';
 
 const page = usePage();
@@ -128,6 +128,13 @@ const features = [
                     >
                         <GithubIcon class="size-5" />
                     </a>
+                    <Link
+                        :href="tiers()"
+                        class="inline-flex h-9 items-center rounded-full px-4 font-medium text-muted-foreground transition hover:text-foreground"
+                        data-test="tiers-link"
+                    >
+                        {{ $t('tiers.link') }}
+                    </Link>
                     <Link
                         v-if="isSignedIn"
                         :href="dashboard()"
@@ -446,6 +453,14 @@ const features = [
                         data-test="privacy-link"
                         >{{
                             $t('privacy.link')
+                        }}</Link
+                    >
+                    <Link
+                        :href="tiers()"
+                        class="transition hover:text-foreground"
+                        data-test="tiers-footer-link"
+                        >{{
+                            $t('tiers.link')
                         }}</Link
                     >
                     <a

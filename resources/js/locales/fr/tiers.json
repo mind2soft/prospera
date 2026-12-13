@@ -1,0 +1,14 @@
+{
+    "tiers": {
+        "link": "Niveaux",
+        "title": "Niveaux",
+        "lastUpdated": "Dernière mise à jour {date}",
+        "tableCaption": "Fonctionnalités incluses dans chaque niveau de Prospera",
+        "featureHeading": "Fonctionnalité",
+        "included": "Inclus",
+        "notIncluded": "Non inclus",
+        "ctaTitle": "Obtenir le niveau ouvert",
+        "ctaBody": "L'accès au niveau ouvert est accordé par les mainteneurs — il n'y a pas encore de prix public. Écrivez-nous et dites-nous ce que vous souhaitez construire; nous vous mettrons en place.",
+        "cta": "Nous contacter"
+    }
+}

@@ -25,6 +25,7 @@ void createInertiaApp({
             case name === 'Contact':
             case name === 'ContactSent':
             case name === 'Privacy':
+            case name === 'Tiers':
                 return RootLayout;
             case name.startsWith('auth/'):
                 return [RootLayout, AuthLayout];

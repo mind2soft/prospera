@@ -1,52 +1,11 @@
 import { execSync } from 'node:child_process';
 import { expect, type Page, test } from '@playwright/test';
+import { expectNoViolations, watchForRenderErrors } from './support';
 
 const LOGIN = {
     email: 'playwright@example.com',
     password: 'Password!234',
 };
-
-// Browser-level signals that a page did NOT render correctly:
-//   - uncaught exceptions (broken JS, crashed render functions)
-//   - console errors of any kind
-//   - Vue dev warnings about hydration mismatches or i18n message
-//     compilation (only emitted when assets were built in dev mode, but
-//     free to keep watching for)
-const RENDER_NOISE = [
-    /\[Vue warn\]/,
-    /Hydration .* mismatch/i,
-    /Message compilation error/,
-    /Invalid linked format/,
-];
-
-type Violation = { kind: 'console' | 'pageerror'; text: string };
-
-function watchForRenderErrors(page: Page): Violation[] {
-    const violations: Violation[] = [];
-
-    page.on('console', (msg) => {
-        if (
-            msg.type() === 'error' ||
-            RENDER_NOISE.some((re) => re.test(msg.text()))
-        ) {
-            violations.push({ kind: 'console', text: msg.text() });
-        }
-    });
-    page.on('pageerror', (error) => {
-        violations.push({ kind: 'pageerror', text: String(error) });
-    });
-
-    return violations;
-}
-
-async function expectNoViolations(
-    violations: Violation[],
-    pageLabel: string,
-): Promise<void> {
-    const summary = violations.map((v) => `[${v.kind}] ${v.text}`).join('\n\n');
-
-    expect(summary, `${pageLabel} rendered with browser errors`).toBe('');
-}
 
 async function login(page: Page): Promise<void> {
     // Reset Fortify's login rate limiter (5/min per email+IP).

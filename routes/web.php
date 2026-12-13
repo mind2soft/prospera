@@ -11,6 +11,7 @@ use App\Http\Controllers\FinancialProfileController;
 use App\Http\Controllers\FinancialProfileInviteController;
 use App\Http\Controllers\LedgerController;
 use App\Http\Controllers\OnboardingController;
+use App\Http\Controllers\TiersController;
 use App\Http\Middleware\EnsureAccountHasProfile;
 use App\Http\Middleware\RequireFinanceWriteVersion;
 use App\Models\Budget;
@@ -27,6 +28,11 @@ Route::inertia('/', 'Welcome')->name('home');
 // Public privacy policy (issue #18): reachable without authentication; the
 // localized copy is loaded and rendered client-side (see docs/localization.md).
 Route::inertia('privacy', 'Privacy')->name('privacy');
+
+// Public tiers page (issue #153): explains the free and open tiers and how
+// to obtain open-tier access; the comparison matrix is rendered from
+// config/tiers.php, the catalog the #148 entitlement gate keys off.
+Route::get('tiers', [TiersController::class, 'show'])->name('tiers');
 
 // Public contact form (issue #17): reachable by guests and authenticated
 // users; submissions are throttled and rate-limited per IP.
