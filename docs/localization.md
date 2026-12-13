@@ -65,6 +65,7 @@ resources/js/locales/
     ├── settings.json   # settings pages, security, two-factor, passkeys
     ├── share.json      # generic share drawer
     ├── privacy.json    # privacy page chrome (long-form copy lives in resources/content/)
+    ├── tiers.json      # tiers page chrome (long-form copy lives in resources/content/)
     └── contact.json    # contact page, landing CTA, GitHub tooltip
 ```
 
@@ -160,7 +161,9 @@ client.
 ```
 resources/content/
 ├── privacy.en.md    # English is the source of truth
-└── privacy.fr.md    # optional translations
+├── privacy.fr.md    # optional translations
+├── tiers.en.md      # English is the source of truth
+└── tiers.fr.md      # optional translations
 ```
 
 - **File naming** — `<name>.<locale>.md` (e.g. `privacy.fr.md`); the

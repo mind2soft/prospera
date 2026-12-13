@@ -18,6 +18,7 @@ import onboarding from './en/onboarding.json';
 import privacy from './en/privacy.json';
 import settings from './en/settings.json';
 import share from './en/share.json';
+import tiers from './en/tiers.json';
 import welcome from './en/welcome.json';
 import authFr from './fr/auth.json';
 import budgetFr from './fr/budget.json';
@@ -32,6 +33,7 @@ import onboardingFr from './fr/onboarding.json';
 import privacyFr from './fr/privacy.json';
 import settingsFr from './fr/settings.json';
 import shareFr from './fr/share.json';
+import tiersFr from './fr/tiers.json';
 import welcomeFr from './fr/welcome.json';
 
 const en = {
@@ -48,6 +50,7 @@ const en = {
     ...privacy,
     ...settings,
     ...share,
+    ...tiers,
     ...welcome,
 };
 
@@ -65,6 +68,7 @@ const fr = {
     ...privacyFr,
     ...settingsFr,
     ...shareFr,
+    ...tiersFr,
     ...welcomeFr,
 };
 

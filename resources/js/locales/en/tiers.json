@@ -1,0 +1,14 @@
+{
+    "tiers": {
+        "link": "Tiers",
+        "title": "Tiers",
+        "lastUpdated": "Last updated {date}",
+        "tableCaption": "Features included in each Prospera tier",
+        "featureHeading": "Feature",
+        "included": "Included",
+        "notIncluded": "Not included",
+        "ctaTitle": "Get the open tier",
+        "ctaBody": "Open-tier access is granted by the maintainers — there is no public price yet. Reach out and tell us what you would like to build; we will get you set up.",
+        "cta": "Contact us"
+    }
+}
