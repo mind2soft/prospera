@@ -62,7 +62,7 @@ class FinancialProfileTest extends TestCase
 
         $default = FinancialProfile::createDefaultFor($this->owner);
 
-        $response = $this->actingAs($this->owner)->getJson('/api/profiles');
+        $response = $this->actingAs($this->owner)->getJson('/data/profiles');
 
         $response->assertOk();
         $profiles = collect($response->json('profiles'))->keyBy('id');
@@ -83,7 +83,7 @@ class FinancialProfileTest extends TestCase
 
     public function test_store_creates_a_profile_with_the_creator_as_owner(): void
     {
-        $response = $this->actingAs($this->stranger)->postJson('/api/profiles', [
+        $response = $this->actingAs($this->stranger)->postJson('/data/profiles', [
             'name' => 'Business',
         ]);
 
@@ -96,7 +96,7 @@ class FinancialProfileTest extends TestCase
 
     public function test_store_requires_a_name(): void
     {
-        $this->actingAs($this->owner)->postJson('/api/profiles', [])
+        $this->actingAs($this->owner)->postJson('/data/profiles', [])
             ->assertUnprocessable()->assertJsonValidationErrors('name');
     }
 
@@ -105,19 +105,19 @@ class FinancialProfileTest extends TestCase
         $owner = User::factory()->withDefaultProfile()->create(['locale' => 'fr']);
         $this->assertSame('EUR', $owner->profiles()->sole()->currency);
 
-        $this->actingAs($owner)->postJson('/api/profiles', ['name' => 'Voyage'])
+        $this->actingAs($owner)->postJson('/data/profiles', ['name' => 'Voyage'])
             ->assertCreated()->assertJsonPath('profile.currency', 'EUR');
-        $created = $this->postJson('/api/profiles', ['name' => 'Japan', 'currency' => 'JPY']);
+        $created = $this->postJson('/data/profiles', ['name' => 'Japan', 'currency' => 'JPY']);
         $created->assertCreated()->assertJsonPath('profile.currency', 'JPY');
-        $this->getJson('/api/profiles/'.$created->json('profile.id'))
+        $this->getJson('/data/profiles/'.$created->json('profile.id'))
             ->assertOk()->assertJsonPath('profile.currency', 'JPY');
-        $this->postJson('/api/profiles', ['name' => 'Invalid', 'currency' => 'ZZZ'])
+        $this->postJson('/data/profiles', ['name' => 'Invalid', 'currency' => 'ZZZ'])
             ->assertUnprocessable()->assertJsonValidationErrors('currency');
     }
 
     public function test_rename_cannot_relabel_the_currency(): void
     {
-        $this->actingAs($this->owner)->patchJson("/api/profiles/{$this->profile->id}", [
+        $this->actingAs($this->owner)->patchJson("/data/profiles/{$this->profile->id}", [
             'name' => 'New name',
             'currency' => 'EUR',
         ])->assertUnprocessable()->assertJsonValidationErrors('currency');
@@ -127,7 +127,7 @@ class FinancialProfileTest extends TestCase
 
     public function test_guests_cannot_access_the_api(): void
     {
-        $this->getJson('/api/profiles')->assertUnauthorized();
+        $this->getJson('/data/profiles')->assertUnauthorized();
     }
 
     // ------------------------------------------------------------------
@@ -136,7 +136,7 @@ class FinancialProfileTest extends TestCase
 
     public function test_members_can_show_a_profile(): void
     {
-        $this->actingAs($this->member)->getJson("/api/profiles/{$this->profile->id}")
+        $this->actingAs($this->member)->getJson("/data/profiles/{$this->profile->id}")
             ->assertOk()
             ->assertJsonPath('profile.id', $this->profile->id)
             ->assertJsonPath('profile.is_owner', false)
@@ -145,18 +145,18 @@ class FinancialProfileTest extends TestCase
 
     public function test_non_members_get_a_404(): void
     {
-        $this->actingAs($this->stranger)->getJson("/api/profiles/{$this->profile->id}")
+        $this->actingAs($this->stranger)->getJson("/data/profiles/{$this->profile->id}")
             ->assertNotFound();
     }
 
     public function test_only_the_owner_can_rename_a_profile(): void
     {
-        $this->actingAs($this->member)->patchJson("/api/profiles/{$this->profile->id}", ['name' => 'Nope'])
+        $this->actingAs($this->member)->patchJson("/data/profiles/{$this->profile->id}", ['name' => 'Nope'])
             ->assertForbidden();
-        $this->actingAs($this->stranger)->patchJson("/api/profiles/{$this->profile->id}", ['name' => 'Nope'])
+        $this->actingAs($this->stranger)->patchJson("/data/profiles/{$this->profile->id}", ['name' => 'Nope'])
             ->assertNotFound();
 
-        $this->actingAs($this->owner)->patchJson("/api/profiles/{$this->profile->id}", ['name' => 'Household'])
+        $this->actingAs($this->owner)->patchJson("/data/profiles/{$this->profile->id}", ['name' => 'Household'])
             ->assertOk()->assertJsonPath('profile.name', 'Household');
 
         $this->assertDatabaseHas('financial_profiles', ['id' => $this->profile->id, 'name' => 'Household']);
@@ -171,10 +171,10 @@ class FinancialProfileTest extends TestCase
         $profile = FinancialProfile::createOwnedBy($this->owner, 'Empty');
 
         // A non-owner member of another profile of the same owner.
-        $this->actingAs($this->member)->deleteJson("/api/profiles/{$this->profile->id}")
+        $this->actingAs($this->member)->deleteJson("/data/profiles/{$this->profile->id}")
             ->assertForbidden();
 
-        $this->actingAs($this->owner)->deleteJson("/api/profiles/{$profile->id}")
+        $this->actingAs($this->owner)->deleteJson("/data/profiles/{$profile->id}")
             ->assertNoContent();
 
         $this->assertDatabaseMissing('financial_profiles', ['id' => $profile->id]);
@@ -184,7 +184,7 @@ class FinancialProfileTest extends TestCase
     {
         $this->shareBudget($this->owner, $this->profile);
 
-        $this->actingAs($this->owner)->deleteJson("/api/profiles/{$this->profile->id}")
+        $this->actingAs($this->owner)->deleteJson("/data/profiles/{$this->profile->id}")
             ->assertUnprocessable()->assertJsonValidationErrors('profile');
 
         $this->assertDatabaseHas('financial_profiles', ['id' => $this->profile->id]);
@@ -201,7 +201,7 @@ class FinancialProfileTest extends TestCase
             'starting_balance' => 0,
         ]);
 
-        $this->actingAs($this->owner)->deleteJson("/api/profiles/{$this->profile->id}")
+        $this->actingAs($this->owner)->deleteJson("/data/profiles/{$this->profile->id}")
             ->assertUnprocessable()->assertJsonValidationErrors('profile');
     }
 
@@ -211,14 +211,14 @@ class FinancialProfileTest extends TestCase
         $default = FinancialProfile::createDefaultFor($solo);
 
         // Renaming still works; the response carries the caller's flags.
-        $this->actingAs($solo)->patchJson("/api/profiles/{$default->id}", ['name' => 'Renamed'])
+        $this->actingAs($solo)->patchJson("/data/profiles/{$default->id}", ['name' => 'Renamed'])
             ->assertOk()
             ->assertJsonPath('profile.name', 'Renamed')
             ->assertJsonPath('profile.is_default', true);
 
         // Deleting their only profile seeds a fresh default profile (the
         // old row-flag deletion guard is gone — issue #41).
-        $this->actingAs($solo)->withHeader('Accept-Language', 'fr')->deleteJson("/api/profiles/{$default->id}")
+        $this->actingAs($solo)->withHeader('Accept-Language', 'fr')->deleteJson("/data/profiles/{$default->id}")
             ->assertNoContent();
 
         $replacement = FinancialProfile::where('name', FinancialProfile::DEFAULT_NAME)->sole();
@@ -329,7 +329,7 @@ class FinancialProfileTest extends TestCase
 
     public function test_members_index_lists_members_with_ownership_and_join_date(): void
     {
-        $response = $this->actingAs($this->member)->getJson("/api/profiles/{$this->profile->id}/members");
+        $response = $this->actingAs($this->member)->getJson("/data/profiles/{$this->profile->id}/members");
 
         $response->assertOk();
         $members = $response->json('members');
@@ -343,7 +343,7 @@ class FinancialProfileTest extends TestCase
 
     public function test_members_index_is_limited_to_members(): void
     {
-        $this->actingAs($this->stranger)->getJson("/api/profiles/{$this->profile->id}/members")
+        $this->actingAs($this->stranger)->getJson("/data/profiles/{$this->profile->id}/members")
             ->assertNotFound();
     }
 
@@ -360,7 +360,7 @@ class FinancialProfileTest extends TestCase
         $ownerBudget = $this->shareBudget($this->owner, $this->profile);
         $ownerBudget->permissions()->create(['user_id' => $this->member->id, 'permission' => BudgetPermission::PERMISSION_VIEWER]);
 
-        $this->actingAs($this->owner)->deleteJson("/api/profiles/{$this->profile->id}/members/{$this->member->id}")
+        $this->actingAs($this->owner)->deleteJson("/data/profiles/{$this->profile->id}/members/{$this->member->id}")
             ->assertNoContent();
 
         // Member removed from the profile.
@@ -403,7 +403,7 @@ class FinancialProfileTest extends TestCase
     {
         $budget = $this->shareBudget($this->member, $this->profile);
 
-        $this->actingAs($this->member)->deleteJson("/api/profiles/{$this->profile->id}/members/{$this->member->id}")
+        $this->actingAs($this->member)->deleteJson("/data/profiles/{$this->profile->id}/members/{$this->member->id}")
             ->assertNoContent();
 
         $this->assertDatabaseMissing('financial_profile_user', [
@@ -419,7 +419,7 @@ class FinancialProfileTest extends TestCase
 
     public function test_the_owner_cannot_leave_the_profile(): void
     {
-        $this->actingAs($this->owner)->deleteJson("/api/profiles/{$this->profile->id}/members/{$this->owner->id}")
+        $this->actingAs($this->owner)->deleteJson("/data/profiles/{$this->profile->id}/members/{$this->owner->id}")
             ->assertUnprocessable();
 
         $this->assertDatabaseHas('financial_profile_user', [
@@ -440,7 +440,7 @@ class FinancialProfileTest extends TestCase
         $shared = FinancialProfile::createOwnedBy($this->owner, 'Shared');
         $shared->members()->attach($invitee->id, ['is_owner' => false]);
 
-        $this->actingAs($invitee)->withHeader('Accept-Language', 'fr')->deleteJson("/api/profiles/{$shared->id}/members/{$invitee->id}")
+        $this->actingAs($invitee)->withHeader('Accept-Language', 'fr')->deleteJson("/data/profiles/{$shared->id}/members/{$invitee->id}")
             ->assertNoContent();
 
         $default = FinancialProfile::where('name', FinancialProfile::DEFAULT_NAME)->sole();
@@ -457,7 +457,7 @@ class FinancialProfileTest extends TestCase
     {
         $own = FinancialProfile::createOwnedBy($this->member, 'Mine');
 
-        $this->actingAs($this->member)->deleteJson("/api/profiles/{$this->profile->id}/members/{$this->member->id}")
+        $this->actingAs($this->member)->deleteJson("/data/profiles/{$this->profile->id}/members/{$this->member->id}")
             ->assertNoContent();
 
         $this->assertDatabaseMissing('financial_profiles', ['name' => FinancialProfile::DEFAULT_NAME]);
@@ -471,7 +471,7 @@ class FinancialProfileTest extends TestCase
         $shared = FinancialProfile::createOwnedBy($this->owner, 'Shared');
         $shared->members()->attach($invitee->id, ['is_owner' => false]);
 
-        $this->actingAs($this->owner)->withHeader('Accept-Language', 'fr')->deleteJson("/api/profiles/{$shared->id}")
+        $this->actingAs($this->owner)->withHeader('Accept-Language', 'fr')->deleteJson("/data/profiles/{$shared->id}")
             ->assertNoContent();
 
         $default = FinancialProfile::where('name', FinancialProfile::DEFAULT_NAME)->sole();
@@ -492,7 +492,7 @@ class FinancialProfileTest extends TestCase
     {
         FinancialProfile::createDefaultFor($this->member);
 
-        $this->actingAs($this->member)->postJson("/api/profiles/{$this->profile->id}/set-default")
+        $this->actingAs($this->member)->postJson("/data/profiles/{$this->profile->id}/set-default")
             ->assertOk()
             ->assertJsonPath('profile.is_default', true)
             ->assertJsonPath('profile.is_owner', false);
@@ -509,7 +509,7 @@ class FinancialProfileTest extends TestCase
 
     public function test_non_members_cannot_set_a_default(): void
     {
-        $this->actingAs($this->stranger)->postJson("/api/profiles/{$this->profile->id}/set-default")
+        $this->actingAs($this->stranger)->postJson("/data/profiles/{$this->profile->id}/set-default")
             ->assertNotFound();
 
         $this->assertFalse($this->profile->isDefaultFor($this->stranger));
@@ -520,7 +520,7 @@ class FinancialProfileTest extends TestCase
         $other = User::factory()->create();
         $this->profile->members()->attach($other->id, ['is_owner' => false]);
 
-        $this->actingAs($this->member)->deleteJson("/api/profiles/{$this->profile->id}/members/{$other->id}")
+        $this->actingAs($this->member)->deleteJson("/data/profiles/{$this->profile->id}/members/{$other->id}")
             ->assertForbidden();
 
         $this->assertDatabaseHas('financial_profile_user', ['profile_id' => $this->profile->id, 'user_id' => $other->id]);
@@ -534,7 +534,7 @@ class FinancialProfileTest extends TestCase
         $budget = $this->shareBudget($this->owner, $this->profile);
         $budget->envelopes()->create(['envelope_id' => $referenced->id, 'amount' => -100, 'type' => 'fixed']);
 
-        $this->actingAs($this->owner)->deleteJson("/api/profiles/{$this->profile->id}/members/{$this->member->id}")
+        $this->actingAs($this->owner)->deleteJson("/data/profiles/{$this->profile->id}/members/{$this->member->id}")
             ->assertNoContent();
 
         // Referenced envelopes transfer to the profile owner...
@@ -555,7 +555,7 @@ class FinancialProfileTest extends TestCase
 
     public function test_ownership_can_be_transferred_to_a_member(): void
     {
-        $this->actingAs($this->owner)->postJson("/api/profiles/{$this->profile->id}/transfer-ownership", [
+        $this->actingAs($this->owner)->postJson("/data/profiles/{$this->profile->id}/transfer-ownership", [
             'user_id' => $this->member->id,
         ])->assertOk();
 
@@ -565,18 +565,18 @@ class FinancialProfileTest extends TestCase
 
     public function test_transfer_ownership_requires_a_member_target(): void
     {
-        $this->actingAs($this->owner)->postJson("/api/profiles/{$this->profile->id}/transfer-ownership", [
+        $this->actingAs($this->owner)->postJson("/data/profiles/{$this->profile->id}/transfer-ownership", [
             'user_id' => $this->stranger->id,
         ])->assertUnprocessable()->assertJsonValidationErrors('user_id');
     }
 
     public function test_transfer_ownership_is_owner_only(): void
     {
-        $this->actingAs($this->member)->postJson("/api/profiles/{$this->profile->id}/transfer-ownership", [
+        $this->actingAs($this->member)->postJson("/data/profiles/{$this->profile->id}/transfer-ownership", [
             'user_id' => $this->member->id,
         ])->assertForbidden();
 
-        $this->actingAs($this->stranger)->postJson("/api/profiles/{$this->profile->id}/transfer-ownership", [
+        $this->actingAs($this->stranger)->postJson("/data/profiles/{$this->profile->id}/transfer-ownership", [
             'user_id' => $this->member->id,
         ])->assertNotFound();
     }

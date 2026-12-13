@@ -41,7 +41,7 @@ final class EnvelopeScheduleApiTest extends TestCase
 
     private function url(?EnvelopeSchedule $schedule = null, ?Envelope $envelope = null): string
     {
-        return '/api/envelopes/'.($envelope ?? $this->envelope)->id.'/schedules'.($schedule === null ? '' : '/'.$schedule->id);
+        return '/data/envelopes/'.($envelope ?? $this->envelope)->id.'/schedules'.($schedule === null ? '' : '/'.$schedule->id);
     }
 
     /** @return array<string, mixed> */

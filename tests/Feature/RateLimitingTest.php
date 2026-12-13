@@ -91,21 +91,21 @@ class RateLimitingTest extends TestCase
 
         for ($i = 0; $i < FortifyServiceProvider::INVITES_PER_MINUTE; $i++) {
             $this->actingAs($owner)
-                ->postJson("/api/profiles/{$profile->id}/invites", ['email' => "invitee{$i}@example.com"])
+                ->postJson("/data/profiles/{$profile->id}/invites", ['email' => "invitee{$i}@example.com"])
                 ->assertCreated();
         }
 
         // A different IP does not reset the per-user budget.
         $this->actingAs($owner)
             ->withServerVariables(['REMOTE_ADDR' => '10.0.0.99'])
-            ->postJson("/api/profiles/{$profile->id}/invites", ['email' => 'one-more@example.com'])
+            ->postJson("/data/profiles/{$profile->id}/invites", ['email' => 'one-more@example.com'])
             ->assertTooManyRequests();
 
         // Other users keep their own budget.
         $other = User::factory()->create();
         $otherProfile = FinancialProfile::createOwnedBy($other, 'Other');
         $this->actingAs($other)
-            ->postJson("/api/profiles/{$otherProfile->id}/invites", ['email' => 'friend@example.com'])
+            ->postJson("/data/profiles/{$otherProfile->id}/invites", ['email' => 'friend@example.com'])
             ->assertCreated();
     }
 
@@ -122,14 +122,14 @@ class RateLimitingTest extends TestCase
             }
 
             $this->actingAs($owner)
-                ->postJson("/api/profiles/{$profile->id}/invites", ['email' => "invitee{$i}@example.com"])
+                ->postJson("/data/profiles/{$profile->id}/invites", ['email' => "invitee{$i}@example.com"])
                 ->assertCreated();
         }
 
         $this->travel(61)->seconds();
 
         $this->actingAs($owner)
-            ->postJson("/api/profiles/{$profile->id}/invites", ['email' => 'one-more@example.com'])
+            ->postJson("/data/profiles/{$profile->id}/invites", ['email' => 'one-more@example.com'])
             ->assertTooManyRequests();
     }
 }

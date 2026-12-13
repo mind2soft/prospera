@@ -16,14 +16,14 @@ async function csrfHeaders(page: Page): Promise<Record<string, string>> {
 }
 
 async function schedulesUrl(page: Page): Promise<string> {
-    const response = await page.request.get('/api/envelopes');
+    const response = await page.request.get('/data/envelopes');
     expect(response.ok()).toBe(true);
     const { envelopes } = await response.json();
     const envelope = envelopes.find(
         (row: { name: string }) => row.name === 'Schedule API Rent',
     );
     expect(envelope).toBeDefined();
-    return `/api/envelopes/${envelope.id}/schedules`;
+    return `/data/envelopes/${envelope.id}/schedules`;
 }
 
 test('an owner creates, previews, edits and deletes a schedule definition through the session API', async ({

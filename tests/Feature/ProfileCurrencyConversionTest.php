@@ -114,7 +114,7 @@ final class ProfileCurrencyConversionTest extends TestCase
         $this->assignment($this->profile);
         $this->assignment($other);
         $schedule = $this->schedule();
-        $url = "/api/envelopes/{$this->rent->id}/schedules";
+        $url = "/data/envelopes/{$this->rent->id}/schedules";
         $this->convert('2')->assertOk();
 
         $this->getJson("{$url}?profile={$this->profile->id}")->assertStatus(428);
@@ -135,9 +135,9 @@ final class ProfileCurrencyConversionTest extends TestCase
         $assignment = $this->assignment($this->profile);
         $ledger = $this->ledger($this->profile);
         $this->transaction($ledger, -3000);
-        $report = "/api/ledgers/{$ledger->id}/transactions?from_date=2026-10-01&to_date=2026-10-31";
-        $budgets = "/api/budgets/{$assignment->budget_id}";
-        $ledgers = "/api/ledgers?profile_id={$this->profile->id}";
+        $report = "/data/ledgers/{$ledger->id}/transactions?from_date=2026-10-01&to_date=2026-10-31";
+        $budgets = "/data/budgets/{$assignment->budget_id}";
+        $ledgers = "/data/ledgers?profile_id={$this->profile->id}";
         $this->actingAs($this->owner)->getJson($report)->assertOk()
             ->assertJsonPath('transactions.0.amount', -30)->assertJsonPath('transactions.0.remaining_allocated', -70);
         $this->convert('2')->assertOk();
@@ -195,8 +195,8 @@ final class ProfileCurrencyConversionTest extends TestCase
         $ledger = $this->ledger($this->profile);
         $this->convert('1')->assertOk();
 
-        $budgetUrl = "/api/budgets/{$draft->budget_id}/envelopes/{$this->rent->id}";
-        $ledgerUrl = "/api/ledgers/{$ledger->id}/transactions";
+        $budgetUrl = "/data/budgets/{$draft->budget_id}/envelopes/{$this->rent->id}";
+        $ledgerUrl = "/data/ledgers/{$ledger->id}/transactions";
         $allocation = ['amount' => 50, 'expected_revision' => $draft->revision + 1];
         $entry = ['amount' => '99.99', 'envelope_id' => $this->rent->id, 'event_at' => '2026-10-19'];
         $this->withHeader(ProfileCurrencyRevision::HEADER, "{$this->profile->id}:0")
@@ -268,7 +268,7 @@ final class ProfileCurrencyConversionTest extends TestCase
 
     private function url(): string
     {
-        return "/api/profiles/{$this->profile->id}/currency";
+        return "/data/profiles/{$this->profile->id}/currency";
     }
 
     private function convert(mixed $rate, string $currency = 'USD'): TestResponse

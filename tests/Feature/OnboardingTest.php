@@ -62,18 +62,18 @@ class OnboardingTest extends TestCase
         $profile = FinancialProfile::createOwnedBy($user, 'Home');
         $other = FinancialProfile::createOwnedBy($user, 'Other');
 
-        $this->actingAs($user)->getJson('/api/onboarding?profile_id='.$profile->id)
+        $this->actingAs($user)->getJson('/data/onboarding?profile_id='.$profile->id)
             ->assertOk()
             ->assertJsonPath('progress.has_ledger', false);
 
         $this->createLedger($other, $user);
 
-        $this->actingAs($user)->getJson('/api/onboarding?profile_id='.$profile->id)
+        $this->actingAs($user)->getJson('/data/onboarding?profile_id='.$profile->id)
             ->assertJsonPath('progress.has_ledger', false);
 
         $this->createLedger($profile, $user);
 
-        $this->actingAs($user)->getJson('/api/onboarding?profile_id='.$profile->id)
+        $this->actingAs($user)->getJson('/data/onboarding?profile_id='.$profile->id)
             ->assertJsonPath('progress.has_ledger', true);
     }
 
@@ -98,7 +98,7 @@ class OnboardingTest extends TestCase
             );
         }
 
-        $this->actingAs($user)->getJson('/api/onboarding?profile_id='.$profile->id)
+        $this->actingAs($user)->getJson('/data/onboarding?profile_id='.$profile->id)
             ->assertOk()
             ->assertJsonPath('progress.can_create_ledger', true)
             ->assertJsonPath('progress.history_days_remaining', 27)
@@ -115,7 +115,7 @@ class OnboardingTest extends TestCase
         $profile = FinancialProfile::createOwnedBy($owner, 'Home');
         $profile->members()->attach($member->id, ['is_owner' => false]);
 
-        $this->actingAs($member)->getJson('/api/onboarding?profile_id='.$profile->id)
+        $this->actingAs($member)->getJson('/data/onboarding?profile_id='.$profile->id)
             ->assertForbidden();
     }
 
@@ -131,7 +131,7 @@ class OnboardingTest extends TestCase
         $ledger = $this->createLedger($profile, $user);
         $this->createTransaction($ledger, $envelope, now()->subDays(90), 100, now());
 
-        $this->actingAs($user)->getJson('/api/onboarding?profile_id='.$profile->id)
+        $this->actingAs($user)->getJson('/data/onboarding?profile_id='.$profile->id)
             ->assertOk()
             ->assertJsonPath('progress.history_days', 0)
             ->assertJsonPath('progress.history_days_remaining', 30)
@@ -157,7 +157,7 @@ class OnboardingTest extends TestCase
             $recordedAt,
         );
 
-        $this->actingAs($user)->getJson('/api/onboarding?profile_id='.$profile->id)
+        $this->actingAs($user)->getJson('/data/onboarding?profile_id='.$profile->id)
             ->assertOk()
             ->assertJsonPath('progress.history_days', 29)
             ->assertJsonPath('progress.history_days_remaining', 1)
@@ -169,7 +169,7 @@ class OnboardingTest extends TestCase
             'updated_at' => $pastThirtyDays,
         ])->saveQuietly();
 
-        $this->actingAs($user)->getJson('/api/onboarding?profile_id='.$profile->id)
+        $this->actingAs($user)->getJson('/data/onboarding?profile_id='.$profile->id)
             ->assertOk()
             ->assertJsonPath('progress.history_days', 30)
             ->assertJsonPath('progress.history_days_remaining', 0)
@@ -181,7 +181,7 @@ class OnboardingTest extends TestCase
         $user = User::factory()->create();
         $profile = FinancialProfile::createOwnedBy($user, 'Home');
 
-        $this->actingAs($user)->postJson('/api/ledgers', [
+        $this->actingAs($user)->postJson('/data/ledgers', [
             'profile_id' => $profile->id,
             'name' => '2026',
             'start_date' => '2026-01-01',
@@ -205,7 +205,7 @@ class OnboardingTest extends TestCase
         ])->map(fn (array $attributes): Envelope => $user->envelopes()->create($attributes + ['color' => '#10b981']));
         $ledger = $this->createLedger($profile, $user);
 
-        $this->actingAs($user)->postJson('/api/budgets', [
+        $this->actingAs($user)->postJson('/data/budgets', [
             'profile_id' => $profile->id,
         ])->assertUnprocessable()->assertJsonValidationErrors('budget');
 
@@ -218,7 +218,7 @@ class OnboardingTest extends TestCase
             }
         }
 
-        $response = $this->actingAs($user)->postJson('/api/budgets', [
+        $response = $this->actingAs($user)->postJson('/data/budgets', [
             'profile_id' => $profile->id,
         ])->assertCreated();
 
@@ -235,7 +235,7 @@ class OnboardingTest extends TestCase
         $this->assertNotNull($profile->fresh()->initial_budget_created_at);
 
         $budget->delete();
-        $this->actingAs($user)->postJson('/api/budgets', [
+        $this->actingAs($user)->postJson('/data/budgets', [
             'profile_id' => $profile->id,
         ])->assertCreated();
     }

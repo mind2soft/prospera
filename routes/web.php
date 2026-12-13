@@ -60,8 +60,8 @@ Route::post('user/confirm-password', [ConfirmablePasswordController::class, 'sto
 
 // Public invite validation (used by the invite landing page and the
 // registration flow); accepting requires authentication below.
-Route::get('api/invites/{inviteKey}', [FinancialProfileInviteController::class, 'show'])
-    ->name('api.invites.show')
+Route::get('data/invites/{inviteKey}', [FinancialProfileInviteController::class, 'show'])
+    ->name('data.invites.show')
     ->middleware('throttle:invites');
 
 // Invite landing page: renders the registration page with the invite context
@@ -99,7 +99,9 @@ Route::middleware(['auth', 'verified', EnsureAccountHasProfile::class])->group(f
     Route::put('envelopes/{envelope}', [EnvelopeController::class, 'update'])->name('envelopes.update');
     Route::delete('envelopes/{envelope}', [EnvelopeController::class, 'destroy'])->name('envelopes.destroy');
 
-    Route::prefix('api')->name('api.')->group(function () {
+    // Session-authenticated JSON for the Inertia SPA lives under /data, never
+    // /api: that prefix is reserved for the keyed public API (issue #148).
+    Route::prefix('data')->name('data.')->group(function () {
         Route::get('onboarding', [OnboardingController::class, 'progress'])->name('onboarding.progress');
         Route::post('invites/{inviteKey}/accept', [FinancialProfileInviteController::class, 'accept'])
             ->name('invites.accept')
@@ -192,7 +194,7 @@ Route::middleware(['auth', 'verified', EnsureAccountHasProfile::class])->group(f
         Route::prefix('dashboard')->name('dashboard.')->group(function () {
             Route::get('{profile}/layout', [DashboardOverviewController::class, 'index'])->name('layout.index');
             Route::put('{profile}/layout', [DashboardOverviewController::class, 'save'])->name('layout.save');
-            Route::get('{profile}/data', [DashboardOverviewController::class, 'data'])->name('data');
+            Route::get('{profile}', [DashboardOverviewController::class, 'data'])->name('data');
         })->whereNumber('profile');
     });
 });

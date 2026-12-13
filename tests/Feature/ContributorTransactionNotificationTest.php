@@ -77,7 +77,7 @@ class ContributorTransactionNotificationTest extends TestCase
     private function recordTransaction(array $payload = [], ?User $as = null): ?int
     {
         $response = $this->actingAs($as ?? $this->actor)->postJson(
-            "/api/ledgers/{$this->ledger->id}/transactions",
+            "/data/ledgers/{$this->ledger->id}/transactions",
             array_merge([
                 'envelope_id' => $this->envelope->id,
                 'amount' => 42.5,
@@ -181,7 +181,7 @@ class ContributorTransactionNotificationTest extends TestCase
     public function test_validation_failures_and_forbidden_attempts_send_nothing(): void
     {
         // Unknown envelope: 422.
-        $this->actingAs($this->actor)->postJson("/api/ledgers/{$this->ledger->id}/transactions", [
+        $this->actingAs($this->actor)->postJson("/data/ledgers/{$this->ledger->id}/transactions", [
             'envelope_id' => 999999,
             'amount' => 42.5,
             'event_at' => '2026-06-15',
@@ -190,7 +190,7 @@ class ContributorTransactionNotificationTest extends TestCase
         $member = User::factory()->create();
         $this->profile->members()->attach($member->id, ['is_owner' => false]);
         $this->actingAs($member)
-            ->postJson("/api/ledgers/{$this->ledger->id}/transactions", [
+            ->postJson("/data/ledgers/{$this->ledger->id}/transactions", [
                 'envelope_id' => $this->envelope->id,
                 'amount' => 42.5,
                 'event_at' => '2026-06-15',

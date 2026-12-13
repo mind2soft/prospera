@@ -73,7 +73,7 @@ class HardeningTest extends TestCase
 
     public function test_collaborators_cannot_create_ledgers(): void
     {
-        $this->actingAs($this->member)->postJson('/api/ledgers', [
+        $this->actingAs($this->member)->postJson('/data/ledgers', [
             'profile_id' => $this->profile->id,
             'name' => 'Mine',
             'start_date' => '2026-01-01',
@@ -91,7 +91,7 @@ class HardeningTest extends TestCase
         $draft = $this->budget($this->owner, published: false);
         $draft->transferOwnershipTo($this->member);
 
-        $this->actingAs($this->member)->postJson("/api/budgets/{$draft->id}/publish")->assertForbidden();
+        $this->actingAs($this->member)->postJson("/data/budgets/{$draft->id}/publish")->assertForbidden();
 
         $this->assertDatabaseHas('budgets', ['id' => $published->id]);
     }
@@ -100,7 +100,7 @@ class HardeningTest extends TestCase
     {
         $published = $this->budget($this->owner);
 
-        $this->actingAs($this->member)->postJson("/api/budgets/{$published->id}/clone")->assertForbidden();
+        $this->actingAs($this->member)->postJson("/data/budgets/{$published->id}/clone")->assertForbidden();
     }
 
     // ------------------------------------------------------------------
@@ -115,7 +115,7 @@ class HardeningTest extends TestCase
         $budget->envelopes()->create(['envelope_id' => $foreign->id, 'amount' => -100, 'type' => 'fixed']);
         $ledger = $this->ledger($this->owner);
 
-        $this->actingAs($this->owner)->postJson("/api/ledgers/{$ledger->id}/transactions", [
+        $this->actingAs($this->owner)->postJson("/data/ledgers/{$ledger->id}/transactions", [
             'envelope_id' => $foreign->id,
             'amount' => 10,
             'event_at' => now()->toDateString(),
@@ -133,7 +133,7 @@ class HardeningTest extends TestCase
         $envelope = $this->owner->envelopes()->create(['name' => 'Rent', 'type' => 'expense', 'color' => '#000000']);
         $envelope->permissions()->create(['user_id' => $this->member->id, 'permission' => ResourcePermissions::VIEWER]);
 
-        $this->actingAs($this->owner)->postJson("/api/envelopes/{$envelope->id}/transfer-ownership", [
+        $this->actingAs($this->owner)->postJson("/data/envelopes/{$envelope->id}/transfer-ownership", [
             'user_id' => $this->member->id,
         ])->assertOk();
 
@@ -156,7 +156,7 @@ class HardeningTest extends TestCase
         $elsewhere = Budget::create(['profile_id' => $other->id, 'effective_year' => 0, 'effective_month' => 0]);
         $elsewhere->envelopes()->create(['envelope_id' => $envelope->id, 'amount' => -100, 'type' => 'fixed']);
 
-        $this->actingAs($this->member)->deleteJson("/api/profiles/{$this->profile->id}/members/{$this->member->id}")
+        $this->actingAs($this->member)->deleteJson("/data/profiles/{$this->profile->id}/members/{$this->member->id}")
             ->assertNoContent();
 
         $this->assertSame($this->member->id, $envelope->fresh()->user_id);
@@ -177,7 +177,7 @@ class HardeningTest extends TestCase
             'amount' => -10, 'event_at' => now()->startOfDay(),
         ]);
 
-        $this->actingAs($this->owner)->deleteJson("/api/ledgers/{$ledger->id}")->assertNoContent();
+        $this->actingAs($this->owner)->deleteJson("/data/ledgers/{$ledger->id}")->assertNoContent();
 
         $this->assertDatabaseCount('transactions', 0);
     }
@@ -188,7 +188,7 @@ class HardeningTest extends TestCase
 
     public function test_existing_members_cannot_be_invited(): void
     {
-        $this->actingAs($this->owner)->postJson("/api/profiles/{$this->profile->id}/invites", [
+        $this->actingAs($this->owner)->postJson("/data/profiles/{$this->profile->id}/invites", [
             'email' => strtoupper($this->member->email),
         ])->assertUnprocessable()->assertJsonValidationErrors('email');
     }
@@ -196,7 +196,7 @@ class HardeningTest extends TestCase
     public function test_re_inviting_an_email_replaces_the_previous_invite(): void
     {
         foreach ([1, 2] as $_) {
-            $this->actingAs($this->owner)->postJson("/api/profiles/{$this->profile->id}/invites", [
+            $this->actingAs($this->owner)->postJson("/data/profiles/{$this->profile->id}/invites", [
                 'email' => 'new@example.com',
             ])->assertCreated();
         }
@@ -216,7 +216,7 @@ class HardeningTest extends TestCase
             'expires_at' => now()->addDay(),
         ]);
 
-        $this->getJson('/api/invites/k')->assertNotFound();
+        $this->getJson('/data/invites/k')->assertNotFound();
     }
 
     public function test_prune_removes_expired_and_stale_reserved_invites(): void

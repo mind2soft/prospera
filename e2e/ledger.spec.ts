@@ -276,7 +276,7 @@ test('ledger page audit', async ({ page }) => {
     await page.getByLabel('Starting balance').fill('0');
     const createSuccessorResponse = page.waitForResponse(
         (response) =>
-            new URL(response.url()).pathname === '/api/ledgers' &&
+            new URL(response.url()).pathname === '/data/ledgers' &&
             response.request().method() === 'POST',
     );
     await page.getByRole('button', { name: 'Create ledger' }).click();

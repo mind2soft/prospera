@@ -26,7 +26,7 @@ class LocalizedJsonErrorsTest extends TestCase
 
         config(['app.debug' => false]);
 
-        Route::middleware('web')->prefix('api/__errors')->group(function (): void {
+        Route::middleware('web')->prefix('data/__errors')->group(function (): void {
             Route::get('not-found', fn () => abort(404));
             Route::get('forbidden', fn () => abort(403));
             Route::get('forbidden-reason', fn () => abort(403, 'Your email address is not verified.'));
@@ -54,7 +54,7 @@ class LocalizedJsonErrorsTest extends TestCase
         $user = User::factory()->create();
         FinancialProfile::createDefaultFor($user);
 
-        $response = $this->actingAs($user)->french()->getJson('/api/budgets/999999');
+        $response = $this->actingAs($user)->french()->getJson('/data/budgets/999999');
 
         $response->assertNotFound()->assertExactJson([
             'message' => 'Cet élément est introuvable. Il a peut-être été supprimé, ou vous n\'y avez plus accès.',
@@ -64,42 +64,42 @@ class LocalizedJsonErrorsTest extends TestCase
 
     public function test_an_empty_not_found_gets_a_message(): void
     {
-        $this->getJson('/api/__errors/not-found')
+        $this->getJson('/data/__errors/not-found')
             ->assertNotFound()
             ->assertExactJson(['message' => 'This item could not be found. It may have been deleted, or you may no longer have access to it.']);
     }
 
     public function test_a_default_forbidden_message_is_replaced_and_a_reason_is_kept_and_translated(): void
     {
-        $this->french()->getJson('/api/__errors/forbidden')
+        $this->french()->getJson('/data/__errors/forbidden')
             ->assertForbidden()
             ->assertExactJson(['message' => 'Vous n\'avez pas l\'autorisation d\'effectuer cette action.']);
 
-        $this->french()->getJson('/api/__errors/forbidden-reason')
+        $this->french()->getJson('/data/__errors/forbidden-reason')
             ->assertForbidden()
             ->assertExactJson(['message' => 'Votre adresse courriel n\'est pas vérifiée.']);
 
-        $this->flushHeaders()->getJson('/api/__errors/forbidden-reason')
+        $this->flushHeaders()->getJson('/data/__errors/forbidden-reason')
             ->assertForbidden()
             ->assertExactJson(['message' => 'Your email address is not verified.']);
     }
 
     public function test_session_throttle_server_and_maintenance_errors_are_localized(): void
     {
-        $this->french()->getJson('/api/__errors/session')
+        $this->french()->getJson('/data/__errors/session')
             ->assertStatus(419)
             ->assertExactJson(['message' => 'Votre session a expiré. Rechargez la page et réessayez.']);
 
-        $this->french()->getJson('/api/__errors/throttled')
+        $this->french()->getJson('/data/__errors/throttled')
             ->assertTooManyRequests()
             ->assertHeader('Retry-After', '42')
             ->assertExactJson(['message' => 'Trop de tentatives. Patientez un moment, puis réessayez.']);
 
-        $this->french()->getJson('/api/__errors/crash')
+        $this->french()->getJson('/data/__errors/crash')
             ->assertInternalServerError()
             ->assertExactJson(['message' => 'Un problème est survenu de notre côté. Réessayez dans un instant.']);
 
-        $this->french()->getJson('/api/__errors/unavailable')
+        $this->french()->getJson('/data/__errors/unavailable')
             ->assertServiceUnavailable()
             ->assertExactJson(['message' => 'Prospera est momentanément indisponible pour maintenance. Réessayez dans quelques minutes.']);
     }
@@ -108,14 +108,14 @@ class LocalizedJsonErrorsTest extends TestCase
     {
         // RES-R3-2: resolving the user (for its locale) can fail during an
         // outage; the error must still be a localized JSON 500.
-        $this->french()->getJson('/api/__errors/user-lookup-fails')
+        $this->french()->getJson('/data/__errors/user-lookup-fails')
             ->assertInternalServerError()
             ->assertExactJson(['message' => 'Un problème est survenu de notre côté. Réessayez dans un instant.']);
     }
 
     public function test_an_unauthenticated_api_call_is_localized(): void
     {
-        $this->french()->getJson('/api/budgets')
+        $this->french()->getJson('/data/budgets')
             ->assertUnauthorized()
             ->assertExactJson(['message' => 'Votre session a pris fin. Reconnectez-vous pour continuer.']);
     }
@@ -124,7 +124,7 @@ class LocalizedJsonErrorsTest extends TestCase
     {
         config(['app.debug' => true]);
 
-        $this->getJson('/api/__errors/crash')
+        $this->getJson('/data/__errors/crash')
             ->assertInternalServerError()
             ->assertJsonPath('message', 'SQLSTATE secret details')
             ->assertJsonPath('exception', RuntimeException::class);

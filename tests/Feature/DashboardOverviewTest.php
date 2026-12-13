@@ -41,7 +41,7 @@ final class DashboardOverviewTest extends TestCase
         $this->member = User::factory()->create();
         $this->profile = FinancialProfile::createOwnedBy($this->owner, 'Household', currency: 'CAD');
         $this->profile->members()->attach($this->member->id, ['is_owner' => false]);
-        $this->url = "/api/dashboard/{$this->profile->id}";
+        $this->url = "/data/dashboard/{$this->profile->id}";
     }
 
     public function test_seed_is_personal_and_empty_layout_is_not_reseeded(): void
@@ -65,7 +65,7 @@ final class DashboardOverviewTest extends TestCase
         $this->batch('1w', 2)->assertOk()->assertJsonCount(0, 'widgets');
 
         $other = FinancialProfile::createOwnedBy($this->member, 'Other');
-        $this->getJson("/api/dashboard/{$other->id}/layout")->assertOk()->assertJsonPath('period', '1m')->assertJsonCount(5, 'widgets');
+        $this->getJson("/data/dashboard/{$other->id}/layout")->assertOk()->assertJsonPath('period', '1m')->assertJsonCount(5, 'widgets');
         $this->actingAs($this->owner)->getJson($this->url.'/layout')->assertOk()
             ->assertJsonPath('revision', 1)->assertJsonPath('widgets.0.selection.0.envelope_id', $private->id);
     }
@@ -82,7 +82,7 @@ final class DashboardOverviewTest extends TestCase
         $this->actingAs($this->owner);
         $this->batch('1m', 1, 'Nowhere/Land')->assertUnprocessable()->assertJsonValidationErrors('timezone');
         $this->batch('3m', 1)->assertConflict()->assertJsonPath('period', '1m');
-        $this->getJson($this->url.'/data?period=1m')->assertUnprocessable()->assertJsonValidationErrors('revision');
+        $this->getJson($this->url.'?period=1m')->assertUnprocessable()->assertJsonValidationErrors('revision');
         $this->putJson($this->url.'/layout', ['expected_revision' => 1, 'widgets' => []])->assertUnprocessable()->assertJsonValidationErrors('period');
     }
 
@@ -105,7 +105,7 @@ final class DashboardOverviewTest extends TestCase
         $this->getJson($this->url.'/layout')->assertUnauthorized();
         $this->save([])->assertUnauthorized();
         $this->batch('1m', 1)->assertUnauthorized();
-        $this->getJson('/api/envelopes')->assertUnauthorized();
+        $this->getJson('/data/envelopes')->assertUnauthorized();
         $this->assertDatabaseCount('dashboard_overviews', 0);
         $this->withHeader('X-Prospera-Dashboard-User', (string) $this->member->id)
             ->getJson($this->url.'/layout')->assertOk();
@@ -296,9 +296,9 @@ final class DashboardOverviewTest extends TestCase
 
         $this->putJson($this->url.'/layout', ['layout_id' => $oldId, 'expected_revision' => 1, 'period' => '1y', 'widgets' => []])
             ->assertConflict()->assertJsonPath('layout_id', $newId)->assertJsonPath('period', '1m');
-        $this->getJson($this->url."/data?layout_id={$oldId}&revision=1&period=1m&timezone=UTC")
+        $this->getJson($this->url."?layout_id={$oldId}&revision=1&period=1m&timezone=UTC")
             ->assertConflict()->assertJsonPath('layout_id', $newId);
-        $this->getJson($this->url."/data?layout_id={$newId}&revision=1&period=1m&timezone=UTC")
+        $this->getJson($this->url."?layout_id={$newId}&revision=1&period=1m&timezone=UTC")
             ->assertOk()->assertJsonPath('layout_id', $newId)->assertJsonCount(5, 'widgets');
     }
 
@@ -349,6 +349,6 @@ final class DashboardOverviewTest extends TestCase
 
     private function batch(string $period, int $revision, string $timezone = 'UTC'): TestResponse
     {
-        return $this->getJson($this->url.'/data?'.http_build_query(compact('period', 'revision', 'timezone')));
+        return $this->getJson($this->url.'?'.http_build_query(compact('period', 'revision', 'timezone')));
     }
 }

@@ -1,10 +1,10 @@
 import { api, setResourceShare } from '@/lib/api';
 import { browserTimeZone } from '@/lib/calendar';
 import type { UnloadOptions } from '@/lib/unloadTransport';
-import * as budgets from '@/routes/api/budgets';
-import * as budgetEnvelopes from '@/routes/api/budgets/envelopes';
-import * as budgetShares from '@/routes/api/budgets/shares';
-import * as envelopes from '@/routes/api/envelopes';
+import * as budgets from '@/routes/data/budgets';
+import * as budgetEnvelopes from '@/routes/data/budgets/envelopes';
+import * as budgetShares from '@/routes/data/budgets/shares';
+import * as envelopes from '@/routes/data/envelopes';
 import type { Budget, BudgetDetail, BudgetEnvelope } from '@/types';
 
 export type EnvelopeOption = {

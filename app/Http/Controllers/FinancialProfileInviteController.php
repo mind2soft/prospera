@@ -222,7 +222,7 @@ class FinancialProfileInviteController extends Controller
      * state (a cross-site link must not make a signed-in user join a
      * profile): the link lands on the invite confirmation page, whose
      * "Accept invite" button sends the CSRF-protected
-     * `POST /api/invites/{inviteKey}/accept`. Guests are sent to the sign-in
+     * `POST /data/invites/{inviteKey}/accept`. Guests are sent to the sign-in
      * page with the accept URL as the intended destination (they land on
      * the confirmation after signing in), unverified users are redirected to
      * the verification notice by the `verified` middleware, and the cases

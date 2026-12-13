@@ -169,7 +169,7 @@ class AccountDeletionTest extends TestCase
         $this->assertDatabaseHas('ledgers', ['id' => $ledger->id]);
 
         // Deleted users display as "Former member".
-        $this->actingAs($owner)->getJson("/api/ledgers/{$ledger->id}/transactions?from_date=2026-03-01&to_date=2026-03-31")->assertOk()->assertJsonPath('transactions.0.user.id', null)
+        $this->actingAs($owner)->getJson("/data/ledgers/{$ledger->id}/transactions?from_date=2026-03-01&to_date=2026-03-31")->assertOk()->assertJsonPath('transactions.0.user.id', null)
             ->assertJsonPath('transactions.0.user.name', 'Former member');
     }
 

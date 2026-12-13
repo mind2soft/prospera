@@ -9,7 +9,7 @@ import { login, seed } from './support';
  * draft that carries the same envelope.
  */
 
-const PATCH_URL = /\/api\/budgets\/(\d+)\/envelopes\/\d+$/;
+const PATCH_URL = /\/data\/budgets\/(\d+)\/envelopes\/\d+$/;
 
 type Save = { budgetId: number; amount: number };
 

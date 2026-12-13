@@ -203,7 +203,7 @@ test('the envelope share drawer grants, updates and revokes access', async ({
 test('an envelope share drawer that failed to load offers no grant', async ({
     page,
 }) => {
-    const SHARES = /\/api\/envelopes\/\d+\/shares$/;
+    const SHARES = /\/data\/envelopes\/\d+\/shares$/;
     await page.route(SHARES, (route) =>
         route.request().method() === 'GET'
             ? route.fulfill({

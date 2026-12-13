@@ -309,7 +309,7 @@ const confirmTransfer = () => {
 
 // --- invites -----------------------------------------------------------------
 /**
- * Pending invites come from GET /api/profiles/{profile}/invites (owner only),
+ * Pending invites come from GET /data/profiles/{profile}/invites (owner only),
  * so they survive reloads. The shareable link (raw key) is only returned
  * when the invite is created, so copy links are kept per invite id for the
  * current session.

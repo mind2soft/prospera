@@ -71,7 +71,7 @@ class FinancialProfileInviteTest extends TestCase
 
     public function test_the_owner_can_create_an_invite_expiring_after_48_hours(): void
     {
-        $response = $this->actingAs($this->owner)->postJson("/api/profiles/{$this->profile->id}/invites", [
+        $response = $this->actingAs($this->owner)->postJson("/data/profiles/{$this->profile->id}/invites", [
             'email' => 'invitee@example.com',
         ]);
 
@@ -91,17 +91,17 @@ class FinancialProfileInviteTest extends TestCase
 
     public function test_the_invite_role_must_be_grantable(): void
     {
-        $this->actingAs($this->owner)->postJson("/api/profiles/{$this->profile->id}/invites", [
+        $this->actingAs($this->owner)->postJson("/data/profiles/{$this->profile->id}/invites", [
             'email' => 'invitee@example.com',
             'role' => 'owner',
         ])->assertUnprocessable()->assertJsonValidationErrors('role');
 
-        $this->actingAs($this->owner)->postJson("/api/profiles/{$this->profile->id}/invites", [
+        $this->actingAs($this->owner)->postJson("/data/profiles/{$this->profile->id}/invites", [
             'email' => 'invitee@example.com',
             'role' => 'emperor',
         ])->assertUnprocessable()->assertJsonValidationErrors('role');
 
-        $this->actingAs($this->owner)->postJson("/api/profiles/{$this->profile->id}/invites", [
+        $this->actingAs($this->owner)->postJson("/data/profiles/{$this->profile->id}/invites", [
             'email' => 'invitee@example.com',
             'role' => FinancialProfileInvite::ROLE_COLLABORATOR,
         ])->assertCreated();
@@ -111,18 +111,18 @@ class FinancialProfileInviteTest extends TestCase
 
     public function test_only_the_owner_can_create_invites(): void
     {
-        $this->actingAs($this->member)->postJson("/api/profiles/{$this->profile->id}/invites", [
+        $this->actingAs($this->member)->postJson("/data/profiles/{$this->profile->id}/invites", [
             'email' => 'invitee@example.com',
         ])->assertForbidden();
 
-        $this->actingAs(User::factory()->create())->postJson("/api/profiles/{$this->profile->id}/invites", [
+        $this->actingAs(User::factory()->create())->postJson("/data/profiles/{$this->profile->id}/invites", [
             'email' => 'invitee@example.com',
         ])->assertNotFound();
     }
 
     public function test_invite_requires_an_email(): void
     {
-        $this->actingAs($this->owner)->postJson("/api/profiles/{$this->profile->id}/invites", [])
+        $this->actingAs($this->owner)->postJson("/data/profiles/{$this->profile->id}/invites", [])
             ->assertUnprocessable()->assertJsonValidationErrors('email');
     }
 
@@ -130,7 +130,7 @@ class FinancialProfileInviteTest extends TestCase
     {
         $invite = $this->createInvite();
 
-        $this->actingAs($this->owner)->deleteJson("/api/profiles/{$this->profile->id}/invites/{$invite->id}")
+        $this->actingAs($this->owner)->deleteJson("/data/profiles/{$this->profile->id}/invites/{$invite->id}")
             ->assertNoContent();
 
         $this->assertDatabaseMissing('financial_profile_invites', ['id' => $invite->id]);
@@ -143,7 +143,7 @@ class FinancialProfileInviteTest extends TestCase
         $revoked = $this->createInvite(email: 'revoked@example.com', key: 'revoked-key');
         $revoked->delete();
 
-        $response = $this->actingAs($this->owner)->getJson("/api/profiles/{$this->profile->id}/invites");
+        $response = $this->actingAs($this->owner)->getJson("/data/profiles/{$this->profile->id}/invites");
 
         $response->assertOk();
         $invites = collect($response->json('invites'));
@@ -161,10 +161,10 @@ class FinancialProfileInviteTest extends TestCase
     {
         $this->createInvite();
 
-        $this->actingAs($this->member)->getJson("/api/profiles/{$this->profile->id}/invites")
+        $this->actingAs($this->member)->getJson("/data/profiles/{$this->profile->id}/invites")
             ->assertForbidden();
 
-        $this->actingAs(User::factory()->create())->getJson("/api/profiles/{$this->profile->id}/invites")
+        $this->actingAs(User::factory()->create())->getJson("/data/profiles/{$this->profile->id}/invites")
             ->assertNotFound();
     }
 
@@ -172,7 +172,7 @@ class FinancialProfileInviteTest extends TestCase
     {
         $invite = $this->createInvite();
 
-        $this->actingAs($this->member)->deleteJson("/api/profiles/{$this->profile->id}/invites/{$invite->id}")
+        $this->actingAs($this->member)->deleteJson("/data/profiles/{$this->profile->id}/invites/{$invite->id}")
             ->assertForbidden();
 
         $this->assertDatabaseHas('financial_profile_invites', ['id' => $invite->id]);
@@ -184,7 +184,7 @@ class FinancialProfileInviteTest extends TestCase
 
     public function test_creating_an_invite_emails_the_new_recipient_an_account_creation_invite(): void
     {
-        $response = $this->actingAs($this->owner)->postJson("/api/profiles/{$this->profile->id}/invites", [
+        $response = $this->actingAs($this->owner)->postJson("/data/profiles/{$this->profile->id}/invites", [
             'email' => 'stranger@example.com',
         ])->assertCreated();
 
@@ -208,7 +208,7 @@ class FinancialProfileInviteTest extends TestCase
     {
         $this->profile->members()->detach($this->member->id);
 
-        $response = $this->actingAs($this->owner)->postJson("/api/profiles/{$this->profile->id}/invites", [
+        $response = $this->actingAs($this->owner)->postJson("/data/profiles/{$this->profile->id}/invites", [
             'email' => $this->member->email,
         ])->assertCreated();
 
@@ -229,7 +229,7 @@ class FinancialProfileInviteTest extends TestCase
         $this->profile->members()->detach($this->member->id);
         $this->member->forceFill(['locale' => 'fr'])->save();
 
-        $this->actingAs($this->owner)->postJson("/api/profiles/{$this->profile->id}/invites", [
+        $this->actingAs($this->owner)->postJson("/data/profiles/{$this->profile->id}/invites", [
             'email' => $this->member->email,
         ])->assertCreated();
 
@@ -240,11 +240,11 @@ class FinancialProfileInviteTest extends TestCase
 
     public function test_re_inviting_an_email_sends_a_fresh_email(): void
     {
-        $this->actingAs($this->owner)->postJson("/api/profiles/{$this->profile->id}/invites", [
+        $this->actingAs($this->owner)->postJson("/data/profiles/{$this->profile->id}/invites", [
             'email' => 'invitee@example.com',
         ])->assertCreated();
 
-        $this->actingAs($this->owner)->postJson("/api/profiles/{$this->profile->id}/invites", [
+        $this->actingAs($this->owner)->postJson("/data/profiles/{$this->profile->id}/invites", [
             'email' => 'INVITEE@example.com',
         ])->assertCreated();
 
@@ -261,7 +261,7 @@ class FinancialProfileInviteTest extends TestCase
         $reserved = $this->createInvite(email: 'newbie@example.com');
         $reserved->update(['pending_user_id' => $newbie->id]);
 
-        $this->actingAs($this->owner)->postJson("/api/profiles/{$this->profile->id}/invites", [
+        $this->actingAs($this->owner)->postJson("/data/profiles/{$this->profile->id}/invites", [
             'email' => 'NEWBIE@example.com',
         ])->assertUnprocessable()->assertJsonValidationErrors([
             'email' => 'This person already registered through an invite and joins the profile once they verify their email.',
@@ -282,7 +282,7 @@ class FinancialProfileInviteTest extends TestCase
             $invite->update(['pending_user_id' => $newbie->id]);
         });
 
-        $this->actingAs($this->owner)->postJson("/api/profiles/{$this->profile->id}/invites", [
+        $this->actingAs($this->owner)->postJson("/data/profiles/{$this->profile->id}/invites", [
             'email' => 'newbie@example.com',
         ])->assertUnprocessable()->assertJsonValidationErrors('email');
 
@@ -297,7 +297,7 @@ class FinancialProfileInviteTest extends TestCase
         $this->createInvite(email: 'newbie@example.com', expiresAt: CarbonImmutable::now()->subHour())
             ->update(['pending_user_id' => $newbie->id]);
 
-        $this->actingAs($this->owner)->postJson("/api/profiles/{$this->profile->id}/invites", [
+        $this->actingAs($this->owner)->postJson("/data/profiles/{$this->profile->id}/invites", [
             'email' => 'newbie@example.com',
         ])->assertCreated();
     }
@@ -325,7 +325,7 @@ class FinancialProfileInviteTest extends TestCase
         $this->assertModelMissing($reserved);
         $this->assertModelMissing($duplicate);
         $this->assertModelExists($elsewhere);
-        $this->actingAs($this->owner)->getJson("/api/profiles/{$this->profile->id}/invites")
+        $this->actingAs($this->owner)->getJson("/data/profiles/{$this->profile->id}/invites")
             ->assertOk()->assertJsonCount(0, 'invites');
     }
 
@@ -335,7 +335,7 @@ class FinancialProfileInviteTest extends TestCase
         $this->createInvite(email: 'invitee@example.com');
         $duplicate = $this->createInvite(email: 'INVITEE@example.com', key: 'other-key');
 
-        $this->actingAs($invitee)->postJson('/api/invites/'.self::RAW_KEY.'/accept')->assertOk();
+        $this->actingAs($invitee)->postJson('/data/invites/'.self::RAW_KEY.'/accept')->assertOk();
 
         $this->assertTrue($this->profile->isMember($invitee));
         $this->assertModelMissing($duplicate);
@@ -348,7 +348,7 @@ class FinancialProfileInviteTest extends TestCase
             ->with([NotificationSettings::PROFILE_INVITE => false]);
         $this->member->save();
 
-        $this->actingAs($this->owner)->postJson("/api/profiles/{$this->profile->id}/invites", [
+        $this->actingAs($this->owner)->postJson("/data/profiles/{$this->profile->id}/invites", [
             'email' => $this->member->email,
         ])->assertCreated();
 
@@ -421,7 +421,7 @@ class FinancialProfileInviteTest extends TestCase
     {
         $this->createInvite();
 
-        $this->getJson("/api/invites/{$this->key}")
+        $this->getJson("/data/invites/{$this->key}")
             ->assertOk()
             ->assertJsonPath('invite.role', 'collaborator');
     }
@@ -430,7 +430,7 @@ class FinancialProfileInviteTest extends TestCase
     {
         $invite = $this->createInvite();
 
-        $this->getJson("/api/invites/{$this->key}")
+        $this->getJson("/data/invites/{$this->key}")
             ->assertOk()
             ->assertJsonPath('invite.profile', 'Family')
             ->assertJsonPath('invite.inviter', $this->owner->name)
@@ -439,14 +439,14 @@ class FinancialProfileInviteTest extends TestCase
 
     public function test_the_validation_endpoint_returns_404_for_unknown_keys(): void
     {
-        $this->getJson('/api/invites/not-a-key')->assertNotFound();
+        $this->getJson('/data/invites/not-a-key')->assertNotFound();
     }
 
     public function test_the_validation_endpoint_returns_410_for_expired_invites(): void
     {
         $invite = $this->createInvite(expiresAt: now()->subMinute());
 
-        $this->getJson("/api/invites/{$this->key}")->assertStatus(410);
+        $this->getJson("/data/invites/{$this->key}")->assertStatus(410);
     }
 
     // ------------------------------------------------------------------
@@ -458,7 +458,7 @@ class FinancialProfileInviteTest extends TestCase
         $invite = $this->createInvite(email: $this->member->email);
         $this->profile->members()->detach($this->member->id);
 
-        $this->actingAs($this->member)->postJson("/api/invites/{$this->key}/accept")
+        $this->actingAs($this->member)->postJson("/data/invites/{$this->key}/accept")
             ->assertOk()
             ->assertJsonPath('profile.name', 'Family');
 
@@ -474,7 +474,7 @@ class FinancialProfileInviteTest extends TestCase
     {
         $invite = $this->createInvite(email: 'invitee@example.com');
 
-        $this->actingAs($this->member)->postJson("/api/invites/{$this->key}/accept")
+        $this->actingAs($this->member)->postJson("/data/invites/{$this->key}/accept")
             ->assertUnprocessable()->assertJsonValidationErrors('invite_key');
 
         $this->assertDatabaseHas('financial_profile_invites', ['id' => $invite->id]);
@@ -485,20 +485,20 @@ class FinancialProfileInviteTest extends TestCase
         $invite = $this->createInvite(email: $this->member->email, expiresAt: now()->subMinute());
         $this->profile->members()->detach($this->member->id);
 
-        $this->actingAs($this->member)->postJson("/api/invites/{$this->key}/accept")
+        $this->actingAs($this->member)->postJson("/data/invites/{$this->key}/accept")
             ->assertUnprocessable()->assertJsonValidationErrors('invite_key');
     }
 
     public function test_accepting_returns_404_for_unknown_keys(): void
     {
-        $this->actingAs($this->member)->postJson('/api/invites/not-a-key/accept')->assertNotFound();
+        $this->actingAs($this->member)->postJson('/data/invites/not-a-key/accept')->assertNotFound();
     }
 
     public function test_accepting_rejects_existing_members(): void
     {
         $invite = $this->createInvite(email: $this->member->email);
 
-        $this->actingAs($this->member)->postJson("/api/invites/{$this->key}/accept")
+        $this->actingAs($this->member)->postJson("/data/invites/{$this->key}/accept")
             ->assertUnprocessable()->assertJsonValidationErrors('invite_key');
 
         $this->assertDatabaseHas('financial_profile_invites', ['id' => $invite->id]);
@@ -515,7 +515,7 @@ class FinancialProfileInviteTest extends TestCase
             $invite->delete();
         });
 
-        $this->actingAs($this->member)->postJson("/api/invites/{$this->key}/accept")
+        $this->actingAs($this->member)->postJson("/data/invites/{$this->key}/accept")
             ->assertNotFound();
 
         $this->assertDatabaseMissing('financial_profile_user', [
@@ -533,7 +533,7 @@ class FinancialProfileInviteTest extends TestCase
         // unique [profile_id, user_id] constraint.
         $this->profile->members()->attach($this->member->id, ['is_owner' => false]);
 
-        $this->actingAs($this->member)->postJson("/api/invites/{$this->key}/accept")
+        $this->actingAs($this->member)->postJson("/data/invites/{$this->key}/accept")
             ->assertUnprocessable()->assertJsonValidationErrors('invite_key');
 
         // The invite is not consumed by the losing accept.
@@ -549,22 +549,22 @@ class FinancialProfileInviteTest extends TestCase
         $invitee = User::factory()->create(['email' => 'invitee@example.com']);
         $invite = $this->createInvite(email: 'Invitee@Example.com');
 
-        $this->actingAs($invitee)->postJson("/api/invites/{$this->key}/decline")->assertNoContent();
+        $this->actingAs($invitee)->postJson("/data/invites/{$this->key}/decline")->assertNoContent();
 
         $this->assertModelMissing($invite);
         $this->assertFalse($this->profile->isMember($invitee));
-        $this->actingAs($this->owner)->getJson("/api/profiles/{$this->profile->id}/invites")
+        $this->actingAs($this->owner)->getJson("/data/profiles/{$this->profile->id}/invites")
             ->assertOk()->assertJsonCount(0, 'invites');
 
         // A declined invite cannot be accepted afterwards.
-        $this->actingAs($invitee)->postJson("/api/invites/{$this->key}/accept")->assertNotFound();
+        $this->actingAs($invitee)->postJson("/data/invites/{$this->key}/accept")->assertNotFound();
     }
 
     public function test_only_the_invited_account_can_decline(): void
     {
         $invite = $this->createInvite(email: 'invitee@example.com');
 
-        $this->actingAs($this->member)->postJson("/api/invites/{$this->key}/decline")
+        $this->actingAs($this->member)->postJson("/data/invites/{$this->key}/decline")
             ->assertUnprocessable()->assertJsonValidationErrors('invite_key');
 
         $this->assertModelExists($invite);
@@ -576,8 +576,8 @@ class FinancialProfileInviteTest extends TestCase
         $invite = $this->createInvite(email: 'invitee@example.com');
         $invite->forceFill(['pending_user_id' => User::factory()->unverified()->create()->id])->save();
 
-        $this->actingAs($invitee)->postJson("/api/invites/{$this->key}/decline")->assertNotFound();
-        $this->actingAs($invitee)->postJson('/api/invites/not-a-key/decline')->assertNotFound();
+        $this->actingAs($invitee)->postJson("/data/invites/{$this->key}/decline")->assertNotFound();
+        $this->actingAs($invitee)->postJson('/data/invites/not-a-key/decline')->assertNotFound();
 
         $this->assertModelExists($invite);
     }
@@ -587,8 +587,8 @@ class FinancialProfileInviteTest extends TestCase
         $unverified = User::factory()->unverified()->create(['email' => 'invitee@example.com']);
         $invite = $this->createInvite(email: 'invitee@example.com');
 
-        $this->postJson("/api/invites/{$this->key}/decline")->assertUnauthorized();
-        $this->actingAs($unverified)->postJson("/api/invites/{$this->key}/decline")->assertForbidden();
+        $this->postJson("/data/invites/{$this->key}/decline")->assertUnauthorized();
+        $this->actingAs($unverified)->postJson("/data/invites/{$this->key}/decline")->assertForbidden();
 
         $this->assertModelExists($invite);
     }
@@ -644,7 +644,7 @@ class FinancialProfileInviteTest extends TestCase
         $this->profile->members()->detach($this->member->id);
 
         $this->actingAs($this->member)->get("/invites/{$this->key}/accept");
-        $this->actingAs($this->member)->postJson("/api/invites/{$this->key}/accept")->assertOk();
+        $this->actingAs($this->member)->postJson("/data/invites/{$this->key}/accept")->assertOk();
 
         $this->assertTrue($this->profile->isMember($this->member));
         $this->assertDatabaseMissing('financial_profile_invites', ['id' => $invite->id]);
@@ -864,12 +864,12 @@ class FinancialProfileInviteTest extends TestCase
         ])->assertSessionHasNoErrors();
 
         $this->assertNull($invite->fresh()->pending_user_id);
-        $this->actingAs($this->owner)->getJson("/api/profiles/{$this->profile->id}/invites")
+        $this->actingAs($this->owner)->getJson("/data/profiles/{$this->profile->id}/invites")
             ->assertOk()->assertJsonPath('invites.0.awaiting_verification', false);
 
         // The original address can be re-invited; the released invite is
         // replaced like any unreserved one.
-        $this->actingAs($this->owner)->postJson("/api/profiles/{$this->profile->id}/invites", [
+        $this->actingAs($this->owner)->postJson("/data/profiles/{$this->profile->id}/invites", [
             'email' => 'newbie@example.com',
         ])->assertCreated();
         $this->assertModelMissing($invite);
@@ -899,7 +899,7 @@ class FinancialProfileInviteTest extends TestCase
         // Still the invited address: the reservation still grants, and the
         // re-invite is still refused.
         $this->assertSame($newbie->id, $reserved->fresh()->pending_user_id);
-        $this->actingAs($this->owner)->postJson("/api/profiles/{$this->profile->id}/invites", [
+        $this->actingAs($this->owner)->postJson("/data/profiles/{$this->profile->id}/invites", [
             'email' => 'newbie@example.com',
         ])->assertUnprocessable()->assertJsonValidationErrors('email');
     }
@@ -980,7 +980,7 @@ class FinancialProfileInviteTest extends TestCase
         $this->assertDatabaseHas('financial_profile_invites', ['id' => $invite->id, 'pending_user_id' => $user->id]);
 
         // …and the next authenticated request completes the grant.
-        $this->actingAs($user->fresh())->getJson('/api/profiles')
+        $this->actingAs($user->fresh())->getJson('/data/profiles')
             ->assertOk()
             ->assertJsonPath('profiles.0.id', $this->profile->id);
 
@@ -1023,7 +1023,7 @@ class FinancialProfileInviteTest extends TestCase
             FinancialProfile::createDefaultFor($user);
         });
 
-        $this->actingAs($user)->getJson('/api/profiles')->assertOk();
+        $this->actingAs($user)->getJson('/data/profiles')->assertOk();
 
         $this->assertTrue($raced, 'The account row must be locked before the default profile is checked.');
         $this->assertSame(1, $user->profiles()->count());
@@ -1047,7 +1047,7 @@ class FinancialProfileInviteTest extends TestCase
         // WF-2: past its expiry the reservation disappears from the owner's
         // pending list (nothing left to revoke) — so it must not grant.
         $this->travel(49)->hours();
-        $this->actingAs($this->owner)->getJson("/api/profiles/{$this->profile->id}/invites")
+        $this->actingAs($this->owner)->getJson("/data/profiles/{$this->profile->id}/invites")
             ->assertOk()->assertJsonCount(0, 'invites');
 
         $user->markEmailAsVerified();

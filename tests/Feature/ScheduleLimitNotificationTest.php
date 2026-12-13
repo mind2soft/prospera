@@ -69,14 +69,14 @@ final class ScheduleLimitNotificationTest extends TestCase
     /** @param array<string, mixed> $attributes */
     private function schedule(array $attributes): EnvelopeSchedule
     {
-        $id = $this->postJson("/api/envelopes/{$this->rent->id}/schedules", $attributes)->assertCreated()->json('schedule.id');
+        $id = $this->postJson("/data/envelopes/{$this->rent->id}/schedules", $attributes)->assertCreated()->json('schedule.id');
 
         return EnvelopeSchedule::query()->findOrFail($id);
     }
 
     private function recordManual(float $amount, string $date): void
     {
-        $this->postJson("/api/ledgers/{$this->ledger->id}/transactions", [
+        $this->postJson("/data/ledgers/{$this->ledger->id}/transactions", [
             'envelope_id' => $this->rent->id, 'amount' => $amount, 'event_at' => $date,
         ])->assertCreated();
     }
@@ -106,13 +106,13 @@ final class ScheduleLimitNotificationTest extends TestCase
         $this->recordManual(50, '2026-06-20');
         Mail::assertNothingQueued(); // 90.00 of 100.00
 
-        $this->patchJson("/api/envelopes/{$this->rent->id}/schedules/{$schedule->id}", ['amount' => 6000])->assertOk();
+        $this->patchJson("/data/envelopes/{$this->rent->id}/schedules/{$schedule->id}", ['amount' => 6000])->assertOk();
 
         Mail::assertQueued(EnvelopeLimitExceeded::class, 1);
         $this->assertSame(1, $this->claims());
 
         // Already claimed for this budget: a further increase stays silent.
-        $this->patchJson("/api/envelopes/{$this->rent->id}/schedules/{$schedule->id}", ['amount' => 9000])->assertOk();
+        $this->patchJson("/data/envelopes/{$this->rent->id}/schedules/{$schedule->id}", ['amount' => 9000])->assertOk();
         Mail::assertQueued(EnvelopeLimitExceeded::class, 1);
     }
 
@@ -123,8 +123,8 @@ final class ScheduleLimitNotificationTest extends TestCase
         $this->publishBudget();
 
         $schedule = $this->schedule(['period' => 'once', 'start_date' => '2026-06-05', 'amount' => 1000]);
-        $this->patchJson("/api/envelopes/{$this->rent->id}/schedules/{$schedule->id}", ['amount' => 500])->assertOk();
-        $this->deleteJson("/api/envelopes/{$this->rent->id}/schedules/{$schedule->id}")->assertNoContent();
+        $this->patchJson("/data/envelopes/{$this->rent->id}/schedules/{$schedule->id}", ['amount' => 500])->assertOk();
+        $this->deleteJson("/data/envelopes/{$this->rent->id}/schedules/{$schedule->id}")->assertNoContent();
 
         Mail::assertNothingQueued();
         $this->assertSame(0, $this->claims());
@@ -136,7 +136,7 @@ final class ScheduleLimitNotificationTest extends TestCase
         $budget = $this->publishBudget();
         $budget->envelopes()->create(['envelope_id' => $salary->id, 'amount' => 1, 'type' => 'fixed']);
 
-        $this->postJson("/api/envelopes/{$salary->id}/schedules", [
+        $this->postJson("/data/envelopes/{$salary->id}/schedules", [
             'period' => 'once', 'start_date' => '2026-06-05', 'amount' => 999999,
         ])->assertCreated();
 

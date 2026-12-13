@@ -21,7 +21,7 @@ test('a failed transaction keeps the entered amount', async ({ page }) => {
     seed('seed-ledger.php');
     await login(page);
     await page.goto('/ledger');
-    await page.route(/\/api\/ledgers\/\d+\/transactions$/, failOnce());
+    await page.route(/\/data\/ledgers\/\d+\/transactions$/, failOnce());
 
     await page.getByRole('combobox', { name: 'Envelope' }).click();
     await page.getByRole('option', { name: /Food/ }).click();
@@ -65,7 +65,7 @@ test('the create-ledger dialog stays open with its values on failure', async ({
     seed('seed.php');
     await login(page);
     await page.goto('/ledger');
-    await page.route(/\/api\/ledgers$/, failOnce());
+    await page.route(/\/data\/ledgers$/, failOnce());
 
     await page.getByRole('button', { name: 'Create ledger' }).click();
     const dialog = page.getByRole('dialog');

@@ -118,19 +118,19 @@ data fetching.
 | `POST`   | `/envelopes`                                   | Create an envelope (`name`, `type` (`expense`\|`revenue`), `color`); responses expose `type` as `direction`                                                                                                  |
 | `PUT`    | `/envelopes/{envelope}`                        | Update an envelope (owner only; same fields as create; direction locked once referenced)                                                                                                                     |
 | `DELETE` | `/envelopes/{envelope}`                        | Delete an envelope (owner only; blocked when referenced)                                                                                                                                                     |
-| `GET`    | `/api/envelopes`                               | List all envelopes visible to the user (their own + ones shared with them via profile membership), each with a `permission` field: `"owner" \| "contributor" \| "viewer" \| "none"` (`none` = metadata-only) |
-| `GET`    | `/api/envelopes/{envelope}/shares`             | List shares — the owner row first (labeled `owner`), then explicit rows, each with an `explicit` flag (owner and profile co-members only; a co-member only sees the rows of people sharing a profile with them — grantees from the owner's other profiles are not listed, the owner sees every row) |
-| `POST`   | `/api/envelopes/{envelope}/shares`             | Assign a permission to a profile member (`user_id`, `permission` — `owner` is rejected with a validation error; use transfer-ownership)                                                                      |
-| `PATCH`  | `/api/envelopes/{envelope}/shares/{userId}`    | Change a member's permission (owner only; `owner` is rejected — use transfer-ownership); returns `200` with `{ shares: [...] }`                                                                              |
-| `DELETE` | `/api/envelopes/{envelope}/shares/{userId}`    | Revoke a share (owner only)                                                                                                                                                                                  |
-| `POST`   | `/api/envelopes/{envelope}/transfer-ownership` | Transfer ownership to a member (`user_id`); the previous owner becomes `contributor`                                                                                                                         |
+| `GET`    | `/data/envelopes`                               | List all envelopes visible to the user (their own + ones shared with them via profile membership), each with a `permission` field: `"owner" \| "contributor" \| "viewer" \| "none"` (`none` = metadata-only) |
+| `GET`    | `/data/envelopes/{envelope}/shares`             | List shares — the owner row first (labeled `owner`), then explicit rows, each with an `explicit` flag (owner and profile co-members only; a co-member only sees the rows of people sharing a profile with them — grantees from the owner's other profiles are not listed, the owner sees every row) |
+| `POST`   | `/data/envelopes/{envelope}/shares`             | Assign a permission to a profile member (`user_id`, `permission` — `owner` is rejected with a validation error; use transfer-ownership)                                                                      |
+| `PATCH`  | `/data/envelopes/{envelope}/shares/{userId}`    | Change a member's permission (owner only; `owner` is rejected — use transfer-ownership); returns `200` with `{ shares: [...] }`                                                                              |
+| `DELETE` | `/data/envelopes/{envelope}/shares/{userId}`    | Revoke a share (owner only)                                                                                                                                                                                  |
+| `POST`   | `/data/envelopes/{envelope}/transfer-ownership` | Transfer ownership to a member (`user_id`); the previous owner becomes `contributor`                                                                                                                         |
 
 ## User Interface
 
 ### Envelopes page
 
 - Lists the user's own envelopes plus envelopes shared with them via profile
-  membership (everything returned by `GET /api/envelopes`): color swatch,
+  membership (everything returned by `GET /data/envelopes`): color swatch,
   name and direction (icon + colour, consistent with the budget table).
 - Creating and editing happens in a dialog (**name**, **direction** picker
   (`expense`/`revenue`) and **color** picker) — available to the **owner**

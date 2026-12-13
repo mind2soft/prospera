@@ -1,9 +1,9 @@
 import { api } from '@/lib/api';
-import * as invites from '@/routes/api/invites';
-import * as profiles from '@/routes/api/profiles';
-import * as profileCurrency from '@/routes/api/profiles/currency';
-import * as profileInvites from '@/routes/api/profiles/invites';
-import * as profileMembers from '@/routes/api/profiles/members';
+import * as invites from '@/routes/data/invites';
+import * as profiles from '@/routes/data/profiles';
+import * as profileCurrency from '@/routes/data/profiles/currency';
+import * as profileInvites from '@/routes/data/profiles/invites';
+import * as profileMembers from '@/routes/data/profiles/members';
 import type {
     FinancialProfile,
     InviteContext,
