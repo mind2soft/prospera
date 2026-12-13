@@ -1,9 +1,9 @@
 import { api, setResourceShare } from '@/lib/api';
-import * as ledgers from '@/routes/api/ledgers';
-import * as ledgerShares from '@/routes/api/ledgers/shares';
-import * as ledgerTransactionNotes from '@/routes/api/ledgers/transaction-notes';
-import * as ledgerTransactions from '@/routes/api/ledgers/transactions';
-import * as transactions from '@/routes/api/transactions';
+import * as ledgers from '@/routes/data/ledgers';
+import * as ledgerShares from '@/routes/data/ledgers/shares';
+import * as ledgerTransactionNotes from '@/routes/data/ledgers/transaction-notes';
+import * as ledgerTransactions from '@/routes/data/ledgers/transactions';
+import * as transactions from '@/routes/data/transactions';
 import type { Ledger, ResourceMember, Transaction } from '@/types';
 
 export type CreateLedgerInput = {

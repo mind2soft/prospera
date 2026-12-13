@@ -50,7 +50,7 @@ class LocalizationTest extends TestCase
         // Laravel's built-in messages, with French attribute names.
         $this->actingAs($user)
             ->withHeader('Accept-Language', 'en-US,en;q=0.9')
-            ->postJson('/api/ledgers', ['profile_id' => $profile->id])
+            ->postJson('/data/ledgers', ['profile_id' => $profile->id])
             ->assertJsonValidationErrors([
                 'name' => 'Le champ nom est obligatoire.',
                 'start_date' => 'Le champ date de début est obligatoire.',
@@ -58,7 +58,7 @@ class LocalizationTest extends TestCase
 
         // App messages.
         $this->actingAs($user)
-            ->postJson("/api/profiles/{$profile->id}/transfer-ownership", ['user_id' => $user->id])
+            ->postJson("/data/profiles/{$profile->id}/transfer-ownership", ['user_id' => $user->id])
             ->assertJsonValidationErrors(['user_id' => 'Ce profil vous appartient déjà.']);
     }
 
@@ -69,7 +69,7 @@ class LocalizationTest extends TestCase
 
         $this->actingAs($user)
             ->withHeader('Accept-Language', 'fr')
-            ->postJson('/api/ledgers', ['profile_id' => $profile->id])
+            ->postJson('/data/ledgers', ['profile_id' => $profile->id])
             ->assertJsonValidationErrors([
                 'name' => 'The name field is required.',
                 'start_date' => 'The start date field is required.',

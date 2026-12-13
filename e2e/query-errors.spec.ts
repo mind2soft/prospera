@@ -46,11 +46,11 @@ async function failGets(
     return { count: () => count };
 }
 
-const WIDGETS = /\/api\/dashboard\/\d+\/layout$/;
-const LEDGERS = /\/api\/ledgers\?/;
-const TRANSACTIONS = /\/api\/ledgers\/\d+\/transactions\?/;
-const BUDGETS = /\/api\/budgets\?/;
-const BUDGET_DETAIL = /\/api\/budgets\/\d+$/;
+const WIDGETS = /\/data\/dashboard\/\d+\/layout$/;
+const LEDGERS = /\/data\/ledgers\?/;
+const TRANSACTIONS = /\/data\/ledgers\/\d+\/transactions\?/;
+const BUDGETS = /\/data\/budgets\?/;
+const BUDGET_DETAIL = /\/data\/budgets\/\d+$/;
 
 test.beforeAll(() => {
     // One budget and one ledger with transactions for the starter overview.

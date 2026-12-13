@@ -75,7 +75,7 @@ class BudgetTest extends TestCase
         $draft = $this->createBudget($this->user);
         $draft->forceFill(['created_at' => now()])->save();
 
-        $response = $this->actingAs($this->user)->getJson('/api/budgets?profile_id='.$this->profile->id);
+        $response = $this->actingAs($this->user)->getJson('/data/budgets?profile_id='.$this->profile->id);
 
         $response->assertOk();
         $data = $response->json('budgets');
@@ -99,7 +99,7 @@ class BudgetTest extends TestCase
         ]);
         $budget->permissions()->create(['user_id' => $this->stranger->id, 'permission' => 'owner']);
 
-        $response = $this->actingAs($this->user)->getJson('/api/budgets?profile_id='.$this->profile->id);
+        $response = $this->actingAs($this->user)->getJson('/data/budgets?profile_id='.$this->profile->id);
 
         $response->assertOk();
         $data = $response->json('budgets');
@@ -119,7 +119,7 @@ class BudgetTest extends TestCase
         $this->createBudget($this->user);
 
         $queries = $this->queriesDuring(function () use ($shared): void {
-            $budgets = collect($this->actingAs($this->member)->getJson('/api/budgets?profile_id='.$this->profile->id)
+            $budgets = collect($this->actingAs($this->member)->getJson('/data/budgets?profile_id='.$this->profile->id)
                 ->assertOk()
                 ->json('budgets'))
                 ->keyBy('id');
@@ -135,14 +135,14 @@ class BudgetTest extends TestCase
 
     public function test_guests_cannot_access_the_api(): void
     {
-        $this->getJson('/api/budgets')->assertUnauthorized();
+        $this->getJson('/data/budgets')->assertUnauthorized();
     }
 
     public function test_store_creates_a_draft_with_owner_share(): void
     {
         $this->createFirstBudgetReadiness();
 
-        $response = $this->actingAs($this->user)->postJson('/api/budgets', [
+        $response = $this->actingAs($this->user)->postJson('/data/budgets', [
             'profile_id' => $this->profile->id,
         ]);
 
@@ -208,11 +208,11 @@ class BudgetTest extends TestCase
     {
         $otherProfile = FinancialProfile::createOwnedBy($this->stranger, 'Stranger');
 
-        $this->actingAs($this->user)->postJson('/api/budgets', [
+        $this->actingAs($this->user)->postJson('/data/budgets', [
             'profile_id' => $otherProfile->id,
         ])->assertNotFound();
 
-        $this->actingAs($this->user)->postJson('/api/budgets', [
+        $this->actingAs($this->user)->postJson('/data/budgets', [
             'profile_id' => 99999,
         ])->assertNotFound();
     }
@@ -221,18 +221,18 @@ class BudgetTest extends TestCase
     {
         // CQ-R2-3: collaborators get a 403, outsiders a 404 — even with an
         // invalid payload; a missing profile is a validation error.
-        $this->actingAs($this->member)->postJson('/api/budgets', ['profile_id' => $this->profile->id, 'currency' => 'CAD'])
+        $this->actingAs($this->member)->postJson('/data/budgets', ['profile_id' => $this->profile->id, 'currency' => 'CAD'])
             ->assertForbidden();
-        $this->actingAs($this->stranger)->postJson('/api/budgets', ['profile_id' => $this->profile->id])
+        $this->actingAs($this->stranger)->postJson('/data/budgets', ['profile_id' => $this->profile->id])
             ->assertNotFound();
-        $this->actingAs($this->user)->postJson('/api/budgets')
+        $this->actingAs($this->user)->postJson('/data/budgets')
             ->assertUnprocessable()->assertJsonValidationErrors('profile_id');
         $this->assertSame(0, Budget::query()->count());
     }
 
     public function test_stale_clients_cannot_choose_a_budget_currency(): void
     {
-        $this->actingAs($this->user)->postJson('/api/budgets', [
+        $this->actingAs($this->user)->postJson('/data/budgets', [
             'profile_id' => $this->profile->id,
             'currency' => 'EUR',
         ])->assertUnprocessable()->assertJsonValidationErrors('currency');
@@ -242,7 +242,7 @@ class BudgetTest extends TestCase
             'effective_year' => now()->year,
             'effective_month' => now()->month,
         ]);
-        $this->postJson("/api/budgets/{$budget->id}/clone", ['currency' => 'EUR'])
+        $this->postJson("/data/budgets/{$budget->id}/clone", ['currency' => 'EUR'])
             ->assertUnprocessable()->assertJsonValidationErrors('currency');
         $this->assertDatabaseCount('budgets', 1);
     }
@@ -253,7 +253,7 @@ class BudgetTest extends TestCase
         $envelope = $this->user->envelopes()->create(['name' => 'Rent', 'type' => 'expense']);
         $assignment = $budget->envelopes()->create(['envelope_id' => $envelope->id, 'amount' => -100, 'type' => 'fixed']);
         $payload = ['amount' => 250, 'expected_revision' => 1];
-        $url = "/api/budgets/{$budget->id}/envelopes/{$envelope->id}";
+        $url = "/data/budgets/{$budget->id}/envelopes/{$envelope->id}";
 
         $this->actingAs($this->user)->withoutHeader(RequireFinanceWriteVersion::HEADER)
             ->patchJson($url, $payload)->assertStatus(428)
@@ -272,7 +272,7 @@ class BudgetTest extends TestCase
     {
         $this->createBudget($this->user);
 
-        $this->actingAs($this->user)->postJson('/api/budgets', [
+        $this->actingAs($this->user)->postJson('/data/budgets', [
             'profile_id' => $this->profile->id,
         ])->assertUnprocessable()->assertJsonValidationErrors('budget');
     }
@@ -291,7 +291,7 @@ class BudgetTest extends TestCase
             'envelope_id' => $envelope->id, 'amount' => -800, 'type' => 'variable',
         ]);
 
-        $response = $this->actingAs($this->user)->getJson("/api/budgets/{$budget->id}");
+        $response = $this->actingAs($this->user)->getJson("/data/budgets/{$budget->id}");
 
         $response->assertOk()
             ->assertJsonPath('budget.id', $budget->id)
@@ -304,7 +304,7 @@ class BudgetTest extends TestCase
     {
         $budget = $this->createBudget($this->user);
 
-        $this->actingAs($this->stranger)->getJson("/api/budgets/{$budget->id}")
+        $this->actingAs($this->stranger)->getJson("/data/budgets/{$budget->id}")
             ->assertNotFound();
     }
 
@@ -313,14 +313,14 @@ class BudgetTest extends TestCase
         $budget = $this->createBudget($this->user);
 
         // Members can view without a share row...
-        $this->actingAs($this->member)->getJson("/api/budgets/{$budget->id}")
+        $this->actingAs($this->member)->getJson("/data/budgets/{$budget->id}")
             ->assertOk()->assertJsonPath('budget.permission', 'viewer');
 
         // ...but cannot mutate.
-        $this->actingAs($this->member)->postJson("/api/budgets/{$budget->id}/envelopes", [
+        $this->actingAs($this->member)->postJson("/data/budgets/{$budget->id}/envelopes", [
             'envelope_id' => 1, 'type' => 'fixed', 'amount' => 100,
         ])->assertForbidden();
-        $this->actingAs($this->member)->postJson("/api/budgets/{$budget->id}/publish")
+        $this->actingAs($this->member)->postJson("/data/budgets/{$budget->id}/publish")
             ->assertForbidden();
     }
 
@@ -338,7 +338,7 @@ class BudgetTest extends TestCase
             'envelope_id' => $envelope->id, 'amount' => -100, 'type' => 'fixed',
         ]);
 
-        $this->actingAs($this->user)->deleteJson("/api/budgets/{$budget->id}")
+        $this->actingAs($this->user)->deleteJson("/data/budgets/{$budget->id}")
             ->assertNoContent();
 
         $this->assertDatabaseMissing('budgets', ['id' => $budget->id]);
@@ -350,7 +350,7 @@ class BudgetTest extends TestCase
     {
         $budget = $this->createBudget($this->user);
 
-        $this->actingAs($this->member)->deleteJson("/api/budgets/{$budget->id}")
+        $this->actingAs($this->member)->deleteJson("/data/budgets/{$budget->id}")
             ->assertForbidden();
 
         $this->assertDatabaseHas('budgets', ['id' => $budget->id]);
@@ -370,11 +370,11 @@ class BudgetTest extends TestCase
             'name' => 'Salary', 'type' => 'revenue', 'color' => '#10b981',
         ]);
 
-        $this->actingAs($this->user)->postJson("/api/budgets/{$budget->id}/envelopes", [
+        $this->actingAs($this->user)->postJson("/data/budgets/{$budget->id}/envelopes", [
             'envelope_id' => $expense->id, 'type' => 'fixed', 'amount' => 1300,
         ])->assertCreated();
 
-        $this->actingAs($this->user)->postJson("/api/budgets/{$budget->id}/envelopes", [
+        $this->actingAs($this->user)->postJson("/data/budgets/{$budget->id}/envelopes", [
             'envelope_id' => $revenue->id, 'type' => 'variable', 'amount' => 3000,
         ])->assertCreated();
 
@@ -395,7 +395,7 @@ class BudgetTest extends TestCase
             'name' => 'Partner Rent', 'type' => 'expense', 'color' => '#f43f5e',
         ]);
 
-        $this->actingAs($this->user)->postJson("/api/budgets/{$budget->id}/envelopes", [
+        $this->actingAs($this->user)->postJson("/data/budgets/{$budget->id}/envelopes", [
             'envelope_id' => $membersEnvelope->id, 'type' => 'fixed', 'amount' => 100,
         ])->assertUnprocessable()->assertJsonValidationErrors('envelope_id');
     }
@@ -410,14 +410,14 @@ class BudgetTest extends TestCase
             'user_id' => $this->user->id, 'permission' => ResourcePermissions::CONTRIBUTOR,
         ]);
 
-        $this->actingAs($this->user)->postJson("/api/budgets/{$budget->id}/envelopes", [
+        $this->actingAs($this->user)->postJson("/data/budgets/{$budget->id}/envelopes", [
             'envelope_id' => $membersEnvelope->id, 'type' => 'fixed', 'amount' => 100,
         ])->assertCreated();
     }
 
     public function test_profile_collaborators_cannot_create_budgets(): void
     {
-        $this->actingAs($this->member)->postJson('/api/budgets', [
+        $this->actingAs($this->member)->postJson('/data/budgets', [
             'profile_id' => $this->profile->id,
         ])->assertForbidden();
     }
@@ -430,7 +430,7 @@ class BudgetTest extends TestCase
         ]);
 
         foreach ([-100, 0, 10.5, 'abc'] as $amount) {
-            $this->actingAs($this->user)->postJson("/api/budgets/{$budget->id}/envelopes", [
+            $this->actingAs($this->user)->postJson("/data/budgets/{$budget->id}/envelopes", [
                 'envelope_id' => $envelope->id, 'type' => 'fixed', 'amount' => $amount,
             ])->assertUnprocessable()->assertJsonValidationErrors('amount');
         }
@@ -443,7 +443,7 @@ class BudgetTest extends TestCase
             'name' => 'Theirs', 'type' => 'expense', 'color' => '#f43f5e',
         ]);
 
-        $this->actingAs($this->user)->postJson("/api/budgets/{$budget->id}/envelopes", [
+        $this->actingAs($this->user)->postJson("/data/budgets/{$budget->id}/envelopes", [
             'envelope_id' => $envelope->id, 'type' => 'fixed', 'amount' => 100,
         ])->assertUnprocessable()->assertJsonValidationErrors('envelope_id');
     }
@@ -455,11 +455,11 @@ class BudgetTest extends TestCase
             'name' => 'Rent', 'type' => 'expense', 'color' => '#f43f5e',
         ]);
 
-        $this->actingAs($this->user)->postJson("/api/budgets/{$budget->id}/envelopes", [
+        $this->actingAs($this->user)->postJson("/data/budgets/{$budget->id}/envelopes", [
             'envelope_id' => $envelope->id, 'type' => 'fixed', 'amount' => 100,
         ])->assertCreated();
 
-        $this->actingAs($this->user)->postJson("/api/budgets/{$budget->id}/envelopes", [
+        $this->actingAs($this->user)->postJson("/data/budgets/{$budget->id}/envelopes", [
             'envelope_id' => $envelope->id, 'type' => 'fixed', 'amount' => 200,
         ])->assertUnprocessable()->assertJsonValidationErrors('envelope_id');
     }
@@ -478,15 +478,15 @@ class BudgetTest extends TestCase
             'envelope_id' => $envelope->id, 'amount' => -100, 'type' => 'fixed',
         ]);
 
-        $this->actingAs($this->user)->postJson("/api/budgets/{$budget->id}/envelopes", [
+        $this->actingAs($this->user)->postJson("/data/budgets/{$budget->id}/envelopes", [
             'envelope_id' => $envelope->id, 'type' => 'fixed', 'amount' => 100,
         ])->assertUnprocessable();
 
-        $this->actingAs($this->user)->patchJson("/api/budgets/{$budget->id}/envelopes/{$envelope->id}", [
+        $this->actingAs($this->user)->patchJson("/data/budgets/{$budget->id}/envelopes/{$envelope->id}", [
             'amount' => 200,
         ])->assertUnprocessable();
 
-        $this->actingAs($this->user)->deleteJson("/api/budgets/{$budget->id}/envelopes/{$envelope->id}")
+        $this->actingAs($this->user)->deleteJson("/data/budgets/{$budget->id}/envelopes/{$envelope->id}")
             ->assertUnprocessable();
     }
 
@@ -522,7 +522,7 @@ class BudgetTest extends TestCase
         $budget->envelopes()->create(['envelope_id' => $rent->id, 'amount' => -100, 'type' => 'fixed']);
 
         $this->publishConcurrentlyAfterRouteBinding($budget);
-        $this->actingAs($this->user)->postJson("/api/budgets/{$budget->id}/envelopes", [
+        $this->actingAs($this->user)->postJson("/data/budgets/{$budget->id}/envelopes", [
             'envelope_id' => $food->id, 'type' => 'fixed', 'amount' => 100,
         ])->assertUnprocessable()->assertJsonValidationErrors('budget');
         $this->assertDatabaseMissing('budget_envelopes', ['envelope_id' => $food->id]);
@@ -530,7 +530,7 @@ class BudgetTest extends TestCase
         DB::table('budgets')->where('id', $budget->id)->update(['published_at' => null, 'effective_year' => 0, 'effective_month' => 0]);
         Budget::flushEventListeners();
         $this->publishConcurrentlyAfterRouteBinding($budget);
-        $this->actingAs($this->user)->patchJson("/api/budgets/{$budget->id}/envelopes/{$rent->id}", [
+        $this->actingAs($this->user)->patchJson("/data/budgets/{$budget->id}/envelopes/{$rent->id}", [
             'amount' => 999, 'expected_revision' => 1,
         ])->assertUnprocessable()->assertJsonValidationErrors('budget');
         $this->assertEncryptedAmount(BudgetEnvelope::class, ['envelope_id' => $rent->id], 'amount', -100);
@@ -538,7 +538,7 @@ class BudgetTest extends TestCase
         DB::table('budgets')->where('id', $budget->id)->update(['published_at' => null, 'effective_year' => 0, 'effective_month' => 0]);
         Budget::flushEventListeners();
         $this->publishConcurrentlyAfterRouteBinding($budget);
-        $this->actingAs($this->user)->deleteJson("/api/budgets/{$budget->id}/envelopes/{$rent->id}")
+        $this->actingAs($this->user)->deleteJson("/data/budgets/{$budget->id}/envelopes/{$rent->id}")
             ->assertUnprocessable()->assertJsonValidationErrors('budget');
         $this->assertDatabaseHas('budget_envelopes', ['envelope_id' => $rent->id]);
     }
@@ -549,7 +549,7 @@ class BudgetTest extends TestCase
 
         $this->publishConcurrentlyAfterRouteBinding($budget);
 
-        $this->actingAs($this->user)->postJson("/api/budgets/{$budget->id}/publish")
+        $this->actingAs($this->user)->postJson("/data/budgets/{$budget->id}/publish")
             ->assertUnprocessable()->assertJsonValidationErrors('budget');
     }
 
@@ -569,7 +569,7 @@ class BudgetTest extends TestCase
             ]);
         });
 
-        $this->actingAs($this->user)->postJson("/api/budgets/{$budget->id}/envelopes", [
+        $this->actingAs($this->user)->postJson("/data/budgets/{$budget->id}/envelopes", [
             'envelope_id' => $envelope->id, 'type' => 'fixed', 'amount' => 100,
         ])->assertUnprocessable()->assertJsonValidationErrors('envelope_id');
     }
@@ -584,7 +584,7 @@ class BudgetTest extends TestCase
             'envelope_id' => $envelope->id, 'amount' => -100, 'type' => 'fixed',
         ]);
 
-        $this->actingAs($this->user)->patchJson("/api/budgets/{$budget->id}/envelopes/{$envelope->id}", [
+        $this->actingAs($this->user)->patchJson("/data/budgets/{$budget->id}/envelopes/{$envelope->id}", [
             'amount' => 250,
             'expected_revision' => 1,
         ])->assertOk()->assertJsonPath('envelope.amount', -250)
@@ -603,7 +603,7 @@ class BudgetTest extends TestCase
             'envelope_id' => $envelope->id, 'amount' => -100, 'type' => 'fixed',
         ]);
 
-        $this->actingAs($this->user)->patchJson("/api/budgets/{$budget->id}/envelopes/{$envelope->id}", [
+        $this->actingAs($this->user)->patchJson("/data/budgets/{$budget->id}/envelopes/{$envelope->id}", [
             'amount' => 250,
         ])->assertUnprocessable()->assertJsonValidationErrors('expected_revision');
     }
@@ -624,13 +624,13 @@ class BudgetTest extends TestCase
         ]);
 
         // The first writer lands: the assignment now lives at revision 2.
-        $this->actingAs($this->user)->patchJson("/api/budgets/{$budget->id}/envelopes/{$envelope->id}", [
+        $this->actingAs($this->user)->patchJson("/data/budgets/{$budget->id}/envelopes/{$envelope->id}", [
             'amount' => 250, 'expected_revision' => 1,
         ])->assertOk()->assertJsonPath('envelope.revision', 2);
 
         // The second writer still edits against revision 1: refused, with
         // the current assignment in the response so it can reconcile.
-        $response = $this->actingAs($this->user)->patchJson("/api/budgets/{$budget->id}/envelopes/{$envelope->id}", [
+        $response = $this->actingAs($this->user)->patchJson("/data/budgets/{$budget->id}/envelopes/{$envelope->id}", [
             'amount' => 999, 'expected_revision' => 1,
         ]);
         $response->assertStatus(409)
@@ -651,11 +651,11 @@ class BudgetTest extends TestCase
             'envelope_id' => $envelope->id, 'amount' => -100, 'type' => 'fixed',
         ]);
 
-        $this->actingAs($this->user)->patchJson("/api/budgets/{$budget->id}/envelopes/{$envelope->id}", [
+        $this->actingAs($this->user)->patchJson("/data/budgets/{$budget->id}/envelopes/{$envelope->id}", [
             'amount' => 250, 'expected_revision' => 0,
         ])->assertUnprocessable()->assertJsonValidationErrors('expected_revision');
 
-        $this->actingAs($this->user)->patchJson("/api/budgets/{$budget->id}/envelopes/{$envelope->id}", [
+        $this->actingAs($this->user)->patchJson("/data/budgets/{$budget->id}/envelopes/{$envelope->id}", [
             'amount' => 250, 'expected_revision' => 'two',
         ])->assertUnprocessable()->assertJsonValidationErrors('expected_revision');
     }
@@ -670,7 +670,7 @@ class BudgetTest extends TestCase
             'envelope_id' => $envelope->id, 'amount' => -100, 'type' => 'fixed',
         ]);
 
-        $this->actingAs($this->user)->deleteJson("/api/budgets/{$budget->id}/envelopes/{$envelope->id}")
+        $this->actingAs($this->user)->deleteJson("/data/budgets/{$budget->id}/envelopes/{$envelope->id}")
             ->assertNoContent();
 
         $this->assertDatabaseMissing('budget_envelopes', ['budget_id' => $budget->id]);
@@ -684,7 +684,7 @@ class BudgetTest extends TestCase
     {
         $budget = $this->createBudget($this->user);
 
-        $response = $this->actingAs($this->user)->postJson("/api/budgets/{$budget->id}/publish");
+        $response = $this->actingAs($this->user)->postJson("/data/budgets/{$budget->id}/publish");
 
         $response->assertOk();
         $budget->refresh();
@@ -706,7 +706,7 @@ class BudgetTest extends TestCase
             ]);
             $draft = $this->createBudget($this->user);
 
-            $this->actingAs($this->user)->postJson("/api/budgets/{$draft->id}/publish", [
+            $this->actingAs($this->user)->postJson("/data/budgets/{$draft->id}/publish", [
                 'timezone' => 'Australia/Sydney',
                 'month' => '2026-12',
             ])->assertOk()
@@ -734,7 +734,7 @@ class BudgetTest extends TestCase
             // The client means December; without its time zone the server's
             // month (November) applies — refused rather than replacing
             // November's budget.
-            $this->actingAs($this->user)->postJson("/api/budgets/{$draft->id}/publish", [
+            $this->actingAs($this->user)->postJson("/data/budgets/{$draft->id}/publish", [
                 'month' => '2026-12',
             ])->assertUnprocessable()->assertJsonValidationErrors('month');
 
@@ -749,7 +749,7 @@ class BudgetTest extends TestCase
     {
         $draft = $this->createBudget($this->user);
 
-        $this->actingAs($this->user)->postJson("/api/budgets/{$draft->id}/publish", [
+        $this->actingAs($this->user)->postJson("/data/budgets/{$draft->id}/publish", [
             'timezone' => 'Mars/Olympus_Mons',
         ])->assertUnprocessable()->assertJsonValidationErrors('timezone');
 
@@ -759,9 +759,9 @@ class BudgetTest extends TestCase
     public function test_publishing_twice_is_rejected(): void
     {
         $budget = $this->createBudget($this->user);
-        $this->actingAs($this->user)->postJson("/api/budgets/{$budget->id}/publish")->assertOk();
+        $this->actingAs($this->user)->postJson("/data/budgets/{$budget->id}/publish")->assertOk();
 
-        $this->actingAs($this->user)->postJson("/api/budgets/{$budget->id}/publish")
+        $this->actingAs($this->user)->postJson("/data/budgets/{$budget->id}/publish")
             ->assertUnprocessable()->assertJsonValidationErrors('budget');
     }
 
@@ -775,7 +775,7 @@ class BudgetTest extends TestCase
         ]);
         $draft = $this->createBudget($this->user);
 
-        $this->actingAs($this->user)->postJson("/api/budgets/{$draft->id}/publish")->assertOk();
+        $this->actingAs($this->user)->postJson("/data/budgets/{$draft->id}/publish")->assertOk();
 
         $this->assertDatabaseMissing('budgets', ['id' => $previous->id]);
         $this->assertDatabaseHas('budgets', ['id' => $draft->id, 'effective_month' => $now->month]);
@@ -789,7 +789,7 @@ class BudgetTest extends TestCase
         });
 
         $budget = $this->createBudget($this->user);
-        $this->actingAs($this->user)->postJson("/api/budgets/{$budget->id}/publish")->assertOk();
+        $this->actingAs($this->user)->postJson("/data/budgets/{$budget->id}/publish")->assertOk();
 
         // The one-draft / one-published-per-month read-then-write is guarded
         // by a pessimistic lock on the parent profile row inside the
@@ -819,7 +819,7 @@ class BudgetTest extends TestCase
         ]);
         $draft = $this->createBudget($this->user);
 
-        $this->actingAs($this->user)->postJson("/api/budgets/{$draft->id}/publish")->assertOk();
+        $this->actingAs($this->user)->postJson("/data/budgets/{$draft->id}/publish")->assertOk();
 
         $this->assertDatabaseHas('budgets', ['id' => $previous->id]);
     }
@@ -848,7 +848,7 @@ class BudgetTest extends TestCase
         ]);
 
         $draft = $this->createBudget($this->user);
-        $this->actingAs($this->user)->postJson("/api/budgets/{$draft->id}/publish")->assertOk();
+        $this->actingAs($this->user)->postJson("/data/budgets/{$draft->id}/publish")->assertOk();
 
         // Transactions do not reference budgets — the replaced budget is
         // deleted immediately and the transaction is unaffected.
@@ -875,7 +875,7 @@ class BudgetTest extends TestCase
             'envelope_id' => $envelope->id, 'amount' => -1300, 'type' => 'fixed',
         ]);
 
-        $response = $this->actingAs($this->user)->postJson("/api/budgets/{$budget->id}/clone");
+        $response = $this->actingAs($this->user)->postJson("/data/budgets/{$budget->id}/clone");
 
         $response->assertCreated()->assertJsonMissingPath('budget.currency');
         $draft = Budget::whereNull('published_at')->firstOrFail();
@@ -893,7 +893,7 @@ class BudgetTest extends TestCase
     {
         $draft = $this->createBudget($this->user);
 
-        $this->actingAs($this->user)->postJson("/api/budgets/{$draft->id}/clone")
+        $this->actingAs($this->user)->postJson("/data/budgets/{$draft->id}/clone")
             ->assertUnprocessable();
 
         $published = $this->createBudget($this->user, [
@@ -902,7 +902,7 @@ class BudgetTest extends TestCase
             'effective_month' => now()->month,
         ]);
 
-        $this->actingAs($this->user)->postJson("/api/budgets/{$published->id}/clone")
+        $this->actingAs($this->user)->postJson("/data/budgets/{$published->id}/clone")
             ->assertUnprocessable()->assertJsonValidationErrors('budget');
     }
 
@@ -914,7 +914,7 @@ class BudgetTest extends TestCase
     {
         $budget = $this->createBudget($this->user);
 
-        $this->actingAs($this->user)->postJson("/api/budgets/{$budget->id}/shares", [
+        $this->actingAs($this->user)->postJson("/data/budgets/{$budget->id}/shares", [
             'user_id' => $this->member->id,
             'permission' => 'contributor',
         ])->assertCreated();
@@ -930,14 +930,14 @@ class BudgetTest extends TestCase
     {
         $budget = $this->createBudget($this->user);
 
-        $this->actingAs($this->user)->postJson("/api/budgets/{$budget->id}/shares", [
+        $this->actingAs($this->user)->postJson("/data/budgets/{$budget->id}/shares", [
             'user_id' => $this->stranger->id,
             'permission' => 'viewer',
         ])->assertUnprocessable()->assertJsonValidationErrors('user_id');
 
         // Sharing with the owner themselves is rejected (they already hold
         // the owner row).
-        $this->actingAs($this->user)->postJson("/api/budgets/{$budget->id}/shares", [
+        $this->actingAs($this->user)->postJson("/data/budgets/{$budget->id}/shares", [
             'user_id' => $this->user->id,
             'permission' => 'viewer',
         ])->assertUnprocessable()->assertJsonValidationErrors('user_id');
@@ -947,7 +947,7 @@ class BudgetTest extends TestCase
     {
         $budget = $this->createBudget($this->user);
 
-        $this->actingAs($this->user)->postJson("/api/budgets/{$budget->id}/shares", [
+        $this->actingAs($this->user)->postJson("/data/budgets/{$budget->id}/shares", [
             'user_id' => $this->member->id,
             'permission' => 'owner',
         ])->assertUnprocessable()->assertJsonValidationErrors('permission');
@@ -961,7 +961,7 @@ class BudgetTest extends TestCase
             'permission' => BudgetPermission::PERMISSION_VIEWER,
         ]);
 
-        $this->actingAs($this->user)->patchJson("/api/budgets/{$budget->id}/shares/{$this->member->id}", [
+        $this->actingAs($this->user)->patchJson("/data/budgets/{$budget->id}/shares/{$this->member->id}", [
             'permission' => 'contributor',
         ])->assertOk();
 
@@ -971,7 +971,7 @@ class BudgetTest extends TestCase
             'permission' => 'contributor',
         ]);
 
-        $this->actingAs($this->user)->deleteJson("/api/budgets/{$budget->id}/shares/{$this->member->id}")
+        $this->actingAs($this->user)->deleteJson("/data/budgets/{$budget->id}/shares/{$this->member->id}")
             ->assertNoContent();
 
         $this->assertDatabaseMissing('budget_permissions', ['budget_id' => $budget->id, 'user_id' => $this->member->id]);
@@ -981,7 +981,7 @@ class BudgetTest extends TestCase
     {
         $budget = $this->createBudget($this->user);
 
-        $this->actingAs($this->user)->deleteJson("/api/budgets/{$budget->id}/shares/{$this->user->id}")
+        $this->actingAs($this->user)->deleteJson("/data/budgets/{$budget->id}/shares/{$this->user->id}")
             ->assertUnprocessable();
 
         $this->assertDatabaseHas('budget_permissions', ['budget_id' => $budget->id, 'user_id' => $this->user->id]);
@@ -991,7 +991,7 @@ class BudgetTest extends TestCase
     {
         $budget = $this->createBudget($this->user);
 
-        $this->actingAs($this->member)->getJson("/api/budgets/{$budget->id}/shares")
+        $this->actingAs($this->member)->getJson("/data/budgets/{$budget->id}/shares")
             ->assertOk()->assertJsonCount(2, 'shares')
             ->assertJsonPath('shares.0.permission', 'owner')
             ->assertJsonPath('shares.0.explicit', true)
@@ -1000,7 +1000,7 @@ class BudgetTest extends TestCase
             ->assertJsonPath('shares.1.permission', 'viewer')
             ->assertJsonPath('shares.1.explicit', false);
 
-        $this->actingAs($this->stranger)->getJson("/api/budgets/{$budget->id}/shares")
+        $this->actingAs($this->stranger)->getJson("/data/budgets/{$budget->id}/shares")
             ->assertNotFound();
     }
 
@@ -1008,7 +1008,7 @@ class BudgetTest extends TestCase
     {
         $budget = $this->createBudget($this->user);
 
-        $this->actingAs($this->user)->deleteJson("/api/budgets/{$budget->id}/shares/{$this->member->id}")
+        $this->actingAs($this->user)->deleteJson("/data/budgets/{$budget->id}/shares/{$this->member->id}")
             ->assertNotFound();
 
         $this->assertDatabaseCount('budget_permissions', 1);
@@ -1023,7 +1023,7 @@ class BudgetTest extends TestCase
             'effective_month' => now()->month,
         ]);
 
-        $this->actingAs($this->user)->postJson("/api/budgets/{$budget->id}/transfer-ownership", [
+        $this->actingAs($this->user)->postJson("/data/budgets/{$budget->id}/transfer-ownership", [
             'user_id' => $this->member->id,
         ])->assertOk();
 
@@ -1045,13 +1045,13 @@ class BudgetTest extends TestCase
         // nor replace it (single draft slot).
         $draft = $this->createBudget($this->user);
 
-        $this->actingAs($this->user)->postJson("/api/budgets/{$draft->id}/transfer-ownership", [
+        $this->actingAs($this->user)->postJson("/data/budgets/{$draft->id}/transfer-ownership", [
             'user_id' => $this->member->id,
         ])->assertUnprocessable()->assertJsonValidationErrors(['user_id' => 'A draft budget can only be owned by the profile owner.']);
 
         $this->assertSame(ResourcePermissions::OWNER, $draft->fresh()->permissionFor($this->user));
         $this->assertSame(ResourcePermissions::VIEWER, $draft->fresh()->permissionFor($this->member));
-        $this->actingAs($this->user)->postJson("/api/budgets/{$draft->id}/publish")->assertOk();
+        $this->actingAs($this->user)->postJson("/data/budgets/{$draft->id}/publish")->assertOk();
     }
 
     public function test_a_draft_held_by_a_collaborator_can_be_handed_back_to_the_profile_owner(): void
@@ -1059,11 +1059,11 @@ class BudgetTest extends TestCase
         // A draft stranded with a collaborator before the rule above.
         $draft = $this->createBudget($this->member);
 
-        $this->actingAs($this->member)->postJson("/api/budgets/{$draft->id}/transfer-ownership", [
+        $this->actingAs($this->member)->postJson("/data/budgets/{$draft->id}/transfer-ownership", [
             'user_id' => $this->user->id,
         ])->assertOk();
 
-        $this->actingAs($this->user)->postJson("/api/budgets/{$draft->id}/publish")->assertOk();
+        $this->actingAs($this->user)->postJson("/data/budgets/{$draft->id}/publish")->assertOk();
     }
 
     public function test_the_migration_hands_stranded_drafts_back_to_the_profile_owner(): void
@@ -1094,11 +1094,11 @@ class BudgetTest extends TestCase
     {
         $budget = $this->createBudget($this->user);
 
-        $this->actingAs($this->user)->postJson("/api/budgets/{$budget->id}/transfer-ownership", [
+        $this->actingAs($this->user)->postJson("/data/budgets/{$budget->id}/transfer-ownership", [
             'user_id' => $this->stranger->id,
         ])->assertUnprocessable()->assertJsonValidationErrors('user_id');
 
-        $this->actingAs($this->member)->postJson("/api/budgets/{$budget->id}/transfer-ownership", [
+        $this->actingAs($this->member)->postJson("/data/budgets/{$budget->id}/transfer-ownership", [
             'user_id' => $this->member->id,
         ])->assertForbidden();
     }

@@ -16,12 +16,12 @@ that keep it consistent.
 | Undo window (server)      | `Transaction::UNDO_WINDOW_SECONDS` = **3 minutes**               |
 | Undo toast (client)       | **30 seconds** (`UNDO_TOAST_DURATION_MS` in `pages/Ledger.vue`)  |
 | Purge                     | `php artisan transactions:purge-deleted`, scheduled every minute |
-| Restore endpoint          | `POST /api/transactions/{transaction}/restore`                   |
+| Restore endpoint          | `POST /data/transactions/{transaction}/restore`                   |
 | Who may delete or restore | The same rules ([Ledger → Permissions](ledger.md#permissions))   |
 
 Workflow:
 
-1. **Delete.** The delete button calls `DELETE /api/transactions/{id}` right
+1. **Delete.** The delete button calls `DELETE /data/transactions/{id}` right
    away, without a confirmation dialog. It sets
    `transactions.deleted_at`. From then on, the row is excluded from every
    Eloquent query: the ledger list, the totals and "remaining allocated", the

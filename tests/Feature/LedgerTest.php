@@ -124,7 +124,7 @@ class LedgerTest extends TestCase
 
     public function test_guests_cannot_access_the_ledger_api(): void
     {
-        $this->getJson('/api/ledgers')->assertUnauthorized();
+        $this->getJson('/data/ledgers')->assertUnauthorized();
     }
 
     public function test_index_loads_only_the_callers_share_rows(): void
@@ -134,7 +134,7 @@ class LedgerTest extends TestCase
         $this->createLedger($this->user, ['name' => 'Implicit']);
 
         $queries = $this->queriesDuring(function (): void {
-            $ledgers = collect($this->actingAs($this->member)->getJson('/api/ledgers?profile_id='.$this->profile->id)
+            $ledgers = collect($this->actingAs($this->member)->getJson('/data/ledgers?profile_id='.$this->profile->id)
                 ->assertOk()
                 ->json('ledgers'))
                 ->keyBy('name');
@@ -163,7 +163,7 @@ class LedgerTest extends TestCase
         ]);
         $theirs->permissions()->create(['user_id' => $this->stranger->id, 'permission' => 'owner']);
 
-        $response = $this->actingAs($this->user)->getJson('/api/ledgers?profile_id='.$this->profile->id);
+        $response = $this->actingAs($this->user)->getJson('/data/ledgers?profile_id='.$this->profile->id);
 
         $response->assertOk();
         $data = $response->json('ledgers');
@@ -178,18 +178,18 @@ class LedgerTest extends TestCase
     {
         $ledger = $this->createLedger($this->user);
 
-        $this->actingAs($this->member)->getJson('/api/ledgers?profile_id='.$this->profile->id)
+        $this->actingAs($this->member)->getJson('/data/ledgers?profile_id='.$this->profile->id)
             ->assertOk()->assertJsonPath('ledgers.0.permission', 'viewer');
 
-        $this->actingAs($this->member)->postJson("/api/ledgers/{$ledger->id}/close")
+        $this->actingAs($this->member)->postJson("/data/ledgers/{$ledger->id}/close")
             ->assertForbidden();
-        $this->actingAs($this->member)->deleteJson("/api/ledgers/{$ledger->id}")
+        $this->actingAs($this->member)->deleteJson("/data/ledgers/{$ledger->id}")
             ->assertForbidden();
     }
 
     public function test_store_creates_a_ledger_with_an_owner_share(): void
     {
-        $response = $this->actingAs($this->user)->postJson('/api/ledgers', [
+        $response = $this->actingAs($this->user)->postJson('/data/ledgers', [
             'profile_id' => $this->profile->id,
             'name' => '2026',
             'start_date' => '2026-01-01',
@@ -213,7 +213,7 @@ class LedgerTest extends TestCase
 
     public function test_store_supports_a_debt_starting_balance(): void
     {
-        $this->actingAs($this->user)->postJson('/api/ledgers', [
+        $this->actingAs($this->user)->postJson('/data/ledgers', [
             'profile_id' => $this->profile->id,
             'name' => '2026',
             'start_date' => '2026-01-01',
@@ -227,7 +227,7 @@ class LedgerTest extends TestCase
 
     public function test_store_supports_a_zero_starting_balance(): void
     {
-        $this->actingAs($this->user)->postJson('/api/ledgers', [
+        $this->actingAs($this->user)->postJson('/data/ledgers', [
             'profile_id' => $this->profile->id,
             'name' => '2026',
             'start_date' => '2026-01-01',
@@ -241,7 +241,7 @@ class LedgerTest extends TestCase
 
     public function test_store_accepts_a_leap_year_month_as_a_ledger_period(): void
     {
-        $this->actingAs($this->user)->postJson('/api/ledgers', [
+        $this->actingAs($this->user)->postJson('/data/ledgers', [
             'profile_id' => $this->profile->id,
             'name' => 'February 2024',
             'start_date' => '2024-02-01',
@@ -266,15 +266,15 @@ class LedgerTest extends TestCase
             'starting_balance_type' => 'cash',
         ];
 
-        $this->actingAs($this->user)->postJson('/api/ledgers', array_merge($base, [
+        $this->actingAs($this->user)->postJson('/data/ledgers', array_merge($base, [
             'start_date' => '2026-01-02',
         ]))->assertUnprocessable()->assertJsonValidationErrors('start_date');
 
-        $this->actingAs($this->user)->postJson('/api/ledgers', array_merge($base, [
+        $this->actingAs($this->user)->postJson('/data/ledgers', array_merge($base, [
             'end_date' => '2026-12-30',
         ]))->assertUnprocessable()->assertJsonValidationErrors('end_date');
 
-        $this->actingAs($this->user)->postJson('/api/ledgers', array_merge($base, [
+        $this->actingAs($this->user)->postJson('/data/ledgers', array_merge($base, [
             'start_date' => '2026-01-01 00:00:00',
         ]))->assertUnprocessable()->assertJsonValidationErrors('start_date');
     }
@@ -298,15 +298,15 @@ class LedgerTest extends TestCase
     {
         // CQ-R2-3: collaborators get a 403, outsiders a 404 — even with an
         // invalid payload; a missing profile is a validation error.
-        $this->actingAs($this->member)->postJson('/api/ledgers', ['profile_id' => $this->profile->id])
+        $this->actingAs($this->member)->postJson('/data/ledgers', ['profile_id' => $this->profile->id])
             ->assertForbidden();
-        $this->actingAs($this->stranger)->postJson('/api/ledgers', ['profile_id' => $this->profile->id])
+        $this->actingAs($this->stranger)->postJson('/data/ledgers', ['profile_id' => $this->profile->id])
             ->assertNotFound();
-        $this->actingAs($this->user)->postJson('/api/ledgers', ['profile_id' => 999999])
+        $this->actingAs($this->user)->postJson('/data/ledgers', ['profile_id' => 999999])
             ->assertNotFound();
-        $this->actingAs($this->user)->postJson('/api/ledgers', ['name' => '2026'])
+        $this->actingAs($this->user)->postJson('/data/ledgers', ['name' => '2026'])
             ->assertUnprocessable()->assertJsonValidationErrors('profile_id');
-        $this->actingAs($this->user)->postJson('/api/ledgers', ['profile_id' => 'abc'])
+        $this->actingAs($this->user)->postJson('/data/ledgers', ['profile_id' => 'abc'])
             ->assertUnprocessable()->assertJsonValidationErrors('profile_id');
     }
 
@@ -321,20 +321,20 @@ class LedgerTest extends TestCase
             'starting_balance_type' => 'cash',
         ];
 
-        $this->actingAs($this->user)->postJson('/api/ledgers', array_merge($base, ['name' => '']))
+        $this->actingAs($this->user)->postJson('/data/ledgers', array_merge($base, ['name' => '']))
             ->assertUnprocessable()->assertJsonValidationErrors('name');
 
-        $this->actingAs($this->user)->postJson('/api/ledgers', array_merge($base, [
+        $this->actingAs($this->user)->postJson('/data/ledgers', array_merge($base, [
             'start_date' => '2026-12-31', 'end_date' => '2026-01-01',
         ]))->assertUnprocessable()->assertJsonValidationErrors('end_date');
 
-        $this->actingAs($this->user)->postJson('/api/ledgers', array_merge($base, ['starting_balance' => -50]))
+        $this->actingAs($this->user)->postJson('/data/ledgers', array_merge($base, ['starting_balance' => -50]))
             ->assertUnprocessable()->assertJsonValidationErrors('starting_balance');
 
-        $this->actingAs($this->user)->postJson('/api/ledgers', array_merge($base, ['starting_balance_type' => 'gold']))
+        $this->actingAs($this->user)->postJson('/data/ledgers', array_merge($base, ['starting_balance_type' => 'gold']))
             ->assertUnprocessable()->assertJsonValidationErrors('starting_balance_type');
 
-        $this->actingAs($this->user)->postJson('/api/ledgers', array_merge($base, ['profile_id' => 99999]))
+        $this->actingAs($this->user)->postJson('/data/ledgers', array_merge($base, ['profile_id' => 99999]))
             ->assertNotFound();
     }
 
@@ -346,7 +346,7 @@ class LedgerTest extends TestCase
     {
         $ledger = $this->createLedger($this->user);
 
-        $response = $this->actingAs($this->user)->postJson("/api/ledgers/{$ledger->id}/close");
+        $response = $this->actingAs($this->user)->postJson("/data/ledgers/{$ledger->id}/close");
 
         $response->assertOk();
         $this->assertNotNull($response->json('ledger.closed_at'));
@@ -357,10 +357,10 @@ class LedgerTest extends TestCase
     {
         $ledger = $this->createLedger($this->user, ['closed_at' => now()]);
 
-        $this->actingAs($this->user)->postJson("/api/ledgers/{$ledger->id}/close")
+        $this->actingAs($this->user)->postJson("/data/ledgers/{$ledger->id}/close")
             ->assertOk();
 
-        $this->actingAs($this->user)->postJson("/api/ledgers/{$ledger->id}/reopen")
+        $this->actingAs($this->user)->postJson("/data/ledgers/{$ledger->id}/reopen")
             ->assertOk()
             ->assertJsonPath('ledger.status', 'open')
             ->assertJsonPath('ledger.closed_at', null);
@@ -377,7 +377,7 @@ class LedgerTest extends TestCase
         $ledger = $this->createLedger($this->user);
         $envelope = $this->createEnvelope();
 
-        $this->actingAs($this->user)->postJson("/api/ledgers/{$ledger->id}/transactions", [
+        $this->actingAs($this->user)->postJson("/data/ledgers/{$ledger->id}/transactions", [
             'envelope_id' => $envelope->id,
             'amount' => 42,
             'event_at' => '2026-06-15',
@@ -394,7 +394,7 @@ class LedgerTest extends TestCase
         $ledger = $this->createLedger($this->user);
         $envelope = $this->createEnvelope();
 
-        $response = $this->actingAs($this->user)->postJson("/api/ledgers/{$ledger->id}/transactions", [
+        $response = $this->actingAs($this->user)->postJson("/data/ledgers/{$ledger->id}/transactions", [
             'envelope_id' => $envelope->id,
             'amount' => 42,
             'event_at' => '2026-06-15',
@@ -409,7 +409,7 @@ class LedgerTest extends TestCase
         $this->assertNotSame('Reimbursable work lunch', $stored);
 
         $this->actingAs($this->user)
-            ->getJson("/api/ledgers/{$ledger->id}/transactions?from_date=2026-06-01&to_date=2026-06-30")
+            ->getJson("/data/ledgers/{$ledger->id}/transactions?from_date=2026-06-01&to_date=2026-06-30")
             ->assertOk()
             ->assertJsonPath('transactions.0.note', 'Reimbursable work lunch');
     }
@@ -426,13 +426,13 @@ class LedgerTest extends TestCase
             'note' => 'Original note',
         ]);
 
-        $this->actingAs($this->user)->patchJson("/api/transactions/{$transaction->id}/note", [
+        $this->actingAs($this->user)->patchJson("/data/transactions/{$transaction->id}/note", [
             'note' => 'Updated note',
         ])->assertOk()->assertJsonPath('transaction.note', 'Updated note');
 
         $this->assertSame('Updated note', $transaction->fresh()->note);
 
-        $this->actingAs($this->user)->patchJson("/api/transactions/{$transaction->id}/note", [
+        $this->actingAs($this->user)->patchJson("/data/transactions/{$transaction->id}/note", [
             'note' => null,
         ])->assertOk()->assertJsonPath('transaction.note', null);
 
@@ -455,7 +455,7 @@ class LedgerTest extends TestCase
             'note' => 'Private context',
         ]);
 
-        $this->actingAs($this->member)->patchJson("/api/transactions/{$transaction->id}/note", [
+        $this->actingAs($this->member)->patchJson("/data/transactions/{$transaction->id}/note", [
             'note' => 'Not allowed',
         ])->assertForbidden();
 
@@ -466,14 +466,14 @@ class LedgerTest extends TestCase
             'event_at' => '2026-06-16 00:00:00',
             'note' => 'Hidden from this member',
         ]);
-        $this->actingAs($this->member)->patchJson("/api/transactions/{$memberTransaction->id}/note", [
+        $this->actingAs($this->member)->patchJson("/data/transactions/{$memberTransaction->id}/note", [
             'note' => 'Cannot edit a masked note',
         ])->assertForbidden();
 
         // The member can see ledger metadata but has no envelope viewer grant;
         // neither amount nor note crosses that privacy boundary.
         $this->actingAs($this->member)
-            ->getJson("/api/ledgers/{$ledger->id}/transactions?from_date=2026-06-01&to_date=2026-06-30")
+            ->getJson("/data/ledgers/{$ledger->id}/transactions?from_date=2026-06-01&to_date=2026-06-30")
             ->assertOk()
             ->assertJsonPath('transactions.0.masked', true)
             ->assertJsonPath('transactions.0.note', null);
@@ -484,13 +484,13 @@ class LedgerTest extends TestCase
         $ledger = $this->createLedger($this->user);
         $envelope = $this->createEnvelope();
 
-        $this->actingAs($this->user)->postJson("/api/ledgers/{$ledger->id}/transactions", [
+        $this->actingAs($this->user)->postJson("/data/ledgers/{$ledger->id}/transactions", [
             'envelope_id' => $envelope->id,
             'amount' => 42,
             'event_at' => '2026-06-15',
         ])->assertCreated()->assertJsonPath('transaction.note', null);
 
-        $this->actingAs($this->user)->postJson("/api/ledgers/{$ledger->id}/transactions", [
+        $this->actingAs($this->user)->postJson("/data/ledgers/{$ledger->id}/transactions", [
             'envelope_id' => $envelope->id,
             'amount' => 42,
             'event_at' => '2026-06-15',
@@ -498,11 +498,11 @@ class LedgerTest extends TestCase
         ])->assertUnprocessable()->assertJsonValidationErrors('note');
 
         $transaction = Transaction::query()->firstOrFail();
-        $this->actingAs($this->user)->patchJson("/api/transactions/{$transaction->id}/note", [
+        $this->actingAs($this->user)->patchJson("/data/transactions/{$transaction->id}/note", [
             'note' => str_repeat('x', 201),
         ])->assertUnprocessable()->assertJsonValidationErrors('note');
 
-        $this->actingAs($this->user)->patchJson("/api/transactions/{$transaction->id}/note", [
+        $this->actingAs($this->user)->patchJson("/data/transactions/{$transaction->id}/note", [
             'note' => str_repeat('é', 200),
         ])->assertOk();
     }
@@ -536,7 +536,7 @@ class LedgerTest extends TestCase
         $record($ledger, $envelope, '2026-03-23', 'Pending deletion')->delete();
 
         $this->actingAs($this->user)
-            ->getJson("/api/ledgers/{$ledger->id}/transaction-notes?envelope_id={$envelope->id}")
+            ->getJson("/data/ledgers/{$ledger->id}/transaction-notes?envelope_id={$envelope->id}")
             ->assertOk()
             ->assertExactJson(['notes' => [
                 'Market 11', 'Market 10', 'Market 9', 'Market 8', 'Market 7',
@@ -544,7 +544,7 @@ class LedgerTest extends TestCase
             ]]);
 
         $this->actingAs($this->user)
-            ->getJson("/api/ledgers/{$previous->id}/transaction-notes?envelope_id={$other->id}")
+            ->getJson("/data/ledgers/{$previous->id}/transaction-notes?envelope_id={$other->id}")
             ->assertOk()
             ->assertExactJson(['notes' => ['Other envelope']]);
     }
@@ -593,7 +593,7 @@ class LedgerTest extends TestCase
         ])->save();
 
         $this->actingAs($this->user)
-            ->getJson("/api/ledgers/{$ledger->id}/transaction-notes?envelope_id={$envelope->id}")
+            ->getJson("/data/ledgers/{$ledger->id}/transaction-notes?envelope_id={$envelope->id}")
             ->assertOk()
             ->assertExactJson(['notes' => ['Family profile']]);
     }
@@ -609,7 +609,7 @@ class LedgerTest extends TestCase
             'event_at' => '2026-03-01 00:00:00',
             'note' => 'Owner context',
         ]);
-        $url = "/api/ledgers/{$ledger->id}/transaction-notes?envelope_id={$envelope->id}";
+        $url = "/data/ledgers/{$ledger->id}/transaction-notes?envelope_id={$envelope->id}";
 
         // Implicit viewer of the ledger: cannot record, so no suggestions.
         $this->actingAs($this->member)->getJson($url)->assertForbidden();
@@ -630,7 +630,7 @@ class LedgerTest extends TestCase
         $this->actingAs($this->member)->getJson($url)
             ->assertOk()->assertExactJson(['notes' => ['Owner context']]);
 
-        $this->actingAs($this->member)->getJson("/api/ledgers/{$ledger->id}/transaction-notes")
+        $this->actingAs($this->member)->getJson("/data/ledgers/{$ledger->id}/transaction-notes")
             ->assertUnprocessable()->assertJsonValidationErrors('envelope_id');
     }
 
@@ -639,7 +639,7 @@ class LedgerTest extends TestCase
         $ledger = $this->createLedger($this->user);
         $envelope = $this->createEnvelope();
 
-        $response = $this->actingAs($this->user)->postJson("/api/ledgers/{$ledger->id}/transactions", [
+        $response = $this->actingAs($this->user)->postJson("/data/ledgers/{$ledger->id}/transactions", [
             'envelope_id' => $envelope->id,
             'amount' => 12.34,
             'event_at' => '2026-06-15',
@@ -658,7 +658,7 @@ class LedgerTest extends TestCase
         $budget = $this->createPublishedBudget($this->user);
         [$revenueAssignment, $expenseAssignment] = $budget->envelopes()->get()->sortByDesc('amount')->values();
 
-        $this->actingAs($this->user)->postJson("/api/ledgers/{$ledger->id}/transactions", [
+        $this->actingAs($this->user)->postJson("/data/ledgers/{$ledger->id}/transactions", [
             'envelope_id' => $revenueAssignment->envelope_id,
             'amount' => 42,
             'event_at' => '2026-06-15',
@@ -667,7 +667,7 @@ class LedgerTest extends TestCase
         // remaining_allocated is a range-view concept; the create response
         // omits it.
         $this->assertArrayNotHasKey('remaining_allocated', $this->actingAs($this->user)
-            ->postJson("/api/ledgers/{$ledger->id}/transactions", [
+            ->postJson("/data/ledgers/{$ledger->id}/transactions", [
                 'envelope_id' => $expenseAssignment->envelope_id,
                 'amount' => 75,
                 'event_at' => '2026-06-20',
@@ -691,7 +691,7 @@ class LedgerTest extends TestCase
         $envelope = $budget->envelopes()->first();
 
         foreach ([-10, 0, 1.234, 'abc'] as $amount) {
-            $this->actingAs($this->user)->postJson("/api/ledgers/{$ledger->id}/transactions", [
+            $this->actingAs($this->user)->postJson("/data/ledgers/{$ledger->id}/transactions", [
                 'envelope_id' => $envelope->envelope_id,
                 'amount' => $amount,
                 'event_at' => '2026-06-15',
@@ -705,13 +705,13 @@ class LedgerTest extends TestCase
         $budget = $this->createPublishedBudget($this->user);
         $envelope = $budget->envelopes()->first();
 
-        $this->actingAs($this->user)->postJson("/api/ledgers/{$ledger->id}/transactions", [
+        $this->actingAs($this->user)->postJson("/data/ledgers/{$ledger->id}/transactions", [
             'envelope_id' => $envelope->envelope_id,
             'amount' => 10,
             'event_at' => '2025-12-31',
         ])->assertUnprocessable()->assertJsonValidationErrors('event_at');
 
-        $this->actingAs($this->user)->postJson("/api/ledgers/{$ledger->id}/transactions", [
+        $this->actingAs($this->user)->postJson("/data/ledgers/{$ledger->id}/transactions", [
             'envelope_id' => $envelope->envelope_id,
             'amount' => 10,
             'event_at' => '2027-01-01',
@@ -734,7 +734,7 @@ class LedgerTest extends TestCase
         }
 
         $response = $this->actingAs($this->user)->getJson(
-            "/api/ledgers/{$ledger->id}/transactions?from_date=2026-05-01&to_date=2026-05-31"
+            "/data/ledgers/{$ledger->id}/transactions?from_date=2026-05-01&to_date=2026-05-31"
         );
 
         $response->assertOk();
@@ -754,7 +754,7 @@ class LedgerTest extends TestCase
         $budget = $this->createPublishedBudget($this->user);
         $envelope = $budget->envelopes()->first();
 
-        $this->actingAs($this->user)->postJson("/api/ledgers/{$ledger->id}/transactions", [
+        $this->actingAs($this->user)->postJson("/data/ledgers/{$ledger->id}/transactions", [
             'envelope_id' => $envelope->envelope_id,
             'amount' => 10,
             'event_at' => '2026-06-15',
@@ -766,14 +766,14 @@ class LedgerTest extends TestCase
         // CQ-R2-3: a viewer learns nothing about the ledger's state.
         $ledger = $this->createLedger($this->user, ['closed_at' => now()]);
 
-        $this->actingAs($this->member)->postJson("/api/ledgers/{$ledger->id}/transactions", [
+        $this->actingAs($this->member)->postJson("/data/ledgers/{$ledger->id}/transactions", [
             'envelope_id' => 1,
             'amount' => 10,
             'event_at' => '2026-06-15',
         ])->assertForbidden();
 
-        $this->actingAs($this->member)->postJson("/api/ledgers/{$ledger->id}/transactions", [])->assertForbidden();
-        $this->actingAs($this->stranger)->postJson("/api/ledgers/{$ledger->id}/transactions", [])->assertNotFound();
+        $this->actingAs($this->member)->postJson("/data/ledgers/{$ledger->id}/transactions", [])->assertForbidden();
+        $this->actingAs($this->stranger)->postJson("/data/ledgers/{$ledger->id}/transactions", [])->assertNotFound();
     }
 
     public function test_transactions_cannot_be_deleted_from_a_closed_ledger(): void
@@ -788,7 +788,7 @@ class LedgerTest extends TestCase
             'event_at' => '2026-06-15 00:00:00',
         ]);
 
-        $this->actingAs($this->user)->deleteJson("/api/transactions/{$transaction->id}")
+        $this->actingAs($this->user)->deleteJson("/data/transactions/{$transaction->id}")
             ->assertUnprocessable()->assertJsonValidationErrors('ledger');
     }
 
@@ -922,7 +922,7 @@ class LedgerTest extends TestCase
             'event_at' => '2026-06-15 00:00:00',
         ]);
 
-        $this->actingAs($this->user)->deleteJson("/api/transactions/{$transaction->id}")
+        $this->actingAs($this->user)->deleteJson("/data/transactions/{$transaction->id}")
             ->assertNoContent();
 
         // Soft-deleted: restorable during the undo window, then purged
@@ -954,9 +954,9 @@ class LedgerTest extends TestCase
         ]);
 
         // A ledger contributor may delete only their own entries.
-        $this->actingAs($this->member)->deleteJson("/api/transactions/{$ownerEntry->id}")
+        $this->actingAs($this->member)->deleteJson("/data/transactions/{$ownerEntry->id}")
             ->assertForbidden();
-        $this->actingAs($this->member)->deleteJson("/api/transactions/{$contributorEntry->id}")
+        $this->actingAs($this->member)->deleteJson("/data/transactions/{$contributorEntry->id}")
             ->assertNoContent();
 
         // A viewer (implicit member) cannot delete anything.
@@ -967,7 +967,7 @@ class LedgerTest extends TestCase
             'event_at' => '2026-06-17 00:00:00',
         ]);
         $this->profile->members()->attach($this->stranger->id, ['is_owner' => false]);
-        $this->actingAs($this->stranger)->deleteJson("/api/transactions/{$other->id}")
+        $this->actingAs($this->stranger)->deleteJson("/data/transactions/{$other->id}")
             ->assertForbidden();
     }
 
@@ -979,13 +979,13 @@ class LedgerTest extends TestCase
     {
         $ledger = $this->createLedger($this->user);
 
-        $this->actingAs($this->stranger)->getJson("/api/ledgers/{$ledger->id}/transactions")
+        $this->actingAs($this->stranger)->getJson("/data/ledgers/{$ledger->id}/transactions")
             ->assertNotFound();
 
-        $this->actingAs($this->stranger)->deleteJson("/api/ledgers/{$ledger->id}")
+        $this->actingAs($this->stranger)->deleteJson("/data/ledgers/{$ledger->id}")
             ->assertNotFound();
 
-        $this->actingAs($this->stranger)->postJson("/api/ledgers/{$ledger->id}/close")
+        $this->actingAs($this->stranger)->postJson("/data/ledgers/{$ledger->id}/close")
             ->assertNotFound();
     }
 
@@ -1001,7 +1001,7 @@ class LedgerTest extends TestCase
             'event_at' => '2026-06-15 00:00:00',
         ]);
 
-        $this->actingAs($this->user)->deleteJson("/api/ledgers/{$ledger->id}")
+        $this->actingAs($this->user)->deleteJson("/data/ledgers/{$ledger->id}")
             ->assertNoContent();
 
         $this->assertDatabaseMissing('ledgers', ['id' => $ledger->id]);
@@ -1021,7 +1021,7 @@ class LedgerTest extends TestCase
             'event_at' => '2026-06-15 00:00:00',
         ]);
 
-        $this->actingAs($this->user)->deleteJson("/api/budgets/{$budget->id}")
+        $this->actingAs($this->user)->deleteJson("/data/budgets/{$budget->id}")
             ->assertNoContent();
 
         $this->assertDatabaseMissing('budgets', ['id' => $budget->id]);
@@ -1085,7 +1085,7 @@ class LedgerTest extends TestCase
             ]);
 
         $response = $this->actingAs($this->member)->getJson(
-            "/api/ledgers/{$ledger->id}/transactions?from_date=2026-06-01&to_date=2026-06-30"
+            "/data/ledgers/{$ledger->id}/transactions?from_date=2026-06-01&to_date=2026-06-30"
         );
 
         $response->assertOk();
@@ -1125,7 +1125,7 @@ class LedgerTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->user)->getJson(
-            "/api/ledgers/{$ledger->id}/transactions?from_date=2026-06-01&to_date=2026-06-30"
+            "/data/ledgers/{$ledger->id}/transactions?from_date=2026-06-01&to_date=2026-06-30"
         );
 
         $row = $response->json('transactions.0');
@@ -1178,13 +1178,13 @@ class LedgerTest extends TestCase
 
         // June: -200 − (-50).
         $juneRows = $this->actingAs($this->user)
-            ->getJson("/api/ledgers/{$ledger->id}/transactions?from_date=2026-06-01&to_date=2026-06-30")
+            ->getJson("/data/ledgers/{$ledger->id}/transactions?from_date=2026-06-01&to_date=2026-06-30")
             ->assertOk()->json('transactions');
         $this->assertEquals(-200 - -50, $juneRows[0]['remaining_allocated']);
 
         // July: -300 − (-80).
         $julyRows = $this->actingAs($this->user)
-            ->getJson("/api/ledgers/{$ledger->id}/transactions?from_date=2026-07-01&to_date=2026-07-31")
+            ->getJson("/data/ledgers/{$ledger->id}/transactions?from_date=2026-07-01&to_date=2026-07-31")
             ->assertOk()->json('transactions');
         $this->assertEquals(-300 - -80, $julyRows[0]['remaining_allocated']);
     }
@@ -1202,7 +1202,7 @@ class LedgerTest extends TestCase
         ]);
 
         $row = $this->actingAs($this->user)
-            ->getJson("/api/ledgers/{$ledger->id}/transactions?from_date=2026-06-01&to_date=2026-06-30")
+            ->getJson("/data/ledgers/{$ledger->id}/transactions?from_date=2026-06-01&to_date=2026-06-30")
             ->assertOk()->json('transactions.0');
 
         $this->assertFalse($row['masked']);
@@ -1256,7 +1256,7 @@ class LedgerTest extends TestCase
         // One request spanning both months: each row reports its own
         // month's allocation minus that month's own transactions.
         $rows = collect($this->actingAs($this->user)
-            ->getJson("/api/ledgers/{$ledger->id}/transactions?from_date=2026-06-01&to_date=2026-07-31")
+            ->getJson("/data/ledgers/{$ledger->id}/transactions?from_date=2026-06-01&to_date=2026-07-31")
             ->assertOk()->json('transactions'));
 
         $this->assertCount(2, $rows);
@@ -1291,7 +1291,7 @@ class LedgerTest extends TestCase
         // A query narrowed to June 20th only returns that row, but its
         // remaining allocation still covers the whole month: -200 − (-75.25).
         $row = $this->actingAs($this->user)
-            ->getJson("/api/ledgers/{$ledger->id}/transactions?from_date=2026-06-20&to_date=2026-06-20")
+            ->getJson("/data/ledgers/{$ledger->id}/transactions?from_date=2026-06-20&to_date=2026-06-20")
             ->assertOk()->json('transactions.0');
 
         $this->assertEquals($later->id, $row['id']);
@@ -1322,7 +1322,7 @@ class LedgerTest extends TestCase
         ]);
 
         $rows = collect($this->actingAs($this->user)
-            ->getJson("/api/ledgers/{$ledger->id}/transactions?from_date=2026-06-01&to_date=2026-07-31")
+            ->getJson("/data/ledgers/{$ledger->id}/transactions?from_date=2026-06-01&to_date=2026-07-31")
             ->assertOk()->json('transactions'));
 
         // June has the published budget; July has none and must not
@@ -1354,7 +1354,7 @@ class LedgerTest extends TestCase
         ]);
 
         $before = $this->actingAs($this->user)
-            ->getJson("/api/ledgers/{$ledger->id}/transactions?from_date=2026-06-01&to_date=2026-06-30")
+            ->getJson("/data/ledgers/{$ledger->id}/transactions?from_date=2026-06-01&to_date=2026-06-30")
             ->assertOk()->json('transactions');
         $this->assertEquals(-200 - -75, collect($before)->firstWhere('id', $kept->id)['remaining_allocated']);
 
@@ -1362,7 +1362,7 @@ class LedgerTest extends TestCase
         $deleted->delete();
 
         $rows = collect($this->actingAs($this->user)
-            ->getJson("/api/ledgers/{$ledger->id}/transactions?from_date=2026-06-01&to_date=2026-06-30")
+            ->getJson("/data/ledgers/{$ledger->id}/transactions?from_date=2026-06-01&to_date=2026-06-30")
             ->assertOk()->json('transactions'));
 
         $this->assertNull($rows->firstWhere('id', $deleted->id));
@@ -1393,7 +1393,7 @@ class LedgerTest extends TestCase
         ]);
 
         $rows = collect($this->actingAs($this->user)
-            ->getJson("/api/ledgers/{$ledger->id}/transactions?from_date=2026-12-01&to_date=2027-01-31")
+            ->getJson("/data/ledgers/{$ledger->id}/transactions?from_date=2026-12-01&to_date=2027-01-31")
             ->assertOk()->json('transactions'));
 
         $this->assertEquals(-1000 - -100, $rows[0]['remaining_allocated']);
@@ -1415,7 +1415,7 @@ class LedgerTest extends TestCase
         [$revenueAssignment, $expenseAssignment] = $budget->envelopes()->get()->sortByDesc('amount')->values();
 
         // Without envelope contributor access: rejected.
-        $this->actingAs($this->member)->postJson("/api/ledgers/{$ledger->id}/transactions", [
+        $this->actingAs($this->member)->postJson("/data/ledgers/{$ledger->id}/transactions", [
             'envelope_id' => $expenseAssignment->envelope_id,
             'amount' => 10,
             'event_at' => '2026-06-15',
@@ -1428,14 +1428,14 @@ class LedgerTest extends TestCase
                 'permission' => EnvelopePermission::PERMISSION_CONTRIBUTOR,
             ]);
 
-        $this->actingAs($this->member)->postJson("/api/ledgers/{$ledger->id}/transactions", [
+        $this->actingAs($this->member)->postJson("/data/ledgers/{$ledger->id}/transactions", [
             'envelope_id' => $expenseAssignment->envelope_id,
             'amount' => 10,
             'event_at' => '2026-06-15',
         ])->assertCreated();
 
         // The ledger owner records regardless of envelope permissions.
-        $this->actingAs($this->user)->postJson("/api/ledgers/{$ledger->id}/transactions", [
+        $this->actingAs($this->user)->postJson("/data/ledgers/{$ledger->id}/transactions", [
             'envelope_id' => $revenueAssignment->envelope_id,
             'amount' => 10,
             'event_at' => '2026-06-16',
@@ -1448,7 +1448,7 @@ class LedgerTest extends TestCase
         $budget = $this->createPublishedBudget($this->user);
         $envelope = $budget->envelopes()->first();
 
-        $this->actingAs($this->member)->postJson("/api/ledgers/{$ledger->id}/transactions", [
+        $this->actingAs($this->member)->postJson("/data/ledgers/{$ledger->id}/transactions", [
             'envelope_id' => $envelope->envelope_id,
             'amount' => 10,
             'event_at' => '2026-06-15',
@@ -1463,7 +1463,7 @@ class LedgerTest extends TestCase
     {
         $ledger = $this->createLedger($this->user);
 
-        $this->actingAs($this->user)->postJson("/api/ledgers/{$ledger->id}/shares", [
+        $this->actingAs($this->user)->postJson("/data/ledgers/{$ledger->id}/shares", [
             'user_id' => $this->member->id,
             'permission' => 'contributor',
         ])->assertCreated();
@@ -1475,19 +1475,19 @@ class LedgerTest extends TestCase
         ]);
 
         // "owner" is rejected.
-        $this->actingAs($this->user)->postJson("/api/ledgers/{$ledger->id}/shares", [
+        $this->actingAs($this->user)->postJson("/data/ledgers/{$ledger->id}/shares", [
             'user_id' => $this->member->id,
             'permission' => 'owner',
         ])->assertUnprocessable()->assertJsonValidationErrors('permission');
 
         // Non-members are rejected.
-        $this->actingAs($this->user)->postJson("/api/ledgers/{$ledger->id}/shares", [
+        $this->actingAs($this->user)->postJson("/data/ledgers/{$ledger->id}/shares", [
             'user_id' => $this->stranger->id,
             'permission' => 'viewer',
         ])->assertUnprocessable()->assertJsonValidationErrors('user_id');
 
         // Update.
-        $this->actingAs($this->user)->patchJson("/api/ledgers/{$ledger->id}/shares/{$this->member->id}", [
+        $this->actingAs($this->user)->patchJson("/data/ledgers/{$ledger->id}/shares/{$this->member->id}", [
             'permission' => 'viewer',
         ])->assertOk();
 
@@ -1498,18 +1498,18 @@ class LedgerTest extends TestCase
         ]);
 
         // Members can list shares.
-        $this->actingAs($this->member)->getJson("/api/ledgers/{$ledger->id}/shares")
+        $this->actingAs($this->member)->getJson("/data/ledgers/{$ledger->id}/shares")
             ->assertOk()->assertJsonCount(2, 'shares')
             ->assertJsonPath('shares.0.permission', 'owner')
             ->assertJsonPath('shares.0.explicit', true)
             ->assertJsonPath('shares.1.explicit', true);
 
         // Revoke.
-        $this->actingAs($this->user)->deleteJson("/api/ledgers/{$ledger->id}/shares/{$this->member->id}")
+        $this->actingAs($this->user)->deleteJson("/data/ledgers/{$ledger->id}/shares/{$this->member->id}")
             ->assertNoContent();
 
         // Transfer ownership; the previous owner becomes contributor.
-        $this->actingAs($this->user)->postJson("/api/ledgers/{$ledger->id}/transfer-ownership", [
+        $this->actingAs($this->user)->postJson("/data/ledgers/{$ledger->id}/transfer-ownership", [
             'user_id' => $this->member->id,
         ])->assertOk();
 
@@ -1528,7 +1528,7 @@ class LedgerTest extends TestCase
 
         // The member has no share row (implicit viewer): the Share drawer
         // hides the revoke action and the endpoint 404s.
-        $this->actingAs($this->user)->deleteJson("/api/ledgers/{$ledger->id}/shares/{$this->member->id}")
+        $this->actingAs($this->user)->deleteJson("/data/ledgers/{$ledger->id}/shares/{$this->member->id}")
             ->assertNotFound();
 
         $this->assertDatabaseCount('ledger_permissions', 1);
@@ -1573,7 +1573,7 @@ class LedgerTest extends TestCase
     {
         $ledger = $this->createLedger($this->user);
         $budget = $this->createPublishedBudget($this->user, attributes: ['effective_year' => 2026, 'effective_month' => 6]);
-        $url = "/api/ledgers/{$ledger->id}/transactions?from_date=2026-06-01&to_date=2026-06-30";
+        $url = "/data/ledgers/{$ledger->id}/transactions?from_date=2026-06-01&to_date=2026-06-30";
         $record = fn (Envelope $envelope, int $amount) => $ledger->transactions()->create([
             'user_id' => $this->user->id,
             'envelope_id' => $envelope->id,
@@ -1607,15 +1607,15 @@ class LedgerTest extends TestCase
         $ledger = $this->createLedger($this->user);
 
         $this->actingAs($this->user)
-            ->getJson("/api/ledgers/{$ledger->id}/transactions?from_date=1900-01-01&to_date=2999-12-31")
+            ->getJson("/data/ledgers/{$ledger->id}/transactions?from_date=1900-01-01&to_date=2999-12-31")
             ->assertUnprocessable()->assertJsonValidationErrors('to_date');
 
         $this->actingAs($this->user)
-            ->getJson("/api/ledgers/{$ledger->id}/transactions?from_date=2026-01-01&to_date=2026-12-31")
+            ->getJson("/data/ledgers/{$ledger->id}/transactions?from_date=2026-01-01&to_date=2026-12-31")
             ->assertOk();
 
         $this->actingAs($this->user)
-            ->getJson("/api/ledgers/{$ledger->id}/transactions?from_date=2024-01-01&to_date=2024-12-31")
+            ->getJson("/data/ledgers/{$ledger->id}/transactions?from_date=2024-01-01&to_date=2024-12-31")
             ->assertOk();
     }
 

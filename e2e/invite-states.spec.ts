@@ -14,7 +14,7 @@ const UNVERIFIED_KEY = 'h'.repeat(40);
 const OTHER_KEY = 'i'.repeat(40);
 const EXPIRED_KEY = 'j'.repeat(40);
 
-const ACCEPT_API = /\/api\/invites\/[^/]+\/accept$/;
+const ACCEPT_API = /\/data\/invites\/[^/]+\/accept$/;
 
 async function signOut(page: Page): Promise<void> {
     await page.context().clearCookies();

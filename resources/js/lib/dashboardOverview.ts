@@ -1,6 +1,6 @@
 import { ApiError, api } from '@/lib/api';
-import { data } from '@/routes/api/dashboard';
-import { index, save } from '@/routes/api/dashboard/layout';
+import { data } from '@/routes/data/dashboard';
+import { index, save } from '@/routes/data/dashboard/layout';
 
 export const periods = ['1d', '1w', '1m', '3m', '6m', '1y'] as const;
 export type Period = (typeof periods)[number];

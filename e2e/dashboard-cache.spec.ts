@@ -2,9 +2,9 @@ import { expect, type Page, test } from '@playwright/test';
 import { seed, login as signIn } from './support';
 
 test.use({ timezoneId: 'UTC' });
-const batchRoute = /\/api\/dashboard\/\d+\/data\?/;
-const layoutRoute = /\/api\/dashboard\/\d+\/layout$/;
-const optionsRoute = /\/api\/envelopes$/;
+const batchRoute = /\/data\/dashboard\/\d+\?/;
+const layoutRoute = /\/data\/dashboard\/\d+\/layout$/;
+const optionsRoute = /\/data\/envelopes$/;
 async function login(page: Page) {
     await signIn(page);
     if (new URL(page.url()).pathname !== '/dashboard')

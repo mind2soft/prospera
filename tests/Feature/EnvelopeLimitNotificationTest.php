@@ -129,7 +129,7 @@ class EnvelopeLimitNotificationTest extends TestCase
     private function recordTransaction(int|float $amount, string $date = '2026-06-15'): ?int
     {
         $response = $this->actingAs($this->actor)->postJson(
-            "/api/ledgers/{$this->ledger->id}/transactions",
+            "/data/ledgers/{$this->ledger->id}/transactions",
             [
                 'envelope_id' => $this->envelope->id,
                 'amount' => $amount,
@@ -337,7 +337,7 @@ class EnvelopeLimitNotificationTest extends TestCase
         ]);
 
         $response = $this->actingAs($this->actor)->postJson(
-            "/api/ledgers/{$this->ledger->id}/transactions",
+            "/data/ledgers/{$this->ledger->id}/transactions",
             [
                 'envelope_id' => $revenue->id,
                 'amount' => 500,

@@ -247,7 +247,7 @@ class AmountEncryptionTest extends TestCase
 
     public function test_recorded_transactions_are_stored_encrypted(): void
     {
-        $response = $this->actingAs($this->user)->postJson("/api/ledgers/{$this->ledger->id}/transactions", [
+        $response = $this->actingAs($this->user)->postJson("/data/ledgers/{$this->ledger->id}/transactions", [
             'envelope_id' => $this->rent->id,
             'amount' => 4242,
             'event_at' => '2026-06-15',
@@ -316,12 +316,12 @@ class AmountEncryptionTest extends TestCase
     {
         $budget = $this->createBudget($this->profile, published: false);
 
-        $this->actingAs($this->user)->postJson("/api/budgets/{$budget->id}/envelopes", [
+        $this->actingAs($this->user)->postJson("/data/budgets/{$budget->id}/envelopes", [
             'envelope_id' => $this->rent->id, 'type' => 'fixed', 'amount' => 1300,
         ])->assertCreated();
         $this->assertEncryptedAmount(BudgetEnvelope::class, ['budget_id' => $budget->id], 'amount', -1300);
 
-        $this->actingAs($this->user)->patchJson("/api/budgets/{$budget->id}/envelopes/{$this->rent->id}", [
+        $this->actingAs($this->user)->patchJson("/data/budgets/{$budget->id}/envelopes/{$this->rent->id}", [
             'type' => 'variable', 'amount' => 250, 'expected_revision' => 1,
         ])->assertOk()->assertJsonPath('envelope.amount', -250);
         $this->assertEncryptedAmount(BudgetEnvelope::class, ['budget_id' => $budget->id], 'amount', -250);
@@ -329,7 +329,7 @@ class AmountEncryptionTest extends TestCase
 
     public function test_ledger_starting_balances_are_stored_encrypted(): void
     {
-        $this->actingAs($this->user)->postJson('/api/ledgers', [
+        $this->actingAs($this->user)->postJson('/data/ledgers', [
             'profile_id' => $this->profile->id,
             'name' => 'Debt',
             'start_date' => '2026-01-01',
@@ -635,7 +635,7 @@ class AmountEncryptionTest extends TestCase
         $budget = $this->createBudget($this->profile);
         $source = $budget->envelopes()->create(['envelope_id' => $this->rent->id, 'amount' => -1300, 'type' => 'fixed']);
 
-        $this->actingAs($this->user)->postJson("/api/budgets/{$budget->id}/clone")->assertCreated();
+        $this->actingAs($this->user)->postJson("/data/budgets/{$budget->id}/clone")->assertCreated();
 
         $draft = Budget::query()->whereNull('published_at')->sole();
         $copy = BudgetEnvelope::query()->where('budget_id', $draft->id)->sole();
@@ -656,7 +656,7 @@ class AmountEncryptionTest extends TestCase
         $this->setRawAmount($transaction, substr($raw, 0, -1).($last === 'A' ? 'B' : 'A'));
 
         $this->actingAs($this->user)
-            ->getJson("/api/ledgers/{$this->ledger->id}/transactions?from_date=2026-06-01&to_date=2026-06-30")
+            ->getJson("/data/ledgers/{$this->ledger->id}/transactions?from_date=2026-06-01&to_date=2026-06-30")
             ->assertServerError();
     }
 
@@ -679,7 +679,7 @@ class AmountEncryptionTest extends TestCase
         $this->setRawAmount($salary, $rentRaw);
 
         $this->actingAs($this->user)
-            ->getJson("/api/ledgers/{$this->ledger->id}/transactions?from_date=2026-06-01&to_date=2026-06-30")
+            ->getJson("/data/ledgers/{$this->ledger->id}/transactions?from_date=2026-06-01&to_date=2026-06-30")
             ->assertServerError();
     }
 
@@ -728,7 +728,7 @@ class AmountEncryptionTest extends TestCase
         $this->transaction($this->ledger, $this->salary, 3000, '2026-06-05'); // unallocated
 
         $rows = collect($this->actingAs($this->user)
-            ->getJson("/api/ledgers/{$this->ledger->id}/transactions?from_date=2026-06-01&to_date=2026-06-30")
+            ->getJson("/data/ledgers/{$this->ledger->id}/transactions?from_date=2026-06-01&to_date=2026-06-30")
             ->assertOk()
             ->json('transactions'));
 
@@ -746,7 +746,7 @@ class AmountEncryptionTest extends TestCase
             DB::enableQueryLog();
 
             $this->actingAs($this->user)
-                ->getJson("/api/ledgers/{$this->ledger->id}/transactions?from_date=2026-06-01&to_date=2026-06-30")
+                ->getJson("/data/ledgers/{$this->ledger->id}/transactions?from_date=2026-06-01&to_date=2026-06-30")
                 ->assertOk();
 
             $queries = count(DB::getQueryLog());

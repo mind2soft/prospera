@@ -1,8 +1,8 @@
 import { expect, type Page, test } from '@playwright/test';
 import { login, seed } from './support';
 
-const batchPath = '**/api/ledgers/*/transactions/batch';
-const reportPath = '**/api/ledgers/*/transactions?*';
+const batchPath = '**/data/ledgers/*/transactions/batch';
+const reportPath = '**/data/ledgers/*/transactions?*';
 
 function holdRequest() {
     let release = () => {};
@@ -160,7 +160,7 @@ test('clears the selection before the batch returns and identifies a stale row a
         const { transaction_ids: ids } = request.postDataJSON();
         const staleRowId = ids[1]; // Mortgage follows Food in the October report.
         const deleteUrl = new URL(
-            `/api/transactions/${staleRowId}`,
+            `/data/transactions/${staleRowId}`,
             request.url(),
         );
         const headers = await request.allHeaders();
@@ -228,7 +228,7 @@ test('reloads a destination month whose initial request started before a move co
         await route.continue();
     });
     await page.route(
-        /\/api\/ledgers\/\d+\/transactions\?.*\bfrom_date=2026-11-01\b/,
+        /\/data\/ledgers\/\d+\/transactions\?.*\bfrom_date=2026-11-01\b/,
         async (route) => {
             const snapshot = await route.fetch();
             snapshotRead.release();
@@ -295,7 +295,7 @@ test('a stored zero and unavailable replacement envelope do not block a note-onl
 }) => {
     const editor = new LedgerEditor(page);
     // Model the UI inputs for a rounded-to-zero row on a view-only envelope.
-    await page.route('**/api/envelopes', (route) =>
+    await page.route('**/data/envelopes', (route) =>
         route.fulfill({ json: { envelopes: [] } }),
     );
     await page.route(reportPath, async (route) => {

@@ -1,5 +1,5 @@
 import { api } from '@/lib/api';
-import * as onboardingProgressRoute from '@/routes/api/onboarding';
+import * as onboardingProgressRoute from '@/routes/data/onboarding';
 
 export type OnboardingProgress = {
     revenue_envelopes: number;

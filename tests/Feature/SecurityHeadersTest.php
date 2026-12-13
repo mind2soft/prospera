@@ -86,7 +86,7 @@ class SecurityHeadersTest extends TestCase
     public function test_json_and_health_responses_carry_the_headers_too(): void
     {
         $this->assertSecurityHeaders($this->get('/up'));
-        $this->assertSecurityHeaders($this->getJson('/api/profiles'));
+        $this->assertSecurityHeaders($this->getJson('/data/profiles'));
     }
 
     public function test_hsts_is_only_sent_in_production(): void

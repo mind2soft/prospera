@@ -100,7 +100,7 @@ class LedgerBatchUpdateTest extends TestCase
         $ledger = $on ?? $this->ledger;
 
         return $this->actingAs($as ?? $this->user)
-            ->patchJson("/api/ledgers/{$ledger->id}/transactions/batch", $payload);
+            ->patchJson("/data/ledgers/{$ledger->id}/transactions/batch", $payload);
     }
 
     /**

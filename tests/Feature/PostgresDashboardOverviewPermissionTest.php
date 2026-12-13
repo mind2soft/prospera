@@ -80,9 +80,9 @@ final class PostgresDashboardOverviewPermissionTest extends TestCase
             'user_id' => $owner->id, 'envelope_id' => $envelope->id, 'amount' => -1, 'event_at' => $today,
         ]);
 
-        $url = "/api/dashboard/{$profile->id}";
+        $url = "/data/dashboard/{$profile->id}";
         $widget = $this->actingAs($member)->getJson($url.'/layout')->assertOk()->json('widgets.1.id');
-        $data = $url.'/data?period=1m&revision=1&timezone=UTC';
+        $data = $url.'?period=1m&revision=1&timezone=UTC';
 
         config(['database.connections.overview_competing' => array_replace($primary->getConfig(), ['name' => 'overview_competing'])]);
         $other = DB::connection('overview_competing');
@@ -126,7 +126,7 @@ final class PostgresDashboardOverviewPermissionTest extends TestCase
     {
         $owner = User::factory()->create();
         $profile = FinancialProfile::createOwnedBy($owner);
-        $url = "/api/dashboard/{$profile->id}/layout";
+        $url = "/data/dashboard/{$profile->id}/layout";
         $primary = DB::connection();
         config(['database.connections.overview_competing' => array_replace($primary->getConfig(), ['name' => 'overview_competing'])]);
         $other = DB::connection('overview_competing');

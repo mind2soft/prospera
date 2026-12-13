@@ -37,7 +37,7 @@ test.beforeAll(() => {
 
 test('a failed profile list load offers a retry', async ({ page }) => {
     await login(page);
-    const profiles = await failGets(page, /\/api\/profiles$/);
+    const profiles = await failGets(page, /\/data\/profiles$/);
 
     await page.goto('/settings/profiles');
 
@@ -55,7 +55,7 @@ test('a failed profile list load offers a retry', async ({ page }) => {
 
 test('a failed members load offers a retry', async ({ page }) => {
     await login(page);
-    const members = await failGets(page, /\/api\/profiles\/\d+\/members$/);
+    const members = await failGets(page, /\/data\/profiles\/\d+\/members$/);
 
     await page.goto('/settings/profiles');
 
@@ -77,7 +77,7 @@ test('a failed share list load offers a retry instead of an empty list', async (
     page,
 }) => {
     await login(page);
-    const shares = await failGets(page, /\/api\/envelopes\/\d+\/shares$/);
+    const shares = await failGets(page, /\/data\/envelopes\/\d+\/shares$/);
 
     await page.goto('/envelopes');
     await page
@@ -103,7 +103,7 @@ test('a refused invite explains why next to the email field', async ({
     await login(page);
     const message =
         'This address already has a pending invite awaiting verification.';
-    await page.route(/\/api\/profiles\/\d+\/invites$/, (route) =>
+    await page.route(/\/data\/profiles\/\d+\/invites$/, (route) =>
         route.request().method() === 'POST'
             ? route.fulfill({
                   status: 422,

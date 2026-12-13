@@ -1,6 +1,6 @@
 import { api, setResourceShare } from '@/lib/api';
-import * as envelopes from '@/routes/api/envelopes';
-import * as envelopeShares from '@/routes/api/envelopes/shares';
+import * as envelopes from '@/routes/data/envelopes';
+import * as envelopeShares from '@/routes/data/envelopes/shares';
 import type { Envelope, ResourceMember } from '@/types';
 
 export type TransferEnvelopeOwnershipInput = { user_id: number };

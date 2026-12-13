@@ -1,8 +1,8 @@
 import { expect, type Page, test } from '@playwright/test';
 import { seed, login as signIn } from './support';
 
-const batch = /\/api\/dashboard\/\d+\/data\?/;
-const layout = /\/api\/dashboard\/\d+\/layout$/;
+const batch = /\/data\/dashboard\/\d+\?/;
+const layout = /\/data\/dashboard\/\d+\/layout$/;
 const titles = [
     'Income',
     'Expenses',

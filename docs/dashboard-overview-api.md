@@ -14,11 +14,11 @@ If present and different from the authenticated identity, the server returns
 `401` without serving that other member’s layout or aggregates. The header is
 a session-consistency check, never an authorization credential.
 
-| Method | Route under `/api/dashboard/{profile}` | Contract |
+| Method | Route under `/data/dashboard/{profile}` | Contract |
 | --- | --- | --- |
 | GET | `/layout` | Reads `{layout_id, revision, period, widgets}` in display order. First access seeds five widgets and `1m`; an empty saved layout does not reseed. |
 | PUT | `/layout` | Replaces the ordered list using `{layout_id, expected_revision, period, widgets}`. The revision advances once under a row lock. A stale save returns `409` with the current layout ID, revision and period. |
-| GET | `/data?layout_id=1&period=1m&revision=1&timezone=America/Toronto` | Uses only the caller's saved layout. The supplied layout ID, period and revision must match or the response is `409`. `timezone` is optional; invalid IANA zones return `422`. The usual `X-Prospera-Currency-Revision` precondition applies to money data. |
+| GET | `/?layout_id=1&period=1m&revision=1&timezone=America/Toronto` | Uses only the caller's saved layout. The supplied layout ID, period and revision must match or the response is `409`. `timezone` is optional; invalid IANA zones return `422`. The usual `X-Prospera-Currency-Revision` precondition applies to money data. The overview payload sits at the resource root (`GET /data/dashboard/{profile}`), with no extra path segment. |
 
 The client always includes `layout_id` in batch reads and saves. A returning
 member gets a new layout ID after removal from a profile, even when its

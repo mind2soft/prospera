@@ -30,7 +30,7 @@ const expectLedgerRefetch = (page: Page) =>
     page.waitForRequest(
         (r) =>
             r.method() === 'GET' &&
-            /\/api\/ledgers\/\d+\/transactions/.test(r.url()),
+            /\/data\/ledgers\/\d+\/transactions/.test(r.url()),
         { timeout: 10_000 },
     );
 

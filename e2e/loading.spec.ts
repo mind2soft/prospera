@@ -34,7 +34,7 @@ test.beforeAll(() => {
 test('budget page shows a skeleton while budgets load', async ({ page }) => {
     await login(page);
 
-    await page.route(/\/api\/budgets\?/, delay);
+    await page.route(/\/data\/budgets\?/, delay);
     await page.goto('/budget');
 
     const skeleton = page.getByTestId('budget-loading');
@@ -48,7 +48,7 @@ test('budget page shows a skeleton while budgets load', async ({ page }) => {
 test('ledger page shows a skeleton while ledgers load', async ({ page }) => {
     await login(page);
 
-    await page.route(/\/api\/ledgers\?/, delay);
+    await page.route(/\/data\/ledgers\?/, delay);
     await page.goto('/ledger');
 
     const skeleton = page.getByTestId('ledger-loading');

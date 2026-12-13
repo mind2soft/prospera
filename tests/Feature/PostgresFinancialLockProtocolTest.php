@@ -348,7 +348,7 @@ final class PostgresFinancialLockProtocolTest extends TestCase
             if ($reserved) {
                 FinancialProfileInvite::completePendingFor($user);
             } else {
-                $request = Request::create('/api/invites/barrier-invite/accept', 'POST');
+                $request = Request::create('/data/invites/barrier-invite/accept', 'POST');
                 $request->setUserResolver(fn () => $user);
                 try {
                     $response = app(FinancialProfileInviteController::class)->accept($request, 'barrier-invite');

@@ -42,7 +42,7 @@ test('an amount edit is saved when the page is reloaded', async ({ page }) => {
 test('a failed save is reported as not saved', async ({ page }) => {
     await login(page);
     await page.goto('/budget');
-    await page.route(/\/api\/budgets\/\d+\/envelopes\/\d+$/, (route) =>
+    await page.route(/\/data\/budgets\/\d+\/envelopes\/\d+$/, (route) =>
         route.request().method() === 'PATCH'
             ? route.fulfill({
                   status: 500,
@@ -92,7 +92,7 @@ test('a newer edit is sent after an older save in flight, never before it', asyn
     const firstHeld = new Promise<void>((resolve) => {
         releaseFirst = resolve;
     });
-    await page.route(/\/api\/budgets\/\d+\/envelopes\/\d+$/, async (route) => {
+    await page.route(/\/data\/budgets\/\d+\/envelopes\/\d+$/, async (route) => {
         if (route.request().method() !== 'PATCH') {
             return route.fallback();
         }
@@ -143,7 +143,7 @@ test('publishing waits for a pending amount edit to be saved', async ({
     const held = new Promise<void>((resolve) => {
         release = resolve;
     });
-    await page.route(/\/api\/budgets\/\d+\/envelopes\/\d+$/, async (route) => {
+    await page.route(/\/data\/budgets\/\d+\/envelopes\/\d+$/, async (route) => {
         if (route.request().method() !== 'PATCH') {
             return route.fallback();
         }
@@ -199,7 +199,7 @@ test('publishing retries a settled failure and refuses while it stays unresolved
             publishPosts.push(request.url());
         }
     });
-    await page.route(/\/api\/budgets\/\d+\/envelopes\/\d+$/, (route) => {
+    await page.route(/\/data\/budgets\/\d+\/envelopes\/\d+$/, (route) => {
         if (route.request().method() !== 'PATCH') {
             return route.fallback();
         }
@@ -274,7 +274,7 @@ test('a save failing during the publish flush blocks publication', async ({
     const held = new Promise<void>((resolve) => {
         release = resolve;
     });
-    await page.route(/\/api\/budgets\/\d+\/envelopes\/\d+$/, async (route) => {
+    await page.route(/\/data\/budgets\/\d+\/envelopes\/\d+$/, async (route) => {
         if (route.request().method() !== 'PATCH') {
             return route.fallback();
         }

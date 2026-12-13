@@ -1,6 +1,6 @@
 import { api } from '@/lib/api';
 import { browserTimeZone } from '@/lib/calendar';
-import * as schedules from '@/routes/api/envelopes/schedules';
+import * as schedules from '@/routes/data/envelopes/schedules';
 import type { EnvelopeSchedule, SchedulePeriod } from '@/types';
 
 /**

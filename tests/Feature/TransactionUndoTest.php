@@ -73,7 +73,7 @@ class TransactionUndoTest extends TestCase
     private function listedIds(User $user): array
     {
         return $this->actingAs($user)
-            ->getJson("/api/ledgers/{$this->ledger->id}/transactions?from_date=2026-06-01&to_date=2026-06-30")
+            ->getJson("/data/ledgers/{$this->ledger->id}/transactions?from_date=2026-06-01&to_date=2026-06-30")
             ->assertOk()
             ->json('transactions.*.id');
     }
@@ -82,23 +82,23 @@ class TransactionUndoTest extends TestCase
     {
         $transaction = $this->record();
 
-        $this->actingAs($this->owner)->deleteJson("/api/transactions/{$transaction->id}")->assertNoContent();
+        $this->actingAs($this->owner)->deleteJson("/data/transactions/{$transaction->id}")->assertNoContent();
 
         $this->assertSoftDeleted('transactions', ['id' => $transaction->id]);
         $this->assertSame([], $this->listedIds($this->owner));
 
         // A pending deletion cannot be deleted a second time.
-        $this->actingAs($this->owner)->deleteJson("/api/transactions/{$transaction->id}")->assertNotFound();
+        $this->actingAs($this->owner)->deleteJson("/data/transactions/{$transaction->id}")->assertNotFound();
     }
 
     public function test_a_deleted_transaction_can_be_restored_within_the_undo_window(): void
     {
         $transaction = $this->record();
-        $this->actingAs($this->owner)->deleteJson("/api/transactions/{$transaction->id}")->assertNoContent();
+        $this->actingAs($this->owner)->deleteJson("/data/transactions/{$transaction->id}")->assertNoContent();
 
         $this->travel(Transaction::UNDO_WINDOW_SECONDS - 5)->seconds();
 
-        $this->actingAs($this->owner)->postJson("/api/transactions/{$transaction->id}/restore")->assertNoContent();
+        $this->actingAs($this->owner)->postJson("/data/transactions/{$transaction->id}/restore")->assertNoContent();
 
         $this->assertNotSoftDeleted('transactions', ['id' => $transaction->id]);
         $this->assertSame([$transaction->id], $this->listedIds($this->owner));
@@ -110,11 +110,11 @@ class TransactionUndoTest extends TestCase
     public function test_restoring_after_the_undo_window_is_refused(): void
     {
         $transaction = $this->record();
-        $this->actingAs($this->owner)->deleteJson("/api/transactions/{$transaction->id}")->assertNoContent();
+        $this->actingAs($this->owner)->deleteJson("/data/transactions/{$transaction->id}")->assertNoContent();
 
         $this->travel(Transaction::UNDO_WINDOW_SECONDS)->seconds();
 
-        $this->actingAs($this->owner)->postJson("/api/transactions/{$transaction->id}/restore")
+        $this->actingAs($this->owner)->postJson("/data/transactions/{$transaction->id}/restore")
             ->assertUnprocessable()
             ->assertJsonValidationErrors('transaction');
 
@@ -127,13 +127,13 @@ class TransactionUndoTest extends TestCase
         $updatedAt = DB::table('transactions')->where('id', $live->id)->value('updated_at');
 
         $this->travel(1)->minutes();
-        $this->actingAs($this->owner)->postJson("/api/transactions/{$live->id}/restore")->assertNoContent();
+        $this->actingAs($this->owner)->postJson("/data/transactions/{$live->id}/restore")->assertNoContent();
         $this->assertSame($updatedAt, DB::table('transactions')->where('id', $live->id)->value('updated_at'));
 
         $purged = $this->record();
         $purged->forceDelete();
 
-        $this->actingAs($this->owner)->postJson("/api/transactions/{$purged->id}/restore")->assertNotFound();
+        $this->actingAs($this->owner)->postJson("/data/transactions/{$purged->id}/restore")->assertNotFound();
     }
 
     public function test_restoring_follows_the_deletion_rules(): void
@@ -151,14 +151,14 @@ class TransactionUndoTest extends TestCase
 
         // Viewers and contributors on others' entries: forbidden; outsiders
         // do not see the ledger at all.
-        $this->actingAs($viewer)->postJson("/api/transactions/{$memberEntry->id}/restore")->assertForbidden();
-        $this->actingAs($this->member)->postJson("/api/transactions/{$ownerEntry->id}/restore")->assertForbidden();
-        $this->actingAs($stranger)->postJson("/api/transactions/{$ownerEntry->id}/restore")->assertNotFound();
+        $this->actingAs($viewer)->postJson("/data/transactions/{$memberEntry->id}/restore")->assertForbidden();
+        $this->actingAs($this->member)->postJson("/data/transactions/{$ownerEntry->id}/restore")->assertForbidden();
+        $this->actingAs($stranger)->postJson("/data/transactions/{$ownerEntry->id}/restore")->assertNotFound();
         $this->assertSoftDeleted('transactions', ['id' => $ownerEntry->id]);
 
         // Contributors restore their own entries, the owner any entry.
-        $this->actingAs($this->member)->postJson("/api/transactions/{$memberEntry->id}/restore")->assertNoContent();
-        $this->actingAs($this->owner)->postJson("/api/transactions/{$ownerEntry->id}/restore")->assertNoContent();
+        $this->actingAs($this->member)->postJson("/data/transactions/{$memberEntry->id}/restore")->assertNoContent();
+        $this->actingAs($this->owner)->postJson("/data/transactions/{$ownerEntry->id}/restore")->assertNoContent();
         $this->assertNotSoftDeleted('transactions', ['id' => $ownerEntry->id]);
         $this->assertNotSoftDeleted('transactions', ['id' => $memberEntry->id]);
     }
@@ -168,17 +168,17 @@ class TransactionUndoTest extends TestCase
         $transaction = $this->record();
         $transaction->delete();
 
-        $this->postJson("/api/transactions/{$transaction->id}/restore")->assertUnauthorized();
+        $this->postJson("/data/transactions/{$transaction->id}/restore")->assertUnauthorized();
         $this->assertSoftDeleted('transactions', ['id' => $transaction->id]);
     }
 
     public function test_closed_ledgers_cannot_restore_transactions(): void
     {
         $transaction = $this->record();
-        $this->actingAs($this->owner)->deleteJson("/api/transactions/{$transaction->id}")->assertNoContent();
+        $this->actingAs($this->owner)->deleteJson("/data/transactions/{$transaction->id}")->assertNoContent();
         $this->ledger->update(['closed_at' => now()]);
 
-        $this->actingAs($this->owner)->postJson("/api/transactions/{$transaction->id}/restore")
+        $this->actingAs($this->owner)->postJson("/data/transactions/{$transaction->id}/restore")
             ->assertUnprocessable()
             ->assertJsonValidationErrors('ledger');
 
@@ -234,7 +234,7 @@ class TransactionUndoTest extends TestCase
         $transaction = $this->record();
         $transaction->delete();
 
-        $this->actingAs($this->owner)->deleteJson("/api/ledgers/{$this->ledger->id}")->assertNoContent();
+        $this->actingAs($this->owner)->deleteJson("/data/ledgers/{$this->ledger->id}")->assertNoContent();
 
         $this->assertDatabaseMissing('transactions', ['id' => $transaction->id]);
         $this->assertDatabaseMissing('ledgers', ['id' => $this->ledger->id]);
@@ -277,7 +277,7 @@ class TransactionUndoTest extends TestCase
         $this->assertSame('revenue', $this->envelope->refresh()->type);
         // Restoring it would bring back a negative amount on a revenue envelope.
         $this->assertDatabaseMissing('transactions', ['id' => $transaction->id]);
-        $this->actingAs($this->owner)->postJson("/api/transactions/{$transaction->id}/restore")->assertNotFound();
+        $this->actingAs($this->owner)->postJson("/data/transactions/{$transaction->id}/restore")->assertNotFound();
     }
 
     public function test_a_rename_keeps_pending_deletions_restorable(): void
@@ -335,7 +335,7 @@ class TransactionUndoTest extends TestCase
 
         $this->artisan('amounts:verify')->assertSuccessful();
 
-        $this->actingAs($this->owner)->postJson("/api/transactions/{$transaction->id}/restore")->assertNoContent();
+        $this->actingAs($this->owner)->postJson("/data/transactions/{$transaction->id}/restore")->assertNoContent();
         app(AmountKeyRing::class)->forget();
         $this->assertSame(-12.34, Transaction::query()->findOrFail($transaction->id)->amount);
     }
@@ -349,18 +349,18 @@ class TransactionUndoTest extends TestCase
             'permission' => 'contributor',
         ]);
         $entry = $this->record($this->member);
-        $this->actingAs($this->member)->deleteJson("/api/transactions/{$entry->id}")->assertNoContent();
+        $this->actingAs($this->member)->deleteJson("/data/transactions/{$entry->id}")->assertNoContent();
 
         $grant->delete();
 
-        $this->actingAs($this->member)->postJson("/api/transactions/{$entry->id}/restore")
+        $this->actingAs($this->member)->postJson("/data/transactions/{$entry->id}/restore")
             ->assertUnprocessable()
             ->assertJsonValidationErrors('envelope_id');
         $this->assertSoftDeleted('transactions', ['id' => $entry->id]);
 
         // The ledger owner may still undo it: they delete (and so restore)
         // any entry, whatever their envelope access.
-        $this->actingAs($this->owner)->postJson("/api/transactions/{$entry->id}/restore")->assertNoContent();
+        $this->actingAs($this->owner)->postJson("/data/transactions/{$entry->id}/restore")->assertNoContent();
         $this->assertNotSoftDeleted('transactions', ['id' => $entry->id]);
     }
 
@@ -373,14 +373,14 @@ class TransactionUndoTest extends TestCase
         $ownersPending->delete();
 
         $this->actingAs($this->member)
-            ->deleteJson("/api/profiles/{$this->profile->id}/members/{$this->member->id}")
+            ->deleteJson("/data/profiles/{$this->profile->id}/members/{$this->member->id}")
             ->assertNoContent();
 
         // Nothing references the envelope any more: it stays the member's,
         // and the entry cannot come back pointing at it.
         $this->assertSame($this->member->id, $envelope->refresh()->user_id);
         $this->assertDatabaseMissing('transactions', ['id' => $pending->id]);
-        $this->actingAs($this->owner)->postJson("/api/transactions/{$pending->id}/restore")->assertNotFound();
+        $this->actingAs($this->owner)->postJson("/data/transactions/{$pending->id}/restore")->assertNotFound();
 
         // Other pending deletions in the profile are untouched.
         $this->assertSoftDeleted('transactions', ['id' => $ownersPending->id]);
@@ -394,7 +394,7 @@ class TransactionUndoTest extends TestCase
         $pending->delete();
 
         $this->actingAs($this->owner)
-            ->deleteJson("/api/profiles/{$this->profile->id}/members/{$this->member->id}")
+            ->deleteJson("/data/profiles/{$this->profile->id}/members/{$this->member->id}")
             ->assertNoContent();
 
         $this->assertSame($this->owner->id, $envelope->refresh()->user_id);
@@ -437,9 +437,9 @@ class TransactionUndoTest extends TestCase
         ]);
         $budget->envelopes()->create(['envelope_id' => $this->envelope->id, 'amount' => -200, 'type' => 'fixed']);
 
-        $url = "/api/dashboard/{$this->profile->id}";
+        $url = "/data/dashboard/{$this->profile->id}";
         $widget = $this->actingAs($this->owner)->getJson($url.'/layout')->assertOk()->json('widgets.4.id');
-        $this->getJson($url.'/data?period=1m&revision=1')
+        $this->getJson($url.'?period=1m&revision=1')
             ->assertOk()
             ->assertJsonPath("widgets.{$widget}.envelopes.0.amounts_minor.24", '-1000');
     }

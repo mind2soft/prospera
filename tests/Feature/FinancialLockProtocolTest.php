@@ -256,7 +256,7 @@ final class FinancialLockProtocolTest extends TestCase
                 DB::table('financial_profile_user')->where('profile_id', $this->profile->id)->where('user_id', $member->id)->update(['is_owner' => true]);
             }
         });
-        $this->actingAs($this->user)->postJson("/api/profiles/{$this->profile->id}/transfer-ownership", ['user_id' => $third->id])->assertForbidden();
+        $this->actingAs($this->user)->postJson("/data/profiles/{$this->profile->id}/transfer-ownership", ['user_id' => $third->id])->assertForbidden();
         $this->assertTrue($changed);
     }
 
@@ -328,7 +328,7 @@ final class FinancialLockProtocolTest extends TestCase
             }
         });
         $this->actingAs($this->user);
-        $url = "/api/budgets/{$budget->id}/envelopes";
+        $url = "/data/budgets/{$budget->id}/envelopes";
         $response = match ($operation) {
             'add' => $this->postJson($url, ['envelope_id' => $this->envelope->id, 'amount' => 99, 'type' => 'fixed']),
             'update' => $this->patchJson($url."/{$this->envelope->id}", ['amount' => 99, 'expected_revision' => 1]),
@@ -359,7 +359,7 @@ final class FinancialLockProtocolTest extends TestCase
                 $this->profile->transferOwnershipTo($next);
             }
         });
-        $this->actingAs($this->user)->postJson("/api/profiles/{$this->profile->id}/invites", [
+        $this->actingAs($this->user)->postJson("/data/profiles/{$this->profile->id}/invites", [
             'email' => 'invitee@example.com',
         ])->assertForbidden();
         $this->assertTrue($changed);
@@ -389,7 +389,7 @@ final class FinancialLockProtocolTest extends TestCase
                 $this->profile->transferOwnershipTo($next);
             }
         });
-        $url = $operation === 'store' ? '/api/budgets' : "/api/budgets/{$budget->id}/{$operation}";
+        $url = $operation === 'store' ? '/data/budgets' : "/data/budgets/{$budget->id}/{$operation}";
         $payload = $operation === 'store' ? ['profile_id' => $this->profile->id] : [];
         $this->actingAs($this->user)->postJson($url, $payload)->assertForbidden();
         $this->assertTrue($changed);
@@ -456,17 +456,17 @@ final class FinancialLockProtocolTest extends TestCase
         $this->actingAs($this->user);
 
         $row = match ($writer) {
-            'transaction' => $this->postJson("/api/ledgers/{$ledger->id}/transactions", [
+            'transaction' => $this->postJson("/data/ledgers/{$ledger->id}/transactions", [
                 'envelope_id' => $this->envelope->id, 'amount' => 1.25, 'event_at' => '2026-03-01',
             ])->assertCreated()->json('transaction.id'),
-            'ledger' => $this->postJson('/api/ledgers', [
+            'ledger' => $this->postJson('/data/ledgers', [
                 'profile_id' => $this->profile->id, 'name' => 'New', 'start_date' => '2026-01-01',
                 'end_date' => '2026-12-31', 'starting_balance' => 100, 'starting_balance_type' => 'cash',
             ])->assertCreated()->json('ledger.id'),
-            'assignment' => $this->patchJson("/api/budgets/{$budget->id}/envelopes/{$this->envelope->id}", [
+            'assignment' => $this->patchJson("/data/budgets/{$budget->id}/envelopes/{$this->envelope->id}", [
                 'amount' => 99, 'expected_revision' => 1,
             ])->assertOk()->json('envelope.id'),
-            default => $this->postJson("/api/budgets/{$budget->id}/clone", [])->assertCreated()->json('budget.id'),
+            default => $this->postJson("/data/budgets/{$budget->id}/clone", [])->assertCreated()->json('budget.id'),
         };
 
         $payload = match ($writer) {

@@ -97,7 +97,7 @@ final class ScheduleMaterializationTest extends TestCase
 
     private function url(?EnvelopeSchedule $schedule = null, ?Envelope $envelope = null): string
     {
-        return '/api/envelopes/'.($envelope ?? $this->rent)->id.'/schedules'.($schedule === null ? '' : '/'.$schedule->id);
+        return '/data/envelopes/'.($envelope ?? $this->rent)->id.'/schedules'.($schedule === null ? '' : '/'.$schedule->id);
     }
 
     /** @param array<string, mixed> $attributes */
@@ -148,7 +148,7 @@ final class ScheduleMaterializationTest extends TestCase
         $this->assertSame($this->rent->id, $row->envelope_id);
         $this->assertTrue(AmountCipher::looksEncrypted($row->getRawOriginal('amount')));
 
-        $this->getJson("/api/ledgers/{$this->ledger->id}/transactions?from_date=2026-06-01&to_date=2026-06-30")
+        $this->getJson("/data/ledgers/{$this->ledger->id}/transactions?from_date=2026-06-01&to_date=2026-06-30")
             ->assertOk()
             ->assertJsonCount(5, 'transactions')
             ->assertJsonPath('transactions.0.scheduled', true)
@@ -177,7 +177,7 @@ final class ScheduleMaterializationTest extends TestCase
     {
         $schedule = $this->createSchedule();
         $ids = Transaction::query()->where('schedule_id', $schedule->id)->orderBy('id')->pluck('id')->all();
-        $manual = $this->postJson("/api/ledgers/{$this->ledger->id}/transactions", [
+        $manual = $this->postJson("/data/ledgers/{$this->ledger->id}/transactions", [
             'envelope_id' => $this->rent->id, 'amount' => 123.45, 'event_at' => '2026-06-15',
         ])->assertCreated()->json('transaction.id');
 
@@ -198,7 +198,7 @@ final class ScheduleMaterializationTest extends TestCase
         $closed = $this->ledger();
         $schedule = $this->createSchedule();
         $this->assertCount(5, $this->generated($closed));
-        $this->postJson("/api/ledgers/{$closed->id}/close")->assertOk();
+        $this->postJson("/data/ledgers/{$closed->id}/close")->assertOk();
 
         $this->deleteJson($this->url($schedule))->assertNoContent();
 
@@ -207,7 +207,7 @@ final class ScheduleMaterializationTest extends TestCase
         $this->assertCount(5, $this->generated($closed));
         $this->assertSame(5, Transaction::query()->where('ledger_id', $closed->id)->where('schedule_id', $schedule->id)->count());
 
-        $this->postJson("/api/ledgers/{$closed->id}/reopen")->assertOk();
+        $this->postJson("/data/ledgers/{$closed->id}/reopen")->assertOk();
         $this->assertSame([], $this->generated($closed));
     }
 
@@ -220,9 +220,9 @@ final class ScheduleMaterializationTest extends TestCase
         ])->assertCreated()->assertJsonPath('schedule.open_ledger_entries', 0);
         $schedule = EnvelopeSchedule::query()->findOrFail($created->json('schedule.id'));
         $quiet = $this->createSchedule(['period' => 'once', 'start_date' => '2026-07-01', 'weekdays' => []]);
-        $this->postJson("/api/ledgers/{$closed->id}/close")->assertOk();
+        $this->postJson("/data/ledgers/{$closed->id}/close")->assertOk();
         // A manual row of the same envelope is not a generated entry.
-        $this->postJson("/api/ledgers/{$other->id}/transactions", [
+        $this->postJson("/data/ledgers/{$other->id}/transactions", [
             'envelope_id' => $this->rent->id, 'amount' => 10, 'event_at' => '2026-06-01',
         ])->assertCreated();
 
@@ -236,19 +236,19 @@ final class ScheduleMaterializationTest extends TestCase
         $this->patchJson($this->url($schedule), ['reminder_days' => 2])->assertOk()
             ->assertJsonPath('schedule.open_ledger_entries', 10);
 
-        $this->postJson("/api/ledgers/{$other->id}/close")->assertOk();
+        $this->postJson("/data/ledgers/{$other->id}/close")->assertOk();
         $this->getJson($this->url())->assertJsonPath('schedules.0.open_ledger_entries', 5);
     }
 
     public function test_reopening_applies_edits_made_while_the_ledger_was_closed(): void
     {
         $schedule = $this->createSchedule();
-        $this->postJson("/api/ledgers/{$this->ledger->id}/close")->assertOk();
+        $this->postJson("/data/ledgers/{$this->ledger->id}/close")->assertOk();
 
         $this->patchJson($this->url($schedule), ['amount' => 500])->assertOk();
         $this->assertSame([-12345], array_values(array_unique($this->generated())));
 
-        $this->postJson("/api/ledgers/{$this->ledger->id}/reopen")->assertOk();
+        $this->postJson("/data/ledgers/{$this->ledger->id}/reopen")->assertOk();
         $this->assertSame([-500], array_values(array_unique($this->generated())));
     }
 
@@ -259,19 +259,19 @@ final class ScheduleMaterializationTest extends TestCase
         $this->assertSame([], $this->generated());
 
         $draft = $this->budget(2026, 6, [$this->rent], published: false);
-        $this->postJson("/api/budgets/{$draft->id}/publish", ['month' => '2026-06'])->assertOk();
+        $this->postJson("/data/budgets/{$draft->id}/publish", ['month' => '2026-06'])->assertOk();
         $this->assertCount(5, $this->generated());
 
         // A replacement without the envelope removes the coverage in full.
         $replacement = $this->budget(2026, 6, [$this->salary], published: false);
-        $this->postJson("/api/budgets/{$replacement->id}/publish", ['month' => '2026-06'])->assertOk();
+        $this->postJson("/data/budgets/{$replacement->id}/publish", ['month' => '2026-06'])->assertOk();
         $this->assertSame([], $this->generated());
 
         $again = $this->budget(2026, 6, [$this->rent], published: false);
-        $this->postJson("/api/budgets/{$again->id}/publish", ['month' => '2026-06'])->assertOk();
+        $this->postJson("/data/budgets/{$again->id}/publish", ['month' => '2026-06'])->assertOk();
         $this->assertCount(5, $this->generated());
 
-        $this->deleteJson("/api/budgets/{$again->id}")->assertNoContent();
+        $this->deleteJson("/data/budgets/{$again->id}")->assertNoContent();
         $this->assertSame([], $this->generated());
     }
 
@@ -280,7 +280,7 @@ final class ScheduleMaterializationTest extends TestCase
         $this->modelSchedule();
         $this->assertSame([], $this->generated());
 
-        $id = $this->actingAs($this->owner)->postJson('/api/ledgers', [
+        $id = $this->actingAs($this->owner)->postJson('/data/ledgers', [
             'profile_id' => $this->profile->id, 'name' => 'Second', 'start_date' => '2026-06-01',
             'end_date' => '2026-06-30', 'starting_balance' => 0, 'starting_balance_type' => 'cash',
         ])->assertCreated()->json('ledger.id');
@@ -331,12 +331,12 @@ final class ScheduleMaterializationTest extends TestCase
         $this->createSchedule();
         $row = Transaction::query()->whereNotNull('schedule_id')->firstOrFail();
 
-        $this->deleteJson("/api/transactions/{$row->id}")->assertUnprocessable()->assertJsonValidationErrors('transaction');
-        $this->postJson("/api/transactions/{$row->id}/restore")->assertUnprocessable()->assertJsonValidationErrors('transaction');
+        $this->deleteJson("/data/transactions/{$row->id}")->assertUnprocessable()->assertJsonValidationErrors('transaction');
+        $this->postJson("/data/transactions/{$row->id}/restore")->assertUnprocessable()->assertJsonValidationErrors('transaction');
         $this->assertModelExists($row);
         $this->assertNull($row->fresh()?->deleted_at);
 
-        $this->postJson("/api/ledgers/{$this->ledger->id}/transactions", [
+        $this->postJson("/data/ledgers/{$this->ledger->id}/transactions", [
             'envelope_id' => $this->rent->id, 'amount' => 1, 'event_at' => '2026-06-02', 'schedule_id' => $row->schedule_id,
         ])->assertUnprocessable()->assertJsonValidationErrors('schedule_id');
 

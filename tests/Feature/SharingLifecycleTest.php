@@ -116,7 +116,7 @@ class SharingLifecycleTest extends TestCase
         $this->grant($envelope, $this->alice);
         $this->privateTransaction($this->bob, $envelope, -500000);
 
-        $this->actingAs($this->alice)->deleteJson("/api/profiles/{$this->profile->id}/members/{$this->bob->id}")
+        $this->actingAs($this->alice)->deleteJson("/data/profiles/{$this->profile->id}/members/{$this->bob->id}")
             ->assertNoContent();
 
         $this->assertDatabaseMissing('envelope_permissions', ['envelope_id' => $envelope->id, 'user_id' => $this->alice->id]);
@@ -135,7 +135,7 @@ class SharingLifecycleTest extends TestCase
         $this->grant($bobs, $this->alice, ResourcePermissions::CONTRIBUTOR);
         $this->grant($alices, $this->bob);
 
-        $this->actingAs($this->bob)->deleteJson("/api/profiles/{$this->profile->id}/members/{$this->bob->id}")
+        $this->actingAs($this->bob)->deleteJson("/data/profiles/{$this->profile->id}/members/{$this->bob->id}")
             ->assertNoContent();
 
         $this->assertDatabaseMissing('envelope_permissions', ['envelope_id' => $bobs->id, 'user_id' => $this->alice->id]);
@@ -147,7 +147,7 @@ class SharingLifecycleTest extends TestCase
         $envelope = $this->envelopeOf($this->bob);
         $this->grant($envelope, $this->alice);
 
-        $this->actingAs($this->alice)->deleteJson("/api/profiles/{$this->profile->id}")->assertNoContent();
+        $this->actingAs($this->alice)->deleteJson("/data/profiles/{$this->profile->id}")->assertNoContent();
 
         $this->assertDatabaseMissing('envelope_permissions', ['envelope_id' => $envelope->id, 'user_id' => $this->alice->id]);
     }
@@ -160,7 +160,7 @@ class SharingLifecycleTest extends TestCase
         $envelope = $this->envelopeOf($this->bob);
         $this->grant($envelope, $this->alice);
 
-        $this->actingAs($this->alice)->deleteJson("/api/profiles/{$this->profile->id}")->assertNoContent();
+        $this->actingAs($this->alice)->deleteJson("/data/profiles/{$this->profile->id}")->assertNoContent();
 
         $this->assertSame(ResourcePermissions::VIEWER, $envelope->fresh()->permissionFor($this->alice));
     }
@@ -180,7 +180,7 @@ class SharingLifecycleTest extends TestCase
             ResourcePermissions::NONE,
             $this->eagerLoadedPermission($envelope, $this->alice),
         );
-        $listed = collect($this->actingAs($this->alice)->getJson('/api/envelopes')->assertOk()->json('envelopes'))
+        $listed = collect($this->actingAs($this->alice)->getJson('/data/envelopes')->assertOk()->json('envelopes'))
             ->firstWhere('id', $envelope->id);
         $this->assertSame(ResourcePermissions::NONE, $listed['permission'] ?? ResourcePermissions::NONE);
     }
@@ -203,7 +203,7 @@ class SharingLifecycleTest extends TestCase
      */
     private function listedEnvelopeIds(User $user): array
     {
-        return collect($this->actingAs($user)->getJson('/api/envelopes')->assertOk()->json('envelopes'))
+        return collect($this->actingAs($user)->getJson('/data/envelopes')->assertOk()->json('envelopes'))
             ->pluck('id')
             ->all();
     }
@@ -230,12 +230,12 @@ class SharingLifecycleTest extends TestCase
         $ledger->permissions()->create(['user_id' => $this->alice->id, 'permission' => ResourcePermissions::OWNER]);
         $ledger->permissions()->create(['user_id' => $this->bob->id, 'permission' => ResourcePermissions::CONTRIBUTOR]);
 
-        $this->actingAs($this->bob)->deleteJson("/api/profiles/{$this->profile->id}/members/{$this->bob->id}")
+        $this->actingAs($this->bob)->deleteJson("/data/profiles/{$this->profile->id}/members/{$this->bob->id}")
             ->assertNoContent();
 
         $this->assertSame(ResourcePermissions::CONTRIBUTOR, $envelope->fresh()->permissionFor($this->bob));
 
-        $this->actingAs($this->bob)->postJson("/api/ledgers/{$ledger->id}/transactions", [
+        $this->actingAs($this->bob)->postJson("/data/ledgers/{$ledger->id}/transactions", [
             'envelope_id' => $envelope->id,
             'amount' => 10,
             'event_at' => now()->toDateString(),
@@ -251,12 +251,12 @@ class SharingLifecycleTest extends TestCase
         $this->makeFirstBudgetReady();
 
         $draftId = $this->actingAs($this->alice)
-            ->postJson('/api/budgets', ['profile_id' => $this->profile->id])
+            ->postJson('/data/budgets', ['profile_id' => $this->profile->id])
             ->assertCreated()
             ->json('budget.id');
 
         $this->actingAs($this->alice)
-            ->postJson("/api/profiles/{$this->profile->id}/transfer-ownership", ['user_id' => $this->bob->id])
+            ->postJson("/data/profiles/{$this->profile->id}/transfer-ownership", ['user_id' => $this->bob->id])
             ->assertOk();
 
         $draft = Budget::query()->findOrFail($draftId);
@@ -264,7 +264,7 @@ class SharingLifecycleTest extends TestCase
         $this->assertSame(ResourcePermissions::CONTRIBUTOR, $draft->permissionFor($this->alice));
 
         // The new profile owner is no longer deadlocked on the draft slot.
-        $this->actingAs($this->bob)->postJson("/api/budgets/{$draftId}/publish")->assertOk();
+        $this->actingAs($this->bob)->postJson("/data/budgets/{$draftId}/publish")->assertOk();
     }
 
     public function test_the_draft_budget_follows_the_ownership_hand_off_on_account_deletion(): void
@@ -272,7 +272,7 @@ class SharingLifecycleTest extends TestCase
         $this->makeFirstBudgetReady();
 
         $draftId = $this->actingAs($this->alice)
-            ->postJson('/api/budgets', ['profile_id' => $this->profile->id])
+            ->postJson('/data/budgets', ['profile_id' => $this->profile->id])
             ->assertCreated()
             ->json('budget.id');
 
@@ -280,7 +280,7 @@ class SharingLifecycleTest extends TestCase
             ->delete('/settings/account', ['password' => 'password'])
             ->assertRedirect('/');
 
-        $this->actingAs($this->bob)->postJson("/api/budgets/{$draftId}/publish")->assertOk();
+        $this->actingAs($this->bob)->postJson("/data/budgets/{$draftId}/publish")->assertOk();
     }
 
     public function test_published_budgets_keep_their_owner_on_profile_transfer(): void
@@ -374,7 +374,7 @@ class SharingLifecycleTest extends TestCase
         $ownersWidget = $this->widgetFor($this->alice, $this->profile);
         $bobsOtherWidget = $this->widgetFor($this->bob, $this->bob->profiles()->whereKeyNot($this->profile->id)->firstOrFail());
 
-        $this->actingAs($this->bob)->deleteJson("/api/profiles/{$this->profile->id}/members/{$this->bob->id}")
+        $this->actingAs($this->bob)->deleteJson("/data/profiles/{$this->profile->id}/members/{$this->bob->id}")
             ->assertNoContent();
 
         $this->assertModelMissing($leaving);
@@ -386,7 +386,7 @@ class SharingLifecycleTest extends TestCase
     {
         $widget = $this->widgetFor($this->bob, $this->profile);
 
-        $this->actingAs($this->alice)->deleteJson("/api/profiles/{$this->profile->id}/members/{$this->bob->id}")
+        $this->actingAs($this->alice)->deleteJson("/data/profiles/{$this->profile->id}/members/{$this->bob->id}")
             ->assertNoContent();
 
         $this->assertModelMissing($widget);

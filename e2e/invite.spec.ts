@@ -94,11 +94,11 @@ test('a new user registers through the invite link and joins the profile', async
     // The invite was consumed and membership created: as the owner, the
     // invitee is now a member of the profile.
     await login(page, OWNER);
-    const profiles = await page.request.get('/api/profiles');
+    const profiles = await page.request.get('/data/profiles');
     expect(profiles.ok()).toBeTruthy();
     const profileId = (await profiles.json()).profiles[0].id;
     const members = await page.request.get(
-        `/api/profiles/${profileId}/members`,
+        `/data/profiles/${profileId}/members`,
     );
     expect(members.ok()).toBeTruthy();
     const memberEmails: string[] = (await members.json()).members.map(
@@ -108,7 +108,7 @@ test('a new user registers through the invite link and joins the profile', async
 
     // The invite is consumed → no pending invite for that email remains.
     const invites = await page.request.get(
-        `/api/profiles/${profileId}/invites`,
+        `/data/profiles/${profileId}/invites`,
     );
     expect(invites.ok()).toBeTruthy();
     const pendingEmails: string[] = (await invites.json()).invites.map(
@@ -167,10 +167,10 @@ test('declining an invite does not grant membership', async ({ page }) => {
 
     // Still not a member.
     await login(page, OWNER);
-    const profiles = await page.request.get('/api/profiles');
+    const profiles = await page.request.get('/data/profiles');
     const profileId = (await profiles.json()).profiles[0].id;
     const members = await page.request.get(
-        `/api/profiles/${profileId}/members`,
+        `/data/profiles/${profileId}/members`,
     );
     const memberEmails: string[] = (await members.json()).members.map(
         (m: { email: string }) => m.email,
@@ -179,7 +179,7 @@ test('declining an invite does not grant membership', async ({ page }) => {
 
     // Declining deletes the invite: it leaves the owner's pending list.
     const invites = await page.request.get(
-        `/api/profiles/${profileId}/invites`,
+        `/data/profiles/${profileId}/invites`,
     );
     const pendingEmails: string[] = (await invites.json()).invites.map(
         (i: { email: string }) => i.email,
