@@ -1,0 +1,13 @@
+{
+    "public": {
+        "nav": {
+            "label": "Principale",
+            "contact": "Contact"
+        },
+        "footer": {
+            "label": "Pied de page",
+            "blurb": "Donnez à votre argent un but — et regardez-le grandir.",
+            "copyright": "© {year} Mind²Soft — Prospera personal-finance software"
+        }
+    }
+}

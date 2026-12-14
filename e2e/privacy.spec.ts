@@ -18,9 +18,10 @@ test('the privacy page is reachable logged out and renders prose, not raw markdo
         page.getByRole('heading', { name: 'Privacy Policy', level: 1 }),
     ).toBeVisible();
 
-    // The page shows a localized "Last updated" date and the WIP notice.
+    // The localized "Last updated" mention lives in the shared page footer
+    // (the hero is title-only); the WIP notice is asserted separately below.
     await expect(
-        page.locator('[data-test="privacy-last-updated"]'),
+        page.locator('footer [data-test="privacy-last-updated"]'),
     ).toContainText('Last updated');
     await expect(page.locator('[data-test="privacy-wip"]')).toBeVisible();
 

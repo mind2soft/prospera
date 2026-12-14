@@ -1,0 +1,13 @@
+{
+    "public": {
+        "nav": {
+            "label": "Main",
+            "contact": "Contact"
+        },
+        "footer": {
+            "label": "Footer",
+            "blurb": "Give your money a purpose — and watch it grow.",
+            "copyright": "© {year} Mind²Soft — Prospera personal-finance software"
+        }
+    }
+}

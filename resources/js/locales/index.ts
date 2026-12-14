@@ -16,6 +16,7 @@ import layout from './en/layout.json';
 import ledger from './en/ledger.json';
 import onboarding from './en/onboarding.json';
 import privacy from './en/privacy.json';
+import publicMessages from './en/public.json';
 import settings from './en/settings.json';
 import share from './en/share.json';
 import tiers from './en/tiers.json';
@@ -31,6 +32,7 @@ import layoutFr from './fr/layout.json';
 import ledgerFr from './fr/ledger.json';
 import onboardingFr from './fr/onboarding.json';
 import privacyFr from './fr/privacy.json';
+import publicMessagesFr from './fr/public.json';
 import settingsFr from './fr/settings.json';
 import shareFr from './fr/share.json';
 import tiersFr from './fr/tiers.json';
@@ -48,6 +50,7 @@ const en = {
     ...ledger,
     ...onboarding,
     ...privacy,
+    ...publicMessages,
     ...settings,
     ...share,
     ...tiers,
@@ -66,6 +69,7 @@ const fr = {
     ...ledgerFr,
     ...onboardingFr,
     ...privacyFr,
+    ...publicMessagesFr,
     ...settingsFr,
     ...shareFr,
     ...tiersFr,

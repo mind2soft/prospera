@@ -325,7 +325,7 @@ and your budget shows which envelopes still have room. Start with
 
 ## License
 
-Prospera — Copyright © 2026 Yanick Rochon.
+Prospera — Copyright © 2026 Mind²Soft.
 
 Prospera is dual-licensed:
 
