@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import { Head, Link, usePage } from '@inertiajs/vue3';
+import { Head } from '@inertiajs/vue3';
 import DOMPurify from 'dompurify';
 import { marked } from 'marked';
 import { computed } from 'vue';
-import AppLogoIcon from '@/components/AppLogoIcon.vue';
-import GithubIcon from '@/components/GithubIcon.vue';
+import PublicShell from '@/components/PublicShell.vue';
 import { useLocale } from '@/composables/useLocale';
 import { useLocalizedDocument } from '@/composables/useLocalizedDocument';
 
@@ -15,9 +14,6 @@ import { useLocalizedDocument } from '@/composables/useLocalizedDocument';
  * rendered client-side through a sanitized renderer (marked + DOMPurify) —
  * user-visible HTML must be inert.
  */
-const page = usePage();
-const githubRepoUrl = computed(() => page.props.githubRepoUrl);
-
 const { locale } = useLocale();
 const { content, lastUpdated, isLoading, failed } =
     useLocalizedDocument('privacy');
@@ -56,108 +52,92 @@ const html = computed(() => {
 <template>
     <Head :title="$t('privacy.title')" />
 
-    <div class="flex min-h-screen flex-col bg-background text-foreground">
-        <!-- Navigation -->
-        <header class="border-b">
-            <nav
-                class="mx-auto flex h-16 max-w-3xl items-center justify-between px-6"
-            >
-                <Link href="/" class="flex items-center gap-2.5">
-                    <span
-                        class="flex size-8 items-center justify-center rounded-lg bg-linear-to-br from-brand to-emerald-700 text-white shadow-sm shadow-brand/30"
-                    >
-                        <AppLogoIcon class="size-5" />
-                    </span>
-                    <span class="font-display text-2xl tracking-tight"
-                        >Prospera</span
-                    >
-                </Link>
-                <a
-                    :href="githubRepoUrl"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="inline-flex size-9 items-center justify-center rounded-full text-muted-foreground transition hover:bg-muted hover:text-foreground"
-                    :title="$t('contact.tooltip')"
-                    :aria-label="$t('contact.tooltip')"
-                >
-                    <GithubIcon class="size-5" />
-                </a>
-            </nav>
-        </header>
+    <PublicShell>
+        <template #backdrop>
+            <div
+                aria-hidden="true"
+                class="pointer-events-none absolute inset-x-0 top-0 h-80 bg-linear-to-b from-brand-container/60 to-transparent"
+            />
+        </template>
 
-        <main class="flex flex-1 items-start justify-center px-6 py-12">
-            <div class="w-full max-w-3xl" data-test="privacy-page">
-                <h1 class="font-display text-3xl tracking-tight">
+        <div class="mx-auto w-full max-w-3xl px-6 pb-24">
+            <!-- Hero -->
+            <header class="pt-16 pb-4 text-center sm:pt-24">
+                <h1
+                    class="font-display text-4xl tracking-tight text-balance sm:text-5xl"
+                >
                     {{ $t('privacy.title') }}
                 </h1>
+            </header>
 
+            <div
+                class="mt-6 flex items-start gap-2.5 rounded-xl border border-warning/40 bg-warning/5 px-4 py-3 text-sm text-muted-foreground"
+                data-test="privacy-wip"
+            >
+                {{ $t('privacy.wip') }}
+            </div>
+
+            <p class="mt-6 leading-relaxed text-pretty text-muted-foreground">
+                {{ $t('privacy.notice') }}
+            </p>
+
+            <!-- Loading state -->
+            <div
+                v-if="isLoading"
+                class="mt-8 space-y-4"
+                data-test="privacy-loading"
+                aria-busy="true"
+            >
                 <div
-                    v-if="formattedDate"
-                    class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground"
-                >
-                    <span data-test="privacy-last-updated">
-                        {{ $t('privacy.lastUpdated', { date: formattedDate }) }}
-                    </span>
-                </div>
-
-                <div
-                    class="mt-4 flex items-start gap-2 rounded-lg border border-warning/40 bg-warning/5 px-4 py-3 text-sm text-muted-foreground"
-                    data-test="privacy-wip"
-                >
-                    {{ $t('privacy.wip') }}
-                </div>
-
-                <p class="mt-6 text-muted-foreground">
-                    {{ $t('privacy.notice') }}
-                </p>
-
-                <!-- Loading state -->
-                <div
-                    v-if="isLoading"
-                    class="mt-8 space-y-4"
-                    data-test="privacy-loading"
-                    aria-busy="true"
-                >
-                    <div
-                        v-for="i in 6"
-                        :key="i"
-                        class="h-4 animate-pulse rounded bg-muted"
-                        :class="i % 3 === 0 ? 'w-2/3' : 'w-full'"
-                    />
-                </div>
-
-                <!-- Error state -->
-                <div
-                    v-else-if="failed"
-                    class="mt-8 rounded-lg border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
-                    data-test="privacy-error"
-                >
-                    {{ $t('common.error') }}
-                </div>
-
-                <!-- Sanitized markdown content -->
-                <article
-                    v-else
-                    class="privacy-markdown mt-8"
-                    data-test="privacy-content"
-                    v-html="html"
+                    v-for="i in 6"
+                    :key="i"
+                    class="h-4 animate-pulse rounded bg-muted"
+                    :class="i % 3 === 0 ? 'w-2/3' : 'w-full'"
                 />
             </div>
-        </main>
-    </div>
+
+            <!-- Error state -->
+            <div
+                v-else-if="failed"
+                class="mt-8 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3 text-sm text-destructive"
+                data-test="privacy-error"
+            >
+                {{ $t('common.error') }}
+            </div>
+
+            <!-- Sanitized markdown content -->
+            <article
+                v-else
+                class="privacy-markdown"
+                data-test="privacy-content"
+                v-html="html"
+            />
+        </div>
+
+        <!-- The document's last-updated colophon lives in the shared page
+             footer, not the hero: the policy is a document, and its date is
+             metadata about it. -->
+        <template #footer-note>
+            <p v-if="formattedDate" data-test="privacy-last-updated">
+                {{ $t('privacy.lastUpdated', { date: formattedDate }) }}
+            </p>
+        </template>
+    </PublicShell>
 </template>
 
 <style scoped>
 /*
  * Long-form prose styling (no typography plugin): scoped to the rendered
- * markdown article, locale-agnostic, and consistent with the app's look.
+ * markdown article, locale-agnostic, and consistent with the tiers page.
+ * Display headings in the prose use the same Neuton face as the page title.
  */
 .privacy-markdown :deep(h2) {
-    margin-top: 2.5rem;
-    font-size: 1.5rem;
-    line-height: 2rem;
-    letter-spacing: -0.025em;
-    font-weight: 600;
+    margin-top: 3rem;
+    font-family: var(--font-display);
+    font-size: 1.75rem;
+    line-height: 2.25rem;
+    letter-spacing: -0.02em;
+    font-weight: 400;
 }
 
 .privacy-markdown :deep(h3) {

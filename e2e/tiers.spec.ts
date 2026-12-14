@@ -22,10 +22,14 @@ test('the tiers page is reachable logged out and renders the comparison matrix',
         page.getByRole('heading', { name: 'Tiers', level: 1 }),
     ).toBeVisible();
 
-    // The page shows a localized "Last updated" date.
+    // The localized "Last updated" mention lives in the shared page footer
+    // (the hero is title-only).
     await expect(
-        page.locator('[data-test="tiers-last-updated"]'),
+        page.locator('footer [data-test="tiers-last-updated"]'),
     ).toContainText('Last updated');
+
+    // The footer meta line carries the project's legal attribution.
+    await expect(page.locator('footer')).toContainText('Mind²Soft');
 
     // Rendered as prose: no literal markdown markers, inert HTML.
     const content = page.locator('[data-test="tiers-content"]');
