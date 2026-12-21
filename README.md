@@ -20,9 +20,10 @@ the filing cabinet.
 - **Envelopes** — category envelopes (housing, groceries, fun…) with a name,
   a direction (expense/revenue) and a color. Fully CRUD-able.
 - **Scheduled transactions** — recurring envelope schedules, managed by the
-  envelope owner from a drawer on the Envelopes page, materialized as
-  read-only, badged entries in open ledgers for months covered by a
-  published budget, with optional email reminders before each occurrence
+  envelope owner from a drawer on the Envelopes page. Schedules only
+  **notify**: daily runs announce upcoming and passed occurrences and can
+  email reminders before each one — every ledger row is a manual
+  transaction the owner records themselves
   ([docs/scheduled-transactions.md](docs/scheduled-transactions.md)).
 - **Getting started** — a first-login guide, live setup progress, and concise
   help for envelopes, ledgers, transactions and budgets
@@ -209,21 +210,14 @@ unverified accounts left untouched that hold no data are deleted daily
 ledger is reported to its owner and the profile members once, when the
 daily run first detects it (`php artisan ledgers:notify-expired` — see
 [docs/notifications.md](docs/notifications.md)), and scheduled transactions
-are reconciled daily in every open ledger as an idempotent catch-up for lost
-jobs or downtime (`php artisan schedules:sync`), and payment reminders are
-queued daily, once per schedule occurrence and recipient, skipping
-occurrences already past (`php artisan schedules:remind` — see
-[docs/scheduled-transactions.md](docs/scheduled-transactions.md)), and
-upcoming and passed schedule occurrences are announced in the
-notification center — once per occurrence, reset by a matching manual
-recording (`php artisan schedules:notify` — see
+are notified daily — upcoming and passed occurrences are announced, and
+payment reminders are queued once per occurrence and recipient
+(`php artisan schedules:notify` and `php artisan schedules:remind` — see
 [docs/scheduled-transactions.md](docs/scheduled-transactions.md)), and the
 financial retention prune deletes ledgers 7 years after their end date,
 published budgets 7 years past their effective month and budget drafts
 7 years after their creation, exactly as the privacy policy promises
 (`php artisan retention:prune` — see [docs/retention.md](docs/retention.md)).
-Schedule, budget and ledger changes also queue reconciliation jobs, which the
-same queue worker runs.
 
 Emails (notifications, profile invitations, contact messages) are queued on
 the `database` queue. In production there is no long-lived worker (shared

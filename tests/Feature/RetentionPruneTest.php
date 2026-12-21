@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
-use App\Jobs\ReconcileScheduleLedgers;
 use App\Models\Budget;
 use App\Models\ContactSubmission;
 use App\Models\FinancialProfile;
@@ -14,7 +13,6 @@ use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Queue;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -365,29 +363,6 @@ class RetentionPruneTest extends TestCase
         $this->runPrune();
 
         $this->assertDatabaseHas('budgets', ['id' => $budget->id]);
-    }
-
-    public function test_deleting_a_published_budget_queues_schedule_reconciliation_for_its_profile(): void
-    {
-        Queue::fake();
-        $this->createBudget();
-
-        CarbonImmutable::setTestNow('2026-02-01 00:05:00');
-        $this->runPrune();
-
-        Queue::assertPushed(ReconcileScheduleLedgers::class);
-    }
-
-    public function test_deleting_a_draft_budget_queues_no_reconciliation(): void
-    {
-        Queue::fake();
-        $this->createBudget(['published_at' => null]);
-        DB::table('budgets')->whereNull('published_at')->update(['created_at' => '2019-01-01 00:00:00']);
-
-        CarbonImmutable::setTestNow('2026-01-02 00:05:00');
-        $this->runPrune();
-
-        Queue::assertNotPushed(ReconcileScheduleLedgers::class);
     }
 
     public function test_nothing_is_due_under_the_default_window(): void

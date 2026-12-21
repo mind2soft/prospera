@@ -139,11 +139,12 @@ is not silently overwritten.
   budget's notification claim is removed with it (cascade), so the new budget's
   allocation is checked on the next crossing
   ([notifications.md](notifications.md)).
-- **Scheduled transactions** — publishing (including a replacement) and
-  deleting a published budget queue a full reconciliation of the profile's
-  open ledgers after commit: occurrences of schedules on the assigned
-  envelopes appear for the whole month, and rows whose coverage disappeared
-  are removed ([scheduled transactions](scheduled-transactions.md)).
+- **Scheduled transactions** — schedules never record ledger rows
+  ([#161](https://github.com/mind2soft/prospera/issues/161),
+  [scheduled transactions](scheduled-transactions.md)): publishing,
+  replacing or deleting a budget has no effect on ledger rows, and budget
+  coverage never gated the daily schedule runs — they notify off the
+  recurrence definition alone.
 - **Retention prune** — a published budget is kept 7 years past the end of
   its effective month, and a draft 7 years after its creation; the daily
   run (`php artisan retention:prune`, issue #61) deletes them with their

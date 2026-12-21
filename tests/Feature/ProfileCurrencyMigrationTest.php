@@ -43,7 +43,7 @@ class ProfileCurrencyMigrationTest extends TestCase
         ]);
         $ledger->transactions()->make([
             'envelope_id' => $envelope->id, 'event_at' => '2026-01-01', 'amount' => -123.45,
-        ])->forceFill(['schedule_id' => $schedule->id])->save();
+        ])->save();
         $tables = ['ledgers', 'transactions', 'budget_envelopes', 'envelope_schedules'];
         $snapshot = fn (): array => array_map(
             fn (string $table): array => DB::table($table)->orderBy('id')->get()->map(fn (object $row): array => (array) $row)->all(),

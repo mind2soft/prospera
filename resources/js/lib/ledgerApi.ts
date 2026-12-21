@@ -38,7 +38,7 @@ export type BatchUpdateTransactionsInput = TransactionChanges & {
     transaction_ids: number[];
 };
 
-export type TransactionUpdateFailure = 'not_found' | 'scheduled' | 'forbidden';
+export type TransactionUpdateFailure = 'not_found' | 'forbidden';
 
 export type TransactionUpdateResult =
     | { id: number; status: 'updated'; transaction: Transaction }

@@ -30,11 +30,7 @@ import {
 import { useCurrentProfile } from '@/composables/useCurrentProfile';
 import { useLocale } from '@/composables/useLocale';
 import { errorMessage } from '@/lib/api';
-import {
-    describeAffected,
-    describeSchedule,
-    minorToCurrencyUnits,
-} from '@/lib/schedule';
+import { describeSchedule, minorToCurrencyUnits } from '@/lib/schedule';
 import type { Envelope, EnvelopeSchedule } from '@/types';
 
 /**
@@ -330,27 +326,6 @@ const restoreFocusAfterDelete = (event: Event) => {
                             }}
                         </DialogDescription>
                     </DialogHeader>
-                    <p
-                        v-if="
-                            toDelete &&
-                            toDelete.schedule.open_ledger_entries > 0
-                        "
-                        class="flex items-start gap-2 text-sm"
-                        data-testid="schedule-affected"
-                    >
-                        <Icon
-                            name="warning"
-                            class="mt-0.5 size-4 shrink-0 text-destructive"
-                            aria-hidden="true"
-                        />
-                        {{
-                            describeAffected(
-                                toDelete.schedule.open_ledger_entries,
-                                locale,
-                                t,
-                            )
-                        }}
-                    </p>
                     <DialogFooter>
                         <Button
                             variant="ghost"

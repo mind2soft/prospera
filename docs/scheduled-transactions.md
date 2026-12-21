@@ -4,12 +4,13 @@
 
 [Issue #15](https://github.com/mind2soft/prospera/issues/15) was delivered
 incrementally. **The recurrence resolver, encrypted storage, owner-only
-definition API, transaction provenance and materialization into open ledgers
-(with the daily `schedules:sync` catch-up), the owner-only schedules drawer
-on the Envelopes page, the daily payment reminders (`schedules:remind`) and
-the daily schedule notifications (`schedules:notify`, issue
-[#162](https://github.com/mind2soft/prospera/issues/162)) are
-implemented.**
+definition API, the owner-only schedules drawer on the Envelopes page, the
+daily payment reminders (`schedules:remind`), the daily schedule
+notifications (`schedules:notify`, issue
+[#162](https://github.com/mind2soft/prospera/issues/162)) and the
+notify-only refactor of issue
+[#161](https://github.com/mind2soft/prospera/issues/161) — schedules are
+definitions that only notify, never record — are implemented.**
 
 ## Calendar rules (implemented)
 
@@ -52,15 +53,15 @@ query window and the rule bounds. The query requires valid ISO dates and
 
 Dates are calendar labels, not instants. UTC midnight is used internally only
 as a stable arithmetic container; no timezone conversion or current-clock
-lookup occurs. The materializer preserves the date and stores `event_at` at
-`00:00:00`, following the existing transaction convention.
+lookup occurs. Consumers act on the dates themselves: the daily runs resolve
+occurrences and claim them per date.
 
 The resolver jumps by recurrence intervals, not every elapsed day since the
-schedule began. Callers should use bounded windows such as one published
-budget month. Resolving consecutive, non-overlapping windows produces the
-same occurrences as resolving their combined window, allowing deterministic
-catch-up after downtime. This is **not** transaction-level idempotency: the
-materializer enforces that with a unique index and ledger locking.
+schedule began. Callers should use bounded windows such as one reminder
+lead. Resolving consecutive, non-overlapping windows produces the same
+occurrences as resolving their combined window, allowing deterministic
+catch-up after downtime. Notification and reminder idempotency is **not**
+resolver-level: the claim tables below enforce it with unique indexes.
 
 ```php
 use App\Services\Schedules\ScheduleOccurrenceResolver;
@@ -113,8 +114,9 @@ the model directly to the tested recurrence resolver.
   deletion cascades schedule and key rows. Profile membership alone never
   makes a schedule profile-owned. Ownership follows the envelope.
 - Schedules are soft-deleted and included in amount-key rotation, pruning,
-  and verification, so generated rows in closed ledgers keep a valid
-  provenance FK to a deleted schedule (see [Materialization](#materialization-implemented)).
+  and verification. Schedules never record transactions, so there are no
+  generated rows to keep consistent (see
+  [Notify-only](#notify-only-implemented)).
 
 ## Definition API (implemented)
 
@@ -155,10 +157,10 @@ replace a scoped amount. Stale or ambiguous amount writes receive `428`.
 
 The migration creates a profile amount for every existing schedule/envelope
 reference in budgets or ledger history, including closed and soft-deleted
-rows. It does not clone schedule IDs or modify generated-row provenance:
-the scoped amount refers to the original recurrence. A currency conversion
-modifies that profile's amount only, including when a profile-specific
-value had not yet been saved for a referenced schedule.
+rows. It does not clone schedule IDs: the scoped amount refers to the
+original recurrence. A currency conversion modifies that profile's amount
+only, including when a profile-specific value had not yet been saved for a
+referenced schedule.
 
 Recurrence fields follow the canonical rules above. The API requires unique
 integer ISO weekdays in a JSON list; the model/resolver also normalize their
@@ -178,15 +180,8 @@ without changing its value. Profile amounts are bound to the schedule ID,
 not its date. Metadata-only changes leave ciphertext unchanged.
 An empty PATCH is a no-op.
 
-Responses expose the recurrence fields, signed minor-unit amount, timestamps,
-`open_ledger_entries` and `next_occurrences`. `open_ledger_entries` counts the
-schedule's generated rows in **open** ledgers (any profile), i.e. the entries
-a recurrence edit or deletion may rewrite; an amount-only edit only affects
-the selected profile. Closed-ledger history is not counted. It is a
-single grouped `count(*)` over provenance ids per listed page (no amounts are
-read), taken without ledger locks, so it is approximate under concurrent
-reconciliation. It is `0` on creation and is computed **before** the queued
-reconciliation of an update. `next_occurrences` holds at most **five**
+Responses expose the recurrence fields, signed minor-unit amount, timestamps
+and `next_occurrences`. `next_occurrences` holds at most **five**
 upcoming ISO dates, inclusive of today. Optional IANA `timezone` on GET/POST/PATCH chooses the requesting
 owner's calendar day; without it the application timezone (UTC) applies,
 matching [LocalCalendar](budget.md). Dates themselves are never shifted.
@@ -201,149 +196,63 @@ under the envelope row lock, and precedes amount decryption. Reads take a
 shared envelope lock; writes take an exclusive envelope lock before schedule
 rows, consistently with key rotation and envelope lifecycle operations.
 
-Create and update queue reconciliation of the affected open ledgers after
-commit; DELETE removes the schedule's generated rows from open ledgers in the
-same database transaction (see [Materialization](#materialization-implemented)).
-Reminders follow the stored `reminder_days` on the next daily
-[reminder run](#payment-reminders). The Envelopes page drawer below is the UI
+Schedules never record ledger rows (see [Notify-only](#notify-only-implemented)):
+create and update touch definitions only, and DELETE soft-deletes the
+definition in the same database transaction. Reminders and notifications
+follow the stored `reminder_days` on the next daily
+[reminder run](#payment-reminders) / [notification run](#schedule-notifications-implemented).
+The Envelopes page drawer below is the UI
 entry point.
 
-## Materialization (implemented)
+## Notify-only (implemented)
 
-`App\Services\Schedules\ScheduleReconciler` converges **one open ledger** at
-a time with its expected generated rows.
+Issue [#161](https://github.com/mind2soft/prospera/issues/161) made
+schedules **definitions that only notify**: no code path writes, changes or
+deletes ledger rows from a schedule. Every ledger row is a manual
+transaction a user entered — the owner records each payment themselves, and
+the daily runs below tell them what is coming and what passed.
 
-### What lands where
+### The data migration
 
-An occurrence on date `D` of an active (not soft-deleted) schedule is recorded
-in ledger `L` when:
+The one-time migration
+`2026_12_21_000001_remove_scheduled_ledger_concept` cleans the old
+auto-recording history at deployment, inside a single transaction:
 
-1. `L` is **open** (`closed_at` null). Expired-but-open ledgers count: a
-   ledger is never auto-closed.
-2. `L.start_date ≤ D ≤ L.end_date`.
-3. The month of `D` is covered by a **published budget of `L`'s profile**
-   that assigns the schedule's envelope. The latest published budget of a
-   month wins, like allocation reporting.
+- **Future rows are deleted** — every auto-recorded row whose `event_at` is
+  later than the execution-time now, **without exception**: pending
+  deletions included (the query builder bypasses the soft-delete scope).
+- **Past rows are converted** — every auto-recorded row at or before now
+  becomes a manual transaction as if the envelope owner had entered it:
+  attributed to the envelope owner (`user_id`), amount and date untouched,
+  and stamped with the note **"legacy scheduled record"** (encrypted at
+  rest; the migration proves the round trip before writing). A row whose
+  envelope has no existing owner gets no attribution (`user_id` null) — the
+  satisfaction job never counts such rows.
+- **Provenance leaves** — the `schedule_id` column goes with its
+  `(ledger_id, schedule_id, event_at)` unique index, its index and its
+  restrictive FK.
 
-Coverage is a **whole calendar month**: once a month is covered, every
-occurrence of that month is generated at once, including dates later than
-today. Because budgets can only be published for the current month, months
-after the current one are never covered, so no row is generated beyond the
-current month. Months without a published budget or without the envelope
-assigned get nothing. Closed ledgers are never touched.
+`tests/Feature/RemoveScheduledLedgerConceptMigrationTest.php` covers the
+delete/convert rules and the boundary.
 
-Generated rows are ordinary `transactions` rows with:
+### What left with the concept
 
-- `schedule_id` set (nullable FK to `envelope_schedules`, `restrict` on
-  delete, which works with soft-deleted schedules);
-- `user_id = null` (the API and the ledger show "System" as the author);
-- `event_at` at `00:00:00` of the occurrence date;
-- the schedule's signed amount for the target ledger's profile, written in **exact integer minor units**
-  (`Transaction::setAmountMinorUnits`). Schedule amounts are minor units,
-  while `Transaction::amount` is currency units. The reconciler never goes
-  through the currency-unit accessor or floats.
-
-A unique index on `(ledger_id, schedule_id, event_at)` makes one occurrence
-exist at most once per ledger. Manual rows have a null `schedule_id`, so
-manual duplicates on the same day stay allowed.
-
-### Read-only rows
-
-Generated rows are system-managed:
-
-- `DELETE /api/transactions/{id}` and its restore endpoint reject them for
-  everyone (ledger owner included) with a `422` validation error on
-  `transaction`. There is no transaction update endpoint.
-- A manual `POST` may not carry `schedule_id` (`422`).
-- `schedule_id` is immutable on saves and refused in bulk updates. It is not
-  mass-assignable.
-- The ledger API exposes a boolean `scheduled`. The ledger page shows a
-  localized **Scheduled** badge, "System" in the user column, and no delete
-  action. Amount masking follows the usual envelope permissions.
-- No contributor-transaction mail is sent for generated rows.
-
-To change a generated row, edit its schedule.
-
-### Reconciliation
-
-Each run recomputes the full expected set and converges the ledger to it. It
-inserts missing rows, rewrites changed amounts in place (same row ids), and
-permanently deletes superfluous rows. The relevant set is the **union** of
-current coverage and the ledger's existing generated rows (their
-envelopes/months), so rows whose coverage, assignment or schedule disappeared
-(including soft-deleted schedules) are cleaned up. Manual rows are never
-read for reconciliation and never changed.
-
-There is no last-run watermark. Repeated or overlapping runs, retries and
-catch-up after downtime all converge to the same rows without duplicates.
-
-Lock order (see [financial write serialization](financial-locking.md)):
-
-1. Ledger row, exclusive. The read-only state is re-read under it. The
-   profile key memo is refreshed.
-2. Covering published budgets, shared, ascending id.
-3. Every relevant envelope (coverage ∪ existing generated rows), shared,
-   ascending id. Envelope key memos are refreshed.
-4. Schedule reads, then transaction writes.
-
-No profile root is taken beneath the ledger. Money is compared and written in
-PHP only: no SQL arithmetic or filtering on encrypted amounts. Each ledger is
-one database transaction with deadlock retries.
-
-### Triggers
-
-All triggers are ID-only queued jobs dispatched **after commit**. Jobs are
-deliberately not unique or coalesced: each recomputes from current state
-under the ledger lock, so an edit committed while a run is in progress gets
-its own run.
-
-| Change | Job | Ledgers reconciled |
-| --- | --- | --- |
-| Schedule created or edited | `ReconcileScheduleLedgers` (envelope) | Open ledgers of profiles with a published budget assigning the envelope, plus open ledgers holding the envelope's generated rows |
-| Schedule deleted | none, synchronous (below) | Its open-ledger rows are removed in the same transaction |
-| Budget published (including replacement) or a published budget deleted | `ReconcileScheduleLedgers` (profile) | Every open ledger of the profile, in full |
-| Ledger created or reopened | `ReconcileLedgerSchedules` | That ledger |
-| Daily `php artisan schedules:sync` | none, in-process | Every open ledger |
-
-Fan-out jobs discover the ledgers when they run, after the triggering commit.
-Ledgers created or reopened concurrently dispatch their own job. Reopening a
-ledger applies everything that changed while it was closed, including the
-removal of rows of schedules deleted in the meantime.
-
-`schedules:sync` runs daily (`->daily()->withoutOverlapping()->onOneServer()`).
-It reconciles each open ledger in its own transaction. A failing ledger is
-reported (`report()` plus an error line naming the ledger) without stopping
-the others, and the command then exits non-zero. It prints the inserted,
-updated and deleted totals.
-
-### Schedule deletion
-
-`DELETE /api/envelopes/{envelope}/schedules/{schedule}`
-(`App\Services\Schedules\ScheduleDeletion`) soft-deletes the schedule and
-permanently removes its generated rows from **open** ledgers atomically:
-
-1. Discover every ledger holding rows of the schedule. This includes closed
-   ledgers and soft-deleted rows.
-2. Lock those ledgers in ascending id order, **before** the envelope.
-3. Lock the envelope exclusively, reauthorize ownership on the fresh row, and
-   lock the schedule.
-4. Requery the ledger set. If a reconciliation committed rows in a ledger
-   that was not locked, roll the whole attempt back and rediscover (at most
-   three attempts). The set is never extended beneath the envelope lock.
-5. Delete the open-ledger rows, then soft-delete the schedule.
-
-Closed-ledger rows keep their `schedule_id` (FK to the soft-deleted
-schedule). Reopening such a ledger removes them.
-
-### Envelope limit notifications
-
-Reconciliation records the expense groups (ledger × envelope × month) whose
-spending **grew**: an inserted row, or an amount made more negative. It
-dispatches an ID-only, after-commit `CheckEnvelopeLimitGroup` job for each
-group, starting from the lowest changed row id. See
-[notifications](notifications.md) for the batch-safe crossing rule. Removals
-and decreases only lower spending, so they cannot cross an allocation and are
-not checked.
+- The reconciliation pipeline is gone: no `ScheduleReconciler`, no
+  `ReconcileScheduleLedgers` / `ReconcileLedgerSchedules` jobs, no daily
+  `schedules:sync`, and no budget-publish or ledger create/reopen triggers.
+- The ledger schema carries no schedule provenance, and the API and UI
+  expose no generated-row concept: no `scheduled` flag, no **Scheduled**
+  badge, no "System" author, and no carve-outs in deletion, batch updates,
+  note suggestions or permissions — every row is an ordinary manual
+  transaction.
+- Schedule deletion (`App\Services\Schedules\ScheduleDeletion`) is a
+  soft-delete only: the envelope lock serializes concurrent envelope
+  changes, ownership is rechecked on the fresh locked row, and no ledger
+  rows are touched.
+- The envelope-limit check remains **per manual recording**
+  (`CheckEnvelopeLimit`, dispatched after commit from the recording
+  endpoint); the reconciliation-driven group variant is gone. See
+  [notifications](notifications.md).
 
 ## UI (implemented)
 
@@ -377,19 +286,14 @@ viewers never get the item; the API refuses them anyway.
   multiplication) and sent unsigned: the server signs it. Client validation
   mirrors the server rules; server `422` messages are shown on their fields
   (`weekdays.N` → weekdays). Editing is dialog-only (no in-place editing).
-- **Affected entries** — the edit dialog and the delete confirmation warn
-  "Affects ~N ledger entries in open ledgers" from `open_ledger_entries`
-  when it is positive.
 - Every read and write goes through TanStack Vue Query
-  (`resources/js/composables/scheduleQueries.ts`). Writes invalidate the
-  envelope's schedule list, every ledger transaction report and the
-  dashboard data. Generated rows of a create/edit appear once the queued
-  reconciliation has run; deletions are synchronous.
+  (`resources/js/composables/scheduleQueries.ts`). Writes refresh the
+  envelope's schedule list — schedules never record ledger rows, so no
+  ledger report or dashboard figure can change underneath a definition edit.
 - All copy lives under `envelopes.schedules`
   (`resources/js/locales/{en,fr}/envelopes.json`).
-- `e2e/schedules.spec.ts` covers create → edit → delete with the ledger's
-  Scheduled rows following. The e2e queue is `database` with no worker, so
-  the spec drains it (`drainQueue()` in `e2e/support.ts`) after each write.
+- `e2e/schedules.spec.ts` covers create → edit → delete of the definition
+  alone: the ledger stays untouched throughout.
 
 ## Payment reminders
 
@@ -429,9 +333,10 @@ so both runs act on exactly the same occurrences.
   month bound needs no frontend mirror — the month lead is a fixed one-month
   preset and the free input is day-only) by the API and the model, so a
   run's window never spans more than a year.
-- Reminding does not depend on materialization: an occurrence in a month
-  without a published budget yet (e.g. the 1st of next month, reminded
-  three days before) is still reminded.
+- Reminding depends only on the recurrence definition: every occurrence of
+  the rule is reminded, whatever the budget coverage is — an occurrence in
+  a month without a published budget yet (e.g. the 1st of next month,
+  reminded three days before) is still reminded.
 
 ### Once per occurrence and recipient
 
@@ -455,8 +360,8 @@ so the table only holds claims that still prevent a double send.
 
 The envelope **owner** plus every member of the **profiles referencing the
 envelope** — the profiles with a published budget assigning it
-(`Budget::publishedAssigning`), i.e. the profiles whose open ledgers the
-schedule materializes into. Draft-only assignments do not count.
+(`Budget::publishedAssigning`), i.e. the profiles whose ledgers the envelope
+feeds. Draft-only assignments do not count.
 Recipients are deduplicated (one email per user per occurrence, however many
 profiles they share), **verified only**, and **re-resolved at send time**: a
 member who left the profile, or a profile whose budgets no longer assign the
@@ -565,20 +470,23 @@ of the schedule's amount for the recording's ledger profile
 (`ProfileScheduleAmounts::read`; a published budget may override the
 template default). Comparison happens in PHP in exact minor units — SQL
 never computes on encrypted amounts. "Recorded" means **manual**
-transactions: system rows (`user_id` null — the reconciler's, not a
-human's) never satisfy. Satisfaction stamps `satisfied_at`, which
+transactions — after the notify-only refactor every ledger row is one —
+with the single exception of authorless rows (`user_id` null: legacy rows
+the removal migration converted for envelopes whose owner no longer
+exists), which never satisfy. Satisfaction stamps `satisfied_at`, which
 suppresses **both** kinds for that (schedule, occurrence): the daily
 run's claim update and the announcement both check the flag.
 
-### Transitional behavior (until #161)
+### Since #161: the announcements are the whole story
 
-On `main`, schedules still **auto-record** their ledger rows
-([Materialization](#materialization-implemented), `user_id = null`), and
-the reset above counts manual recordings only — so passed announcements
-also fire for occurrences the reconciler already recorded. Issue
-[#161](https://github.com/mind2soft/prospera/issues/161) (schedules
-notify-only) removes the auto-recording; until it lands, the passed
-announcements are this transitional behavior.
+Schedules never record ledger rows
+([Notify-only](#notify-only-implemented)), so a **passed** announcement now
+fires exactly when an occurrence went by with no payment recorded for it —
+the announcement is the owner's reminder to record the payment, not a
+duplicate of an automatic one. Recording a matching manual transaction is
+what resets the system's expectation of it (the reset above): once the
+occurrence is satisfied, neither kind announces any more, and an occurrence
+satisfied before the daily run reaches it is never announced at all.
 
 The recurrence unit suite runs without a database or Laravel boot:
 
@@ -586,8 +494,8 @@ The recurrence unit suite runs without a database or Laravel boot:
 vendor/bin/phpunit tests/Unit/Schedules
 vendor/bin/phpunit tests/Feature/EnvelopeScheduleStorageTest.php tests/Unit/Security
 vendor/bin/phpunit tests/Feature/EnvelopeScheduleApiTest.php
-php artisan test tests/Feature/PaymentReminderTest.php tests/Feature/ScheduleNotificationTest.php
-php artisan test --filter='ScheduleMaterializationTest|ScheduleLimitNotificationTest|PostgresScheduleDeletionTest|EnvelopeLimitCheckerTest'
+php artisan test tests/Feature/PaymentReminderTest.php tests/Feature/ScheduleNotificationTest.php tests/Feature/RemoveScheduledLedgerConceptMigrationTest.php
+php artisan test --filter='EnvelopeLimitNotificationTest'
 npx vitest run resources/js/lib/schedule.test.ts
 TZ=UTC npm run e2e -- e2e/schedule-api.spec.ts e2e/schedules.spec.ts e2e/ledger.spec.ts e2e/notifications.spec.ts e2e/schedule-notifications.spec.ts
 ```

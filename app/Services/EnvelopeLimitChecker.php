@@ -42,9 +42,10 @@ use Illuminate\Support\Facades\Mail;
  * IDs only — names, amounts and recipients are re-resolved at send time,
  * tolerating `amounts:rotate-keys` running in between.
  *
- * This is the reusable entry point both recording paths call — the
- * transaction endpoint (one row) and schedule reconciliation (a batch of
- * generated rows per month and envelope, docs/scheduled-transactions.md).
+ * The entry point the recording path calls: `CheckEnvelopeLimit`,
+ * dispatched after commit from the transaction endpoint (one row per
+ * recording — schedules never record ledger rows, see
+ * docs/scheduled-transactions.md).
  */
 final class EnvelopeLimitChecker
 {
@@ -112,13 +113,12 @@ final class EnvelopeLimitChecker
 
     /**
      * Check one ledger × expense envelope × month group whose recorded
-     * spending grew from row `$fromTransactionId` on (a manual recording, or
-     * a batch of generated rows inserted or increased by schedule
-     * reconciliation). It notifies when the final total is strictly over
-     * the allocation and the crossing row is at or after that changed row —
-     * including a crossing that moved onto a later manual row because an
-     * earlier generated amount increased. Rows that were already over
-     * before the change never notify.
+     * spending grew from row `$fromTransactionId` on (the freshly recorded
+     * transaction). It notifies when the final total is strictly over
+     * the allocation and the crossing row is at or after that row —
+     * including a crossing that lands on a later row when the recorded
+     * row's amount re-sorts the running totals. Rows that were already
+     * over before the change never notify.
      *
      * Lock order (docs/financial-locking.md): ledger (shared) → published
      * budget (shared) → envelope (shared); the profile key memo is

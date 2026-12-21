@@ -3,9 +3,7 @@ import { ToggleGroupItem, ToggleGroupRoot } from 'reka-ui';
 import { computed, ref, watch } from 'vue';
 import { useI18n } from 'vue-i18n';
 import { toast } from 'vue-sonner';
-import Icon from '@/components/Icon.vue';
 import InputError from '@/components/InputError.vue';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -31,7 +29,6 @@ import { ApiError } from '@/lib/api';
 import { calendarDate } from '@/lib/calendar';
 import {
     definedFields,
-    describeAffected,
     draftFromSchedule,
     fieldErrorsFromApi,
     ISO_WEEKDAYS,
@@ -131,11 +128,6 @@ const monthOptions = computed(() =>
 );
 const reminderModes: readonly ReminderMode[] = REMINDER_MODES;
 
-const affected = computed(() => props.schedule?.open_ledger_entries ?? 0);
-const affectedText = computed(() =>
-    describeAffected(affected.value, locale.value, t),
-);
-
 const submit = () => {
     submitted.value = true;
     if (
@@ -205,13 +197,6 @@ const submit = () => {
                 novalidate
                 @submit.prevent="submit"
             >
-                <Alert v-if="affected > 0" data-testid="schedule-affected">
-                    <Icon name="warning" aria-hidden="true" />
-                    <AlertDescription>
-                        {{ affectedText }}
-                    </AlertDescription>
-                </Alert>
-
                 <div class="grid gap-4 sm:grid-cols-2">
                     <div class="grid content-start gap-2">
                         <Label for="schedule-amount">

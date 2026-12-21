@@ -95,8 +95,8 @@ class Budget extends Model implements HasImmutableColumns
     /**
      * Published budgets assigning the envelope. Their profiles are the
      * profiles "referencing" the envelope for scheduled transactions: the
-     * ones its schedules materialize into, and whose members receive its
-     * payment reminders (docs/scheduled-transactions.md).
+     * ones whose members receive its payment reminders
+     * (docs/scheduled-transactions.md).
      *
      * @return GuardedBuilder<self>
      */

@@ -20,7 +20,6 @@ use App\Security\Amounts\AmountCipher;
 use App\Security\Amounts\AmountKeyManager;
 use App\Security\Amounts\AmountKeyScope;
 use App\Services\Schedules\ProfileScheduleAmounts;
-use App\Services\Schedules\ScheduleReconciler;
 use App\Support\ProfileCurrencyRevision;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -51,7 +50,7 @@ final class ProfileCurrencyConversionTest extends TestCase
         $this->rent = $this->owner->envelopes()->create(['name' => 'Rent', 'type' => 'expense']);
     }
 
-    public function test_converts_every_encrypted_amount_and_reconciles_only_the_target_profile_amount(): void
+    public function test_converts_every_encrypted_amount_and_scoped_schedule_amount(): void
     {
         Bus::fake();
         $other = FinancialProfile::createOwnedBy($this->owner, 'Other', currency: 'GBP');
@@ -60,15 +59,10 @@ final class ProfileCurrencyConversionTest extends TestCase
         $draft = $this->assignment($this->profile, published: false, amount: -50);
         $open = $this->ledger($this->profile);
         $closed = $this->ledger($this->profile, closed: true);
-        $otherOpen = $this->ledger($other);
         $pending = $this->transaction($open, -150);
         $pending->delete();
         $manual = $this->transaction($open, -10000);
         $schedule = $this->schedule();
-        $closedGenerated = $this->transaction($closed, -150, $schedule);
-        $reconciler = app(ScheduleReconciler::class);
-        $this->assertSame(1, $reconciler->reconcileLedger($open->id)['inserted']);
-        $this->assertSame(1, $reconciler->reconcileLedger($otherOpen->id)['inserted']);
         $template = $schedule->getRawOriginal('amount');
 
         $this->convert('0.83')->assertOk()->assertJsonPath('profile.currency', 'USD')
@@ -83,22 +77,16 @@ final class ProfileCurrencyConversionTest extends TestCase
         $deleted = Transaction::onlyTrashed()->findOrFail($pending->id);
         $this->assertSame(-125, $deleted->amountMinorUnits());
         $this->assertTrue(AmountCipher::looksEncrypted($deleted->getRawOriginal('amount')));
-        $this->assertSame(-125, $closedGenerated->fresh()?->amountMinorUnits());
-        $this->assertSame($schedule->id, $closedGenerated->fresh()?->schedule_id);
+        // Schedules notify instead of recording: conversion creates no
+        // ledger rows, only the profile-scoped schedule amount converts.
+        $this->assertSame(1, $open->transactions()->count());
+        $this->assertSame(0, $closed->transactions()->count());
         $this->assertEncryptedAmount(ProfileScheduleAmount::class,
             ['schedule_id' => $schedule->id, 'profile_id' => $this->profile->id], 'amount', -125);
         $this->assertSame($template, $schedule->fresh()?->getRawOriginal('amount'));
         $this->assertSame(-150, ProfileScheduleAmounts::read($schedule, $other->id));
         $this->assertSame(-100, $otherAssignment->fresh()?->amount);
         $this->assertSame('GBP', $other->fresh()?->currency);
-
-        // Reconcile a future ledger created after the conversion. Provenance
-        // and timing are shared; only the amount used in the ledger differs.
-        $future = $this->ledger($this->profile);
-        $this->assertSame(1, $reconciler->reconcileLedger($future->id)['inserted']);
-        $this->assertSame(-125, $future->transactions()->sole()->amountMinorUnits());
-        $this->assertSame(-150, $otherOpen->transactions()->sole()->amountMinorUnits());
-        $this->assertSame(0, $reconciler->reconcileLedger($open->id)['updated']);
 
         // Profile key maintenance must include the new encrypted column.
         $keys = app(AmountKeyManager::class);
@@ -300,11 +288,11 @@ final class ProfileCurrencyConversionTest extends TestCase
         return $ledger;
     }
 
-    private function transaction(Ledger $ledger, int $minor, ?EnvelopeSchedule $schedule = null): Transaction
+    private function transaction(Ledger $ledger, int $minor): Transaction
     {
         $transaction = $ledger->transactions()->make([
             'envelope_id' => $this->rent->id, 'user_id' => $this->owner->id, 'event_at' => '2026-10-15',
-        ])->forceFill(['schedule_id' => $schedule?->id]);
+        ]);
         $transaction->setAmountMinorUnits($minor)->save();
 
         return $transaction;

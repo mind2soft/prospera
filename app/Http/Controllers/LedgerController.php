@@ -12,7 +12,6 @@ use App\Http\Requests\Ledger\StoreTransactionRequest;
 use App\Http\Requests\Ledger\TransactionNoteSuggestionsRequest;
 use App\Jobs\CheckEnvelopeLimit;
 use App\Jobs\CheckScheduleSatisfaction;
-use App\Jobs\ReconcileLedgerSchedules;
 use App\Mail\ContributorTransaction;
 use App\Models\Budget;
 use App\Models\BudgetEnvelope;
@@ -126,9 +125,6 @@ class LedgerController extends Controller
                 'permission' => ResourcePermissions::OWNER,
             ]);
 
-            // Materialize covered schedule occurrences once committed.
-            dispatch(new ReconcileLedgerSchedules($ledger->id));
-
             return $ledger;
         });
 
@@ -193,9 +189,6 @@ class LedgerController extends Controller
             ProfileCurrencyRevision::checkForProfileId($request, $locked->profile_id);
 
             $locked->update(['closed_at' => null]);
-
-            // Reconcile what changed while closed (deleted schedules, coverage).
-            dispatch(new ReconcileLedgerSchedules($locked->id));
 
             return $locked;
         });
@@ -506,8 +499,6 @@ class LedgerController extends Controller
         // returned — i.e. after the commit — so a rolled-back insert never
         // notifies; the recipient, the ownership and every setting gate are
         // re-resolved at send time (App\Mail\ContributorTransaction).
-        // Schedule-generated rows never pass through here: nothing was
-        // recorded by "another user", so they send no such mail.
         $ownerId = LedgerPermission::query()
             ->where('ledger_id', $ledger->id)
             ->where('permission', LedgerPermission::PERMISSION_OWNER)
@@ -526,9 +517,8 @@ class LedgerController extends Controller
         // returned (i.e. after the commit; the job is also marked
         // afterCommit), so a rolled-back insert never notifies and the
         // month's totals are read from committed rows only. The reusable
-        // check itself lives in App\Services\EnvelopeLimitChecker — both
-        // this endpoint and schedule reconciliation (per month/envelope
-        // group) call it; revenue envelopes and every other precondition
+        // check itself lives in App\Services\EnvelopeLimitChecker — this
+        // endpoint calls it; revenue envelopes and every other precondition
         // are the checker's business, not the caller's.
         dispatch(new CheckEnvelopeLimit($transaction->id));
 
@@ -564,7 +554,7 @@ class LedgerController extends Controller
      * envelope, date outside the ledger period, closed ledger) are rejected
      * as one validation error before any row changes. Row-specific problems
      * (unknown or pending-deletion id, another ledger's row, a
-     * schedule-generated row, a masked row the caller cannot see, per-row
+     * masked row the caller cannot see, per-row
      * authorization) leave that row unchanged and are reported as a stable
      * failure code per id, in request order — without disclosing rows the
      * caller cannot see.
@@ -850,8 +840,6 @@ class LedgerController extends Controller
      */
     public const ROW_NOT_FOUND = 'not_found';
 
-    public const ROW_SCHEDULED = 'scheduled';
-
     public const ROW_FORBIDDEN = 'forbidden';
 
     /**
@@ -875,11 +863,6 @@ class LedgerController extends Controller
             || $transaction->ledger_id !== $ledger->id
         ) {
             return self::ROW_NOT_FOUND;
-        }
-
-        // Generated rows are system-managed: edit the schedule instead.
-        if ($transaction->isGenerated()) {
-            return self::ROW_SCHEDULED;
         }
 
         // Masked rows are not editable (docs/ledger.md): the caller must
@@ -1002,11 +985,6 @@ class LedgerController extends Controller
             $this->ensureCanViewTransactionNote($envelope, $user);
 
             $locked = Transaction::query()->whereKey($transaction->id)->lockForUpdate()->firstOrFail();
-            if ($locked->isGenerated()) {
-                throw ValidationException::withMessages([
-                    'transaction' => __('Scheduled transactions are managed by their schedule.'),
-                ]);
-            }
 
             $this->authorize('update', $locked);
             $locked->note = $note;
@@ -1050,7 +1028,6 @@ class LedgerController extends Controller
         $notes = Transaction::query()
             ->whereIn('ledger_id', Ledger::query()->where('profile_id', $ledger->profile_id)->select('id'))
             ->where('envelope_id', $envelope->id)
-            ->whereNull('schedule_id')
             ->whereNotNull('note')
             ->orderByDesc('event_at')
             ->orderByDesc('id')
@@ -1083,13 +1060,6 @@ class LedgerController extends Controller
         $this->authorize('view', $ledger);
 
         $this->ensureOpen($ledger);
-
-        // Generated rows are system-managed: edit the schedule instead.
-        if ($transaction->isGenerated()) {
-            throw ValidationException::withMessages([
-                'transaction' => __('Scheduled transactions are managed by their schedule.'),
-            ]);
-        }
 
         $this->authorize($ability, $transaction);
     }
@@ -1263,8 +1233,6 @@ class LedgerController extends Controller
             'id' => $transaction->id,
             'ledger_id' => $transaction->ledger_id,
             'envelope_id' => $transaction->envelope_id,
-            // System-generated by a schedule: read-only, badge in the UI.
-            'scheduled' => $transaction->isGenerated(),
             'name' => $envelope->name,
             'color' => $envelope->color,
             'direction' => $envelope->type,
@@ -1277,9 +1245,7 @@ class LedgerController extends Controller
                 'id' => $transaction->user_id,
                 // user_id is nulled when the account is deleted
                 // (nullOnDelete): "Former member" covers a null relation.
-                'name' => $transaction->isGenerated()
-                    ? __('System')
-                    : ($transaction->user->name ?? __('Former member')),
+                'name' => $transaction->user->name ?? __('Former member'),
             ],
         ];
 

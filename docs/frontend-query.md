@@ -134,9 +134,8 @@ Other mutation composables intentionally remain non-optimistic:
   (`useCloseLedger`, `useReopenLedger`, `useAddTransaction`,
   `useDeleteTransaction`, `useRestoreTransaction`, `useSetLedgerShare`,
   `useRemoveLedgerShare`, and `useTransferLedgerOwnership`) depend on
-  server status, schedule reconciliation, undo-window state, generated report
-  values, or permissions. Undoable transaction deletion must remain a
-  server-backed protocol.
+  server status, undo-window state, or permissions. Undoable transaction
+  deletion must remain a server-backed protocol.
 - **Profile creation/deletion, membership removal, ownership transfer, and
   invite creation/acceptance** (`useCreateProfile`, `useDeleteProfile`,
   `useRemoveMember`, `useTransferProfileOwnership`, `useCreateInvite`, and

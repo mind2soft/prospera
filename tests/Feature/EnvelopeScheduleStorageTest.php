@@ -505,19 +505,25 @@ final class EnvelopeScheduleStorageTest extends TestCase
     {
         $key = FinancialProfileKey::query()->sole()->wrapped_key;
         // Reverse order, like migrate:rollback: occurrence notifications,
-        // scoped amounts, reminders, and provenance have FKs to
-        // envelope_schedules.
+        // scoped amounts and reminders have FKs to envelope_schedules. The
+        // scheduled-transaction refactor already dropped provenance from
+        // transactions during setup.
         $occurrenceNotifications = require database_path('migrations/2026_12_23_000001_create_schedule_occurrence_notifications_table.php');
         $profileAmounts = require database_path('migrations/2026_11_28_000002_add_profile_schedule_amounts.php');
         $reminders = require database_path('migrations/2026_11_17_000004_create_schedule_reminders_table.php');
         $provenance = require database_path('migrations/2026_11_17_000003_add_schedule_provenance_to_transactions.php');
         $migration = require database_path('migrations/2026_11_17_000001_create_envelope_schedules_table.php');
+        $refactor = require database_path('migrations/2026_12_21_000001_remove_scheduled_ledger_concept.php');
         $occurrenceNotifications->down();
         $this->assertFalse(Schema::hasTable('schedule_occurrence_notifications'));
         $profileAmounts->down();
         $this->assertFalse(Schema::hasTable('profile_schedule_amounts'));
         $reminders->down();
         $this->assertFalse(Schema::hasTable('schedule_reminders'));
+        // The refactor reverses cleanly on top of the old provenance
+        // migration: restoring provenance, then dropping it again.
+        $refactor->down();
+        $this->assertTrue(Schema::hasColumn('transactions', 'schedule_id'));
         $provenance->down();
         $this->assertFalse(Schema::hasColumn('transactions', 'schedule_id'));
         $migration->down();
@@ -525,15 +531,12 @@ final class EnvelopeScheduleStorageTest extends TestCase
         $this->assertFalse(Schema::hasTable('envelope_amount_keys'));
         $this->assertSame($key, FinancialProfileKey::query()->sole()->wrapped_key);
         $migration->up();
-        $provenance->up();
         $reminders->up();
         $profileAmounts->up();
         $occurrenceNotifications->up();
-        $this->assertTrue(Schema::hasColumn('transactions', 'schedule_id'));
-        $this->assertTrue(Schema::hasTable('schedule_reminders'));
-        $this->assertTrue(Schema::hasTable('profile_schedule_amounts'));
         $this->assertTrue(Schema::hasTable('schedule_occurrence_notifications'));
-        $this->assertTrue(Schema::hasColumn('transactions', 'schedule_id'));
+        // Provenance stays gone: the notify-only schema has no schedule_id.
+        $this->assertFalse(Schema::hasColumn('transactions', 'schedule_id'));
         $this->assertTrue(Schema::hasTable('schedule_reminders'));
         $this->assertTrue(Schema::hasTable('profile_schedule_amounts'));
         $this->assertSame(-12345, $this->schedule()->fresh()?->amount);

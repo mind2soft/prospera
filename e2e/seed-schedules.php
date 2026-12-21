@@ -5,8 +5,8 @@ declare(strict_types=1);
 /**
  * Playwright seed for e2e/schedules.spec.ts: the playwright user owns a
  * "Rent" expense envelope assigned to a budget published for the CURRENT
- * month, and an open ledger covering the current year — so a schedule
- * created in the drawer materializes into that month once the queue runs.
+ * month, and an open ledger covering the current year — schedules created
+ * in the drawer only notify the owner and never record ledger rows.
  * A profile co-member holds a contributor grant on Rent (not the owner:
  * no Schedules menu item).
  *
@@ -25,7 +25,7 @@ use Illuminate\Support\Facades\DB;
 require __DIR__.'/seed-reset.php';
 
 // Jobs queued by earlier specs target rows the reset removed: start the
-// queue empty so draining it runs this spec's reconciliations only.
+// queue empty so this spec's runs stay isolated.
 DB::table('jobs')->delete();
 
 $owner = User::create(['name' => 'Playwright Tester', 'email' => 'playwright@example.com', 'password' => bcrypt('Password!234')]);

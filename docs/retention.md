@@ -65,10 +65,7 @@ is the day after the anniversary. The window is configurable via
   lock, its transactions force-deleted, then the ledger row. Each budget
   follows the same path as the budget controller's delete endpoint: row
   lock, eligibility re-check under the lock, cascade of shares,
-  assignments and envelope-limit claims, then a schedule reconciliation
-  job queued **after commit** so the removed published coverage takes its
-  generated rows out of the open ledgers
-  ([scheduled transactions](scheduled-transactions.md)).
+  assignments and envelope-limit claims.
 - **Eligibility is re-checked under the lock.** A resource selected by the
   scan is re-verified against its fresh, locked row before any deletion;
   a resource that became ineligible (or vanished) is skipped, never

@@ -60,7 +60,6 @@
             "failed": "Aucun échec. | {count} transaction n’a pas pu être modifiée. | {count} transactions n’ont pas pu être modifiées.",
             "row": "{envelope}, {date} (transaction {id})",
             "not_found": "N’est plus disponible dans ce grand livre.",
-            "scheduled": "Gérée par un échéancier.",
             "forbidden": "Vous ne pouvez plus modifier cette transaction.",
             "requestError": "Impossible de confirmer la modification.",
             "origin": "Modification envoyée depuis {ledger} · {month}.",
@@ -155,9 +154,6 @@
             "label": "Transactions",
             "recordedBy": "{name}, enregistré le {date}",
             "amountHidden": "Montant masqué",
-            "scheduled": "Planifiée",
-            "scheduleManaged": "Opération planifiée. Modifiez son échéancier pour changer cette écriture.",
-            "system": "Système",
             "hasNote": "Comporte une note",
             "selection": "Sélectionner",
             "selectTransaction": "Sélectionner la transaction : {envelope}, {date} (transaction {id})"

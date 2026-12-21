@@ -54,8 +54,8 @@ confirmed and affects widget settings only.
   reapplies the stale edit automatically.
 - The overview reads one saved layout and one aggregate batch for its revision.
   Batches refresh on return to the tab and periodically while visible. Ledger,
-  transaction, envelope/share, budget and schedule changes invalidate the
-  dashboard and its cache.
+  transaction, envelope/share and budget changes invalidate the
+  dashboard and its cache; schedule changes never do (schedules only notify).
 - A widget is completely **Restricted** if any selected envelope is not
   amount-visible. The title, labels, values, chart and overlay are absent;
   only generic content and layout controls remain. The server checks all

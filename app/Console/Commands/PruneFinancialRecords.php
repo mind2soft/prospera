@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
-use App\Jobs\ReconcileScheduleLedgers;
 use App\Models\Budget;
 use App\Models\Ledger;
 use Carbon\CarbonImmutable;
@@ -78,8 +77,7 @@ class PruneFinancialRecords extends Command
             });
 
         // Budgets (published oldest effective month first, then drafts):
-        // each in its own transaction, with reconciliation queued after
-        // commit for published coverage that disappears.
+        // each in its own transaction.
         $this->publishedBudgetCandidates($cutoff)
             ->each(function (Budget $candidate) use ($cutoff, &$deletedPublished, &$failed): void {
                 $this->pruneBudget($candidate, $cutoff, $deletedPublished, $failed);
@@ -106,8 +104,7 @@ class PruneFinancialRecords extends Command
     /**
      * Delete one budget in its own transaction — the same path as the
      * budget controller: row lock, eligibility re-check, cascade (shares,
-     * envelope assignments, envelope-limit claims), then schedule
-     * reconciliation for a published budget's profile, queued after commit.
+     * envelope assignments, envelope-limit claims).
      *
      * @param  int  $deleted  by-reference counter (published or draft)
      * @param  int  $failed  by-reference failure counter
@@ -123,12 +120,6 @@ class PruneFinancialRecords extends Command
                 }
 
                 $locked->delete();
-
-                // Removed coverage: its generated rows leave the open
-                // ledgers (dispatched after commit).
-                if (! $locked->isDraft()) {
-                    dispatch(ReconcileScheduleLedgers::forProfile((int) $locked->profile_id));
-                }
 
                 return true;
             });

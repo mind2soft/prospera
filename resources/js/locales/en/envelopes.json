@@ -90,7 +90,6 @@
                 "upcoming": "Next: {dates}",
                 "noUpcoming": "No upcoming dates"
             },
-            "affected": "Affects ~{n} ledger entry in open ledgers. | Affects ~{n} ledger entries in open ledgers.",
             "dialog": {
                 "newTitle": "New schedule",
                 "editTitle": "Edit schedule",

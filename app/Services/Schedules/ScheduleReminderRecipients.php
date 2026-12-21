@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
  * Who receives an envelope's payment reminders
  * (docs/scheduled-transactions.md): the envelope owner plus every member of
  * the profiles referencing the envelope — those with a published budget
- * assigning it, i.e. the profiles its schedules materialize into. Resolved
+ * assigning it, i.e. the profiles whose ledgers the envelope feeds. Resolved
  * by `schedules:remind` and re-checked by the mailable at send time, so a
  * member who left the profile (or a profile whose budgets no longer assign
  * the envelope) gets nothing. Verification and the notification gate are

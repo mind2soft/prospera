@@ -1,12 +1,12 @@
 import { expect, type Page, test } from '@playwright/test';
-import { t, tc } from './i18n';
-import { drainQueue, login, seed } from './support';
+import { t } from './i18n';
+import { login, seed } from './support';
 
 // Owner-only schedule management on the Envelopes page (issue #15,
-// docs/scheduled-transactions.md): the drawer creates, edits and deletes a
-// schedule, and the generated rows follow in the open ledger once the
-// queued reconciliation has run. The fixture's budget is published for the
-// current month, so dates are derived from today (the suite runs in UTC).
+// docs/scheduled-transactions.md): the drawer creates, edits and deletes
+// schedule definitions, which only notify the envelope owner — they never
+// record ledger rows. The fixture's budget is published for the current
+// month, so dates are derived from today (the suite runs in UTC).
 
 test.beforeEach(() => seed('seed-schedules.php'));
 
@@ -17,7 +17,6 @@ const iso = (day: number) =>
     `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
 const S = 'envelopes.schedules.summary';
 const monthly = (day: number) => t(`${S}.monthly`, { day });
-const affected = tc('envelopes.schedules.affected', 1);
 const mediumDate = (date: Date) =>
     date.toLocaleDateString('en', {
         year: 'numeric',
@@ -48,12 +47,6 @@ async function openSchedules(page: Page) {
     return drawer;
 }
 
-function scheduledRows(page: Page) {
-    return page
-        .locator('tbody tr')
-        .filter({ has: page.getByTestId('scheduled-badge') });
-}
-
 test('profile conversion updates Budget, Ledger, Dashboard and future schedules together', async ({
     page,
 }) => {
@@ -76,7 +69,6 @@ test('profile conversion updates Budget, Ledger, Dashboard and future schedules 
         .getByRole('button', { name: t('envelopes.schedules.dialog.create') })
         .click();
     await expect(drawer.getByTestId('schedule-row')).toContainText('($45.50)');
-    drainQueue();
 
     await page.goto('/settings/profiles');
     await page.getByRole('button', { name: 'Change currency' }).click();
@@ -112,7 +104,8 @@ test('profile conversion updates Budget, Ledger, Dashboard and future schedules 
     await expect(
         page.getByRole('spinbutton', { name: 'Amount (EUR)' }),
     ).toBeVisible();
-    await expect(scheduledRows(page)).toContainText('(€37.77)');
+    // Schedules never record ledger rows; the definition converts with the
+    // profile instead.
     await expect(
         (await openSchedules(page)).getByTestId('schedule-row'),
     ).toContainText('(€37.77)');
@@ -127,11 +120,10 @@ test('profile conversion updates Budget, Ledger, Dashboard and future schedules 
         .click();
     await widgetEditor.getByRole('button', { name: 'Save changes' }).click();
     await expect(widgetEditor).toBeHidden();
-    await expect(widget.getByText('€37.77', { exact: true })).toBeVisible();
     await expect(widget.getByText('€1,079.00')).toBeVisible();
 });
 
-test('an owner creates, edits and deletes a schedule; the open ledger follows', async ({
+test('an owner creates, edits and deletes a schedule; no ledger row is ever recorded', async ({
     page,
 }) => {
     await login(page);
@@ -183,14 +175,9 @@ test('an owner creates, edits and deletes a schedule; the open ledger follows', 
     await expect(row).toContainText(t(`${S}.noReminder`));
     await expect(row).toContainText('($45.50)');
 
-    drainQueue();
+    // Schedules never record ledger rows: the open ledger stays empty.
     await page.goto('/ledger');
-    await expect(scheduledRows(page)).toHaveCount(1);
-    await expect(scheduledRows(page)).toContainText('Rent');
-    await expect(scheduledRows(page)).toContainText(
-        shortDate(new Date(year, month, 1)),
-    );
-    await expect(scheduledRows(page)).toContainText('($45.50)');
+    await expect(page.getByText(t('ledger.table.empty'))).toBeVisible();
 
     // --- edit -----------------------------------------------------------
     drawer = await openSchedules(page);
@@ -204,7 +191,6 @@ test('an owner creates, edits and deletes a schedule; the open ledger follows', 
     const edit = page.getByRole('dialog', {
         name: t('envelopes.schedules.dialog.editTitle'),
     });
-    await expect(edit.getByTestId('schedule-affected')).toHaveText(affected);
     await expect(
         edit.getByLabel(t('envelopes.schedules.dialog.amount')),
     ).toHaveValue('45.50');
@@ -232,14 +218,9 @@ test('an owner creates, edits and deletes a schedule; the open ledger follows', 
     await expect(row).toContainText(t(`${S}.remindSameDay`));
     await expect(row).toContainText('($60.00)');
 
-    drainQueue();
+    // The edited schedule still records nothing in the ledger.
     await page.goto('/ledger');
-    await expect(scheduledRows(page)).toHaveCount(1);
-    await expect(scheduledRows(page)).toContainText(
-        shortDate(new Date(year, month, 15)),
-    );
-    await expect(scheduledRows(page)).toContainText('($60.00)');
-    await expect(scheduledRows(page)).not.toContainText('($45.50)');
+    await expect(page.getByText(t('ledger.table.empty'))).toBeVisible();
 
     // --- delete ---------------------------------------------------------
     drawer = await openSchedules(page);
@@ -253,7 +234,6 @@ test('an owner creates, edits and deletes a schedule; the open ledger follows', 
     const confirm = page.getByRole('dialog', {
         name: t('envelopes.schedules.delete.title'),
     });
-    await expect(confirm.getByTestId('schedule-affected')).toHaveText(affected);
     await confirm
         .getByRole('button', { name: t('envelopes.schedules.delete.confirm') })
         .click();
@@ -269,11 +249,10 @@ test('an owner creates, edits and deletes a schedule; the open ledger follows', 
         }),
     ).toBeFocused();
 
-    // Deletion removes the open-ledger rows synchronously.
-    // The fixture has no manual rows: the loaded month is empty.
+    // Deleting the definition records nothing either: the fixture has no
+    // manual rows, so the loaded month is still empty.
     await page.goto('/ledger');
     await expect(page.getByText(t('ledger.table.empty'))).toBeVisible();
-    await expect(scheduledRows(page)).toHaveCount(0);
 });
 
 test('weekly schedules need a weekday and summarize the chosen days', async ({

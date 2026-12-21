@@ -404,7 +404,7 @@ class LedgerBatchUpdateTest extends TestCase
         $rent = $this->createEnvelope('Rent', 'expense');
         $transaction = $this->createTransaction($this->ledger, $rent, $this->user, -50);
 
-        foreach ([['schedule_id' => 4], ['user_id' => 4], ['ledger_id' => 4]] as $payload) {
+        foreach ([['user_id' => 4], ['ledger_id' => 4]] as $payload) {
             $this->update($payload + ['transaction_ids' => [$transaction->id]])
                 ->assertUnprocessable();
         }
@@ -470,32 +470,6 @@ class LedgerBatchUpdateTest extends TestCase
         $this->assertSame('updated', $results[1]['status']);
         $this->assertSame(-10, $pending->fresh()->amount);
         $this->assertSame(-7, $alive->fresh()->amount);
-    }
-
-    public function test_generated_rows_fail_as_scheduled(): void
-    {
-        $this->ledger = $this->createLedger($this->user);
-        $rent = $this->createEnvelope('Rent', 'expense');
-        $schedule = $rent->schedules()->create([
-            'period' => 'once', 'start_date' => '2026-06-12', 'amount' => -500,
-        ]);
-        $generated = (new Transaction)->forceFill([
-            'ledger_id' => $this->ledger->id,
-            'envelope_id' => $rent->id,
-            'schedule_id' => $schedule->id,
-            'amount' => -500,
-            'event_at' => '2026-06-12 00:00:00',
-        ]);
-        $generated->save();
-
-        $manual = $this->createTransaction($this->ledger, $rent, $this->user, -10);
-
-        $results = $this->resultsOf([$generated->id, $manual->id], ['amount' => 7]);
-
-        $this->assertSame('failed', $results[0]['status']);
-        $this->assertSame('scheduled', $results[0]['code']);
-        $this->assertSame('updated', $results[1]['status']);
-        $this->assertSame(-500, $generated->fresh()->amount);
     }
 
     public function test_a_contributor_updates_only_their_own_entries(): void
@@ -594,7 +568,9 @@ class LedgerBatchUpdateTest extends TestCase
         $this->assertSame('expense', $payload['direction']);
         $this->assertSame(-7, $payload['amount']);
         $this->assertFalse($payload['masked']);
-        $this->assertFalse($payload['scheduled']);
+        // Scheduled transactions no longer record ledger rows, so the
+        // payload carries no provenance flag at all.
+        $this->assertArrayNotHasKey('scheduled', $payload);
         $this->assertSame('2026-06-10', $payload['event_at']);
         // remaining_allocated is a range-view concept; the update response
         // omits it like the create response does.

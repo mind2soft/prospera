@@ -30,9 +30,9 @@ use Illuminate\Support\Number;
  * No email for the owner's own recordings, for transactions deleted before
  * send, nor when the **current** ledger owner is the actor — ownership may
  * transfer while the mail waits in the queue, and the transfer is honoured
- * at send time. When #15 lands, schedule-materialized transactions must not
- * dispatch this mail (nothing was recorded by "another user"); the guard
- * belongs to the dispatching path.
+ * at send time. Every ledger row is a manual recording (schedules never
+ * record ledger rows, docs/scheduled-transactions.md), so every recording
+ * through the endpoint follows these rules.
  *
  * The mailable receives **IDs only** — no names, and never a decrypted
  * amount — so nothing sensitive rides in the (encrypted) queue payload.

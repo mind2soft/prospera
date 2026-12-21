@@ -549,7 +549,7 @@ class LedgerTest extends TestCase
             ->assertExactJson(['notes' => ['Other envelope']]);
     }
 
-    public function test_note_suggestions_exclude_other_profiles_and_scheduled_rows(): void
+    public function test_note_suggestions_exclude_other_profiles(): void
     {
         $ledger = $this->createLedger($this->user);
         $envelope = $this->createEnvelope();
@@ -578,19 +578,6 @@ class LedgerTest extends TestCase
             'event_at' => '2026-03-02 00:00:00',
             'note' => 'Side business profile',
         ]);
-
-        // A generated row (system-written; never carries user context).
-        $schedule = $envelope->schedules()->create([
-            'period' => 'once', 'start_date' => '2026-03-03', 'amount' => -500,
-        ]);
-        (new Transaction)->forceFill([
-            'ledger_id' => $ledger->id,
-            'envelope_id' => $envelope->id,
-            'schedule_id' => $schedule->id,
-            'amount' => -5,
-            'event_at' => '2026-03-03 00:00:00',
-            'note' => 'Generated',
-        ])->save();
 
         $this->actingAs($this->user)
             ->getJson("/data/ledgers/{$ledger->id}/transaction-notes?envelope_id={$envelope->id}")
