@@ -22,7 +22,8 @@ use InvalidArgumentException;
 use LogicException;
 
 /**
- * Schedule definitions, materialized into open ledgers by ScheduleReconciler
+ * Schedule definitions: upcoming-occurrence reminders only — a schedule
+ * never records a transaction, the owner records each payment manually
  * (docs/scheduled-transactions.md).
  *
  * @property int $id

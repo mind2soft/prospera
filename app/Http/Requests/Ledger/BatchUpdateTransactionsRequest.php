@@ -43,8 +43,7 @@ class BatchUpdateTransactionsRequest extends LedgerRequest
             'clear_note' => ['sometimes', 'boolean',
                 Rule::prohibitedIf(fn (): bool => $this->filled('note')),
             ],
-            // System-managed or server-assigned fields are never accepted.
-            'schedule_id' => ['missing'],
+            // Server-assigned fields are never accepted.
             'user_id' => ['missing'],
             'ledger_id' => ['missing'],
         ];

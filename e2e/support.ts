@@ -54,8 +54,9 @@ export function seed(...files: string[]): void {
 
 /**
  * Runs the queued jobs of the isolated e2e environment (its queue is
- * `database` and no worker runs), e.g. the after-commit schedule
- * reconciliation. Returns once the queue is empty.
+ * `database` and no worker runs), e.g. the after-commit envelope-limit
+ * check, schedule-satisfaction reset and notification mails. Returns once
+ * the queue is empty.
  */
 export function drainQueue(): void {
     execSync(

@@ -60,7 +60,6 @@
             "failed": "No failures. | {count} transaction could not be updated. | {count} transactions could not be updated.",
             "row": "{envelope}, {date} (transaction {id})",
             "not_found": "No longer available in this ledger.",
-            "scheduled": "Managed by a schedule.",
             "forbidden": "You can no longer edit this transaction.",
             "requestError": "Could not confirm the update.",
             "origin": "Submitted from {ledger} · {month}.",
@@ -155,9 +154,6 @@
             "label": "Transactions",
             "recordedBy": "{name}, recorded {date}",
             "amountHidden": "Amount hidden",
-            "scheduled": "Scheduled",
-            "scheduleManaged": "Scheduled transaction. Edit its schedule to change this entry.",
-            "system": "System",
             "hasNote": "Has a note",
             "selection": "Select",
             "selectTransaction": "Select transaction: {envelope}, {date} (transaction {id})"

@@ -2,7 +2,6 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Translate } from '@/lib/schedule';
 import {
     definedFields,
-    describeAffected,
     describeSchedule,
     draftFromSchedule,
     fieldErrorsFromApi,
@@ -56,7 +55,6 @@ const schedule = (
     created_at: null,
     updated_at: null,
     next_occurrences: [],
-    open_ledger_entries: 0,
     ...overrides,
 });
 
@@ -167,20 +165,6 @@ describe('describeSchedule()', () => {
         ).toBe('Rappel 3 mois avant');
         expect(summary({ period: 'yearly', month: 3 }, 'fr').recurrence).toBe(
             'Chaque année, le 15 mars',
-        );
-    });
-});
-
-describe('describeAffected()', () => {
-    it('pluralizes and formats the count per locale', () => {
-        expect(describeAffected(1, 'en', translate('en'))).toBe(
-            'Affects ~1 ledger entry in open ledgers.',
-        );
-        expect(describeAffected(1200, 'en', translate('en'))).toBe(
-            'Affects ~1,200 ledger entries in open ledgers.',
-        );
-        expect(describeAffected(1200, 'fr', translate('fr'))).toBe(
-            `Touche environ ${new Intl.NumberFormat('fr').format(1200)} écritures dans les registres ouverts.`,
         );
     });
 });

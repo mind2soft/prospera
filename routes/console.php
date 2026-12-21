@@ -24,11 +24,6 @@ Schedule::command('users:prune-unverified')->daily()->withoutOverlapping()->onOn
 // ledger row, so re-runs and catch-ups never double-send.
 Schedule::command('ledgers:notify-expired')->daily()->withoutOverlapping()->onOneServer();
 
-// Scheduled transactions (issue #15, docs/scheduled-transactions.md): full,
-// idempotent reconciliation of every open ledger — the catch-up for lost
-// jobs or downtime; there is no last-run watermark to drift.
-Schedule::command('schedules:sync')->daily()->withoutOverlapping()->onOneServer();
-
 // Payment reminders (issue #15, docs/scheduled-transactions.md): one email
 // per (schedule, occurrence, recipient), claimed in schedule_reminders, so
 // re-runs and catch-ups never double-send; occurrences already past are

@@ -25,9 +25,10 @@ use Throwable;
  *
  * Receives the transaction's ID only — the row is re-loaded here and every
  * value re-resolved: a transaction deleted between the record and this run
- * simply skips, and a schedule-generated row (`user_id` null — the
- * reconciler's, not a manual recording) never resets anything: the issue
- * counts **manual** transactions only. The expected amount is the
+ * simply skips, and a row with no author (`user_id` null — e.g. a legacy
+ * row the scheduled-transactions migration converted for an envelope whose
+ * owner no longer exists) never resets anything: the issue counts
+ * **manual** transactions only. The expected amount is the
  * profile-scoped schedule amount (a published budget may override the
  * template default); SQL never computes on encrypted amounts.
  */
@@ -63,7 +64,7 @@ class CheckScheduleSatisfaction implements ShouldQueue
         $transaction = Transaction::query()->find($this->transactionId);
 
         if ($transaction === null || $transaction->user_id === null) {
-            // Deleted before the queue ran, or a system-generated row:
+            // Deleted before the queue ran, or an unattributable row:
             // nothing was manually recorded — no reset.
             return;
         }

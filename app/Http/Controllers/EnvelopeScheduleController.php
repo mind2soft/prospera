@@ -5,13 +5,10 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Http\Requests\EnvelopeScheduleRequest;
-use App\Jobs\ReconcileScheduleLedgers;
 use App\Models\Envelope;
 use App\Models\EnvelopeSchedule;
 use App\Models\FinancialProfile;
-use App\Models\Ledger;
 use App\Models\ProfileScheduleAmount;
-use App\Models\Transaction;
 use App\Security\Amounts\AmountKeyRing;
 use App\Security\Amounts\AmountKeyScope;
 use App\Services\Schedules\ProfileScheduleAmounts;
@@ -23,10 +20,10 @@ use Illuminate\Http\Response;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Owner-only schedule definitions. Writes queue reconciliation of the
- * affected open ledgers after commit; deletion removes the schedule's
- * open-ledger rows synchronously (docs/scheduled-transactions.md).
- * Reminders are sent by the daily `schedules:remind` run.
+ * Owner-only schedule definitions. Schedules never record transactions:
+ * the daily `schedules:remind` run notifies the envelope owner of upcoming
+ * occurrences, and the owner records each payment manually in the ledger
+ * (docs/scheduled-transactions.md).
  */
 class EnvelopeScheduleController extends Controller
 {
@@ -39,10 +36,9 @@ class EnvelopeScheduleController extends Controller
             $locked = $this->lockedEnvelope($envelope, readOnly: true);
             $page = $locked->schedules()->orderBy('id')->paginate($request->integer('per_page', 50), ['*'], 'page', $request->integer('page', 1));
             $today = $request->calendar()->today()->toDateString();
-            $entries = $this->openLedgerEntries($page->getCollection()->map(fn (EnvelopeSchedule $schedule): int => $schedule->id)->all());
 
             return response()->json([
-                'schedules' => $page->getCollection()->map(fn (EnvelopeSchedule $schedule): array => $this->serialize($schedule, $today, $entries[$schedule->id] ?? 0, $profileId))->all(),
+                'schedules' => $page->getCollection()->map(fn (EnvelopeSchedule $schedule): array => $this->serialize($schedule, $today, $profileId))->all(),
                 'meta' => [
                     'current_page' => $page->currentPage(), 'last_page' => $page->lastPage(),
                     'per_page' => $page->perPage(), 'total' => $page->total(),
@@ -63,10 +59,8 @@ class EnvelopeScheduleController extends Controller
             if ($profileId !== null) {
                 ProfileScheduleAmounts::write($schedule, $profileId, $schedule->amount);
             }
-            dispatch(ReconcileScheduleLedgers::forEnvelope($locked->id));
 
-            // Reconciliation runs after commit: nothing is generated yet.
-            return response()->json(['schedule' => $this->serialize($schedule, $request->calendar()->today()->toDateString(), 0, $profileId)], 201);
+            return response()->json(['schedule' => $this->serialize($schedule, $request->calendar()->today()->toDateString(), $profileId)], 201);
         });
     }
 
@@ -94,12 +88,9 @@ class EnvelopeScheduleController extends Controller
                     }
                 }
                 $fresh->fill($attributes)->save();
-                dispatch(ReconcileScheduleLedgers::forEnvelope($locked->id));
             }
 
-            $entries = $this->openLedgerEntries([$fresh->id]);
-
-            return response()->json(['schedule' => $this->serialize($fresh, $request->calendar()->today()->toDateString(), $entries[$fresh->id] ?? 0, $profileId)]);
+            return response()->json(['schedule' => $this->serialize($fresh, $request->calendar()->today()->toDateString(), $profileId)]);
         });
     }
 
@@ -145,33 +136,8 @@ class EnvelopeScheduleController extends Controller
         return $profile->id;
     }
 
-    /**
-     * Generated rows per schedule in open ledgers — the entries an edit or a
-     * deletion rewrites. A count of provenance ids only (no amounts), read
-     * without ledger locks, hence approximate under concurrent
-     * reconciliation; the UI presents it as "~N".
-     *
-     * @param  array<int, int>  $scheduleIds
-     * @return array<int, int>
-     */
-    private function openLedgerEntries(array $scheduleIds): array
-    {
-        if ($scheduleIds === []) {
-            return [];
-        }
-
-        return Transaction::query()
-            ->whereIn('schedule_id', $scheduleIds)
-            ->whereIn('ledger_id', Ledger::query()->whereNull('closed_at')->select('id'))
-            ->groupBy('schedule_id')
-            ->selectRaw('schedule_id, count(*) as entries')
-            ->pluck('entries', 'schedule_id')
-            ->map(fn (mixed $count): int => (int) $count)
-            ->all();
-    }
-
     /** @return array<string, mixed> */
-    private function serialize(EnvelopeSchedule $schedule, string $today, int $openLedgerEntries, ?int $profileId): array
+    private function serialize(EnvelopeSchedule $schedule, string $today, ?int $profileId): array
     {
         return [
             'id' => $schedule->id, 'envelope_id' => $schedule->envelope_id,
@@ -182,7 +148,6 @@ class EnvelopeScheduleController extends Controller
             'reminder_unit' => $schedule->reminder_unit,
             'created_at' => $schedule->created_at?->toISOString(), 'updated_at' => $schedule->updated_at?->toISOString(),
             'next_occurrences' => $this->preview->next($schedule->rule(), $today),
-            'open_ledger_entries' => $openLedgerEntries,
         ];
     }
 }

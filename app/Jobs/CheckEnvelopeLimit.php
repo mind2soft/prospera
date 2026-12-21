@@ -21,9 +21,10 @@ use Illuminate\Queue\InteractsWithQueue;
  * every name, amount and recipient is resolved by the checker and the
  * mailable at their own time, never serialized into the payload.
  *
- * Schedule-materialized transactions (#15) must call the same checker —
- * the service is the reusable entry point, this job is the async wrapper
- * the transaction endpoint uses.
+ * The recording endpoint is the only dispatching path — schedules never
+ * record ledger rows (docs/scheduled-transactions.md). The reusable check
+ * itself lives in App\Services\EnvelopeLimitChecker; this job is its async
+ * wrapper.
  */
 class CheckEnvelopeLimit implements ShouldQueue
 {

@@ -11,7 +11,6 @@ function row(overrides: Partial<Transaction> = {}): Transaction {
         id: 1,
         ledger_id: 2,
         envelope_id: 3,
-        scheduled: false,
         name: 'Groceries',
         color: '#334455',
         direction: 'expense',

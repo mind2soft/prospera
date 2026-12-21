@@ -6,7 +6,6 @@ import EnvelopeChip from '@/components/EnvelopeChip.vue';
 import Icon from '@/components/Icon.vue';
 import TransactionNote from '@/components/Ledger/TransactionNote.vue';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -198,18 +197,6 @@ defineExpose({
                             :color="transaction.color"
                             :direction="transaction.direction"
                         />
-                        <Badge
-                            v-if="transaction.scheduled"
-                            variant="secondary"
-                            class="mt-1"
-                            data-testid="scheduled-badge"
-                        >
-                            <Icon name="schedule" aria-hidden="true" />
-                            {{ $t('ledger.table.scheduled') }}
-                            <span class="sr-only">{{
-                                $t('ledger.table.scheduleManaged')
-                            }}</span>
-                        </Badge>
                     </td>
                     <td
                         class="px-4 py-2.5 text-right"
@@ -263,14 +250,7 @@ defineExpose({
                     </td>
                     <td class="px-4 py-2.5">
                         <TooltipProvider :delay-duration="0">
-                            <span
-                                v-if="transaction.scheduled"
-                                class="text-xs text-muted-foreground"
-                                >{{
-                                    $t('ledger.table.system')
-                                }}</span
-                            >
-                            <Tooltip v-else-if="transaction.user.id !== null">
+                            <Tooltip v-if="transaction.user.id !== null">
                                 <TooltipTrigger
                                     class="rounded-full focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background focus-visible:outline-none"
                                     :aria-label="

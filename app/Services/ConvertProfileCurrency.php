@@ -52,7 +52,7 @@ final readonly class ConvertProfileCurrency
                 // Hold each ledger root until commit, including closed history.
             }
             foreach ((clone $budgets)->select('id')->lockForUpdate()->lazyById(500) as $_) {
-                // Budget writers and schedule reconciliation use these roots.
+                // Budget writers use these roots.
             }
 
             $envelopeIds = DB::query()->fromSub(ProfileScheduleAmounts::envelopeReferences(profileId: $id), 'refs')

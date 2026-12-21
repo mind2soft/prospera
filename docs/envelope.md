@@ -59,8 +59,8 @@ existing **profile members** of the owner (see
   the decrypted amounts (see [Encryption at rest](encryption.md)).
 - **Scheduled transactions** — encrypted schedules (signed minor units,
   money data) belong to envelopes and use envelope-scoped keys. Owner-only
-  CRUD and previews are available through the definition API; their
-  occurrences are materialized as read-only rows in covered open ledgers.
+  CRUD and previews are available through the definition API; schedules only
+  notify — they never record ledger rows.
   The owner manages them in the Envelopes-page **Schedules** drawer. See
   [scheduled transactions](scheduled-transactions.md) for schema, recurrence,
   encryption, ownership, and implementation status.

@@ -122,7 +122,7 @@ final class DashboardOverviewTest extends TestCase
         $ledger = $this->ledger($this->profile, '2026-01-01', '2026-12-31');
         $ledger->transactions()->make([
             'user_id' => $this->owner->id, 'envelope_id' => $envelope->id, 'amount' => -9.25, 'event_at' => '2026-11-10',
-        ])->forceFill(['schedule_id' => $schedule->id])->save();
+        ])->save();
         $this->actingAs($this->owner)->getJson($this->url.'/layout')->assertOk();
         $saved = $this->save([], '6m')->assertOk()->json();
 
@@ -161,7 +161,7 @@ final class DashboardOverviewTest extends TestCase
         ]);
         $open->transactions()->make([
             'user_id' => $this->owner->id, 'envelope_id' => $expense->id, 'amount' => -2.50, 'event_at' => '2026-11-11',
-        ])->forceFill(['schedule_id' => $schedule->id])->save();
+        ])->save();
         $this->record($open, $income, 45.67, '2026-11-11');
         $this->record($open, $expense, -1, '2026-11-10');
         $this->record($open, $expense, -99, '2026-11-12');

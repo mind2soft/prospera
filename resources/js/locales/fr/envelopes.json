@@ -90,7 +90,6 @@
                 "upcoming": "Prochaines dates : {dates}",
                 "noUpcoming": "Aucune date à venir"
             },
-            "affected": "Touche environ {n} écriture dans les registres ouverts. | Touche environ {n} écritures dans les registres ouverts.",
             "dialog": {
                 "newTitle": "Nouvel échéancier",
                 "editTitle": "Modifier l’échéancier",

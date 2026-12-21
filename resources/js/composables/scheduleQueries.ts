@@ -1,8 +1,6 @@
 import { useQueryClient } from '@tanstack/vue-query';
 import { computed, type MaybeRefOrGetter, toValue } from 'vue';
-import { invalidateDashboardData } from '@/composables/dashboardQueries';
 import { envelopeKeys } from '@/composables/envelopeQueries';
-import { invalidateLedgerTransactions } from '@/composables/ledgerQueries';
 import {
     useMutation,
     useOptimisticMutation,
@@ -38,9 +36,8 @@ export function useEnvelopeSchedules(
 }
 
 /**
- * Schedule writes change generated ledger rows (reconciled after commit,
- * synchronously for deletions), so cached ledger reports and dashboard
- * figures are refreshed along with the list.
+ * Schedule writes only touch the schedule definitions — schedules never
+ * record ledger rows — so just the list is refreshed.
  */
 function useInvalidateSchedules() {
     const queryClient = useQueryClient();
@@ -49,8 +46,6 @@ function useInvalidateSchedules() {
         void queryClient.invalidateQueries({
             queryKey: scheduleKeys.envelope(envelopeId),
         });
-        invalidateLedgerTransactions(queryClient);
-        invalidateDashboardData(queryClient);
     };
 }
 

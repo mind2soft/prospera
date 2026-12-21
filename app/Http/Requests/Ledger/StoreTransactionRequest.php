@@ -33,7 +33,6 @@ class StoreTransactionRequest extends LedgerRequest
             'amount' => ['required', 'numeric', 'regex:/^(?:0|[1-9]\d{0,8})(?:\.\d{1,2})?$/D', 'gt:0', 'max:999999999.99'],
             'event_at' => ['required', 'date'],
             'note' => ['nullable', 'string', 'max:'.Transaction::NOTE_MAX_LENGTH],
-            'schedule_id' => ['missing'],
         ];
     }
 }

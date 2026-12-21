@@ -114,23 +114,12 @@ Existing scheduler commands include envelope keys automatically:
   to the requested namespaces and ids. Boot-time key checks use an envelope
   key as a fallback when no active profile key exists.
 
-No new key-maintenance command is required. Generated transactions are
-ordinary profile-keyed `transactions.amount` ciphertexts, rotated, pruned and
-verified with every other transaction. The `profile_schedule_amounts` rows
-also participate in profile key maintenance, even for soft-deleted schedules.
-Currency conversion uses the same model persistence and key scopes in one
-transaction; the envelope-keyed template ciphertext is never rewritten by
-conversion.
-
-**Provenance is not bound into the AAD.** `transactions.schedule_id` is
-plaintext metadata like the row's author. Binding it would change the context
-of every generated row, and every partial amount projection would have to
-select it. In return it would only protect against an attacker with database
-write access swapping a ciphertext between a generated and a manual row of
-the same ledger, envelope and day. That case is already outside the threat
-model (swaps within an identical context, above). Generated and manual rows
-therefore share the existing, unchanged transaction AAD, and the amount
-migrations' rollback paths need no special case.
+Transactions are ordinary profile-keyed `transactions.amount` ciphertexts,
+rotated, pruned and verified with every other money row. The
+`profile_schedule_amounts` rows also participate in profile key maintenance,
+even for soft-deleted schedules. Currency conversion uses the same model
+persistence and key scopes in one transaction; the envelope-keyed schedule
+template ciphertext is never rewritten by conversion.
 
 ## Ciphertext format
 

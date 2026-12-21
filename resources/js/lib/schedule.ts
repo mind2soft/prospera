@@ -159,19 +159,6 @@ function recurrence(
     }
 }
 
-/** "Affects ~12 ledger entries in open ledgers." */
-export function describeAffected(
-    count: number,
-    locale: string,
-    t: Translate,
-): string {
-    return t(
-        'envelopes.schedules.affected',
-        { n: formatInteger(count, locale) },
-        count,
-    );
-}
-
 export type ScheduleSummary = {
     /** "Bi-weekly on Mon and Thu" */
     recurrence: string;

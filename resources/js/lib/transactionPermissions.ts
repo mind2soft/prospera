@@ -1,15 +1,15 @@
 /**
- * Whether the current user may delete a ledger row. Schedule-generated rows
- * are system-managed: nobody deletes them, the ledger owner included (the
- * server rejects it too).
+ * Whether the current user may delete a ledger row: the ledger owner, or a
+ * contributor for the rows they recorded themselves. The server enforces
+ * the same rules (docs/ledger.md).
  */
 export function canDeleteTransaction(
-    transaction: { scheduled?: boolean; user: { id: number | null } },
+    transaction: { user: { id: number | null } },
     permission: string | null,
     currentUserId: number,
     open: boolean,
 ): boolean {
-    if (!open || transaction.scheduled) return false;
+    if (!open) return false;
     return (
         permission === 'owner' ||
         (permission === 'contributor' &&

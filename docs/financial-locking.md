@@ -1,6 +1,6 @@
 # Financial write serialization
 
-This protocol protects scheduled-transaction materialization
+This protocol protects scheduled-transaction definition writes
 ([#15](https://github.com/mind2soft/prospera/issues/15)), account deletion,
 profile lifecycle, amount-key maintenance, and manual money writes. It does
 **not** introduce a new retention policy.
@@ -66,34 +66,29 @@ row locks beneath those envelope locks.
 
 ## Scheduled transactions
 
-Reconciliation follows the ledger-first transaction protocol, not an
-envelope-first one. It works per ledger, in one transaction:
+Schedules never record ledger rows
+([docs/scheduled-transactions.md](scheduled-transactions.md)), so schedule
+writes never take a ledger root. Definition writes are envelope-first, in
+one transaction:
 
-1. The ledger row, exclusive (never a profile root beneath it).
-2. The covering published budgets, shared, in ascending id order. Publishing
-   a replacement or deleting a budget waits for the reconciler.
-3. All relevant envelopes, shared, in ascending global id order. Schedule
-   writers and envelope-key maintenance take the envelope exclusively, so
-   schedule definitions and keys are stable from here on.
-4. Schedule reads (including the target ledger's scoped amounts), then
-   transaction inserts, amount rewrites and deletions.
+1. The profile **shared**, for a profile-scoped amount edit — it protects
+   the revision and the key selection.
+2. The envelope, **exclusive** (listing reads take it shared) — serialized
+   with envelope-key maintenance, ownership transfers and permission
+   changes, so the schedule definition and its keys are stable from here on;
+   ownership is rechecked on the fresh locked row.
+3. The schedule row, **exclusive** — recurrence, reminder fields, scoped
+   amount.
 
-Scoped schedule edits take a profile share lock **before** their exclusive
-envelope lock. The profile lock protects the revision and key selection;
-the envelope lock serializes recurrence, scoped writes, and reconciliation.
+Deletion takes the same envelope lock, rechecks ownership on the fresh
+locked envelope, then soft-deletes the definition
+(`ScheduleDeletion`); no ledger row is involved, so there is no discovery
+loop.
 
-The limit-notification group check takes the ledger (shared), the published
+The envelope-limit check (one manual recording at a time, see
+[notifications](notifications.md)) takes the ledger (shared), the published
 budget (shared), then the envelope (shared), before reading amounts and
 claiming.
-
-Schedule deletion must hold the ledgers of every generated row before it
-locks the envelope exclusively. It discovers the ledger set from the rows,
-including closed ledgers and soft-deleted rows, locks it in ascending order,
-then locks the envelope and schedule and requeries. If the set grew (a
-reconciliation committed rows in another ledger in between), the attempt
-rolls back entirely and rediscovers, with at most three attempts. This is the
-same closure check as account deletion, and it relies on READ COMMITTED
-rediscovery in the same way.
 
 ## Account deletion and conditional pruning
 
@@ -162,9 +157,8 @@ value with cached v1 after its database key row was pruned.
   Waiting only on the INSERT's eventual FK check would be too late.
 - Key maintenance flushes beneath its complete root set on every attempt.
 - Envelope schedule saves already flush their envelope key memo beneath the
-  envelope lock. Reconciliation flushes the profile key after its ledger lock
-  and the envelope keys after its envelope locks, on every attempt. The limit
-  check flushes the profile key after its ledger lock.
+  envelope lock. The limit check flushes the profile key after its ledger
+  lock.
 
 Amounts still pass through encrypted Eloquent persistence; this is not
 permission to write money in SQL. Internal callers adding new money-writing
@@ -185,14 +179,13 @@ first attempt's rollback and appears in rediscovery, and the actual ledger
 deletion method's ledger-before-child order. It runs in the existing
 PostgreSQL release gate and skips locally when the driver/server is absent.
 
-`ScheduleMaterializationTest` checks the reconciler's and schedule
-deletion's query order, fresh-key encryption after rotation/pruning, and
-deletion's rollback/rediscovery/exhaustion. `PostgresScheduleDeletionTest`
-proves on two connections that deletion holds nothing beneath the ledger
-while it waits, and that rows committed in an unlocked ledger force a fresh
-attempt.
+`EnvelopeScheduleStorageTest` covers the schedule side of that protocol:
+envelope-scoped encryption and lazy key initialization, rollback of a
+failed schedule creation with its new key, active schedules blocking
+envelope deletion and direction changes, and profile deletion / envelope
+transfer never stranding schedule amounts.
 
 ```bash
-php artisan test --filter='FinancialLockProtocolTest|AccountDeletionTest|UnverifiedAccountsTest|AmountKeyCommandsTest|SharingLifecycleTest|ScheduleMaterializationTest|PostgresScheduleDeletionTest'
+php artisan test --filter='FinancialLockProtocolTest|AccountDeletionTest|UnverifiedAccountsTest|AmountKeyCommandsTest|SharingLifecycleTest|EnvelopeScheduleStorageTest'
 composer ci:check
 ```

@@ -468,8 +468,9 @@ final class ScheduleNotificationTest extends TestCase
     {
         $schedule = $this->schedule();
 
-        // A schedule-generated row (user_id null — the reconciler's, not a
-        // manual recording): no reset, per the issue.
+        // A row with no author (user_id null — e.g. a legacy row the
+        // scheduled-transactions migration converted for an envelope whose
+        // owner no longer exists): not a manual recording, no reset.
         $system = $this->ledger->transactions()->create([
             'user_id' => null,
             'envelope_id' => $this->envelope->id,
