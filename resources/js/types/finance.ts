@@ -66,11 +66,7 @@ export type Envelope = {
 // ---- Schedules (docs/scheduled-transactions.md) ----------------------------
 
 export type SchedulePeriod =
-    | 'once'
-    | 'weekly'
-    | 'biweekly'
-    | 'monthly'
-    | 'yearly';
+    'once' | 'weekly' | 'biweekly' | 'monthly' | 'yearly';
 
 export type EnvelopeSchedule = {
     id: number;

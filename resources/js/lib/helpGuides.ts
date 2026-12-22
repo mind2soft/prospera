@@ -32,10 +32,7 @@ export const GUIDES: readonly Guide[] = [
 ];
 
 export type IllustrationName =
-    | 'envelopeFlow'
-    | 'ledgerPeriod'
-    | 'transactionFlow'
-    | 'budgetDial';
+    'envelopeFlow' | 'ledgerPeriod' | 'transactionFlow' | 'budgetDial';
 
 export const GUIDE_ILLUSTRATIONS: Record<GuideTopic, IllustrationName> = {
     envelopes: 'envelopeFlow',
