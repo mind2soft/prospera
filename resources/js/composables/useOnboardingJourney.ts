@@ -5,10 +5,7 @@ import { useCurrentProfile } from '@/composables/useCurrentProfile';
 import { deriveJourney, type Journey } from '@/lib/onboardingJourney';
 
 export type JourneyState =
-    | 'notStarted'
-    | 'inProgress'
-    | 'complete'
-    | 'readOnly';
+    'notStarted' | 'inProgress' | 'complete' | 'readOnly';
 
 /**
  * The current profile's setup journey (lib/onboardingJourney.ts). Setup
