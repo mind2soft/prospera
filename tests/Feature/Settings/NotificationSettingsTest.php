@@ -67,6 +67,7 @@ class NotificationSettingsTest extends TestCase
                 'contributor_transactions' => true,
                 'envelope_limit_exceeded' => false,
                 'profile_invite' => false,
+                'announcements' => true,
             ]);
 
         $response->assertSessionHasNoErrors();
@@ -80,6 +81,7 @@ class NotificationSettingsTest extends TestCase
             'contributor_transactions' => true,
             'envelope_limit_exceeded' => false,
             'profile_invite' => false,
+            'announcements' => true,
         ], $user->notification_settings->toArray());
         $this->assertFalse($user->wantsNotification(NotificationSettings::PAYMENT_REMINDERS));
         $this->assertTrue($user->wantsNotification(NotificationSettings::LEDGER_EXPIRED));
@@ -99,6 +101,7 @@ class NotificationSettingsTest extends TestCase
                 'contributor_transactions' => true,
                 'envelope_limit_exceeded' => true,
                 'profile_invite' => true,
+                'announcements' => true,
             ]);
 
         $response->assertOk()
@@ -120,6 +123,7 @@ class NotificationSettingsTest extends TestCase
                 'contributor_transactions' => true,
                 'envelope_limit_exceeded' => true,
                 'profile_invite' => true,
+                'announcements' => true,
             ])
             ->assertSessionHasNoErrors();
 
@@ -140,7 +144,8 @@ class NotificationSettingsTest extends TestCase
                 'master' => true,
                 'payment_reminders' => true,
                 // ledger_expired, contributor_transactions,
-                // envelope_limit_exceeded and profile_invite are missing.
+                // envelope_limit_exceeded, profile_invite and
+                // announcements are missing.
             ]);
 
         $response->assertInvalid([
@@ -148,6 +153,7 @@ class NotificationSettingsTest extends TestCase
             'contributor_transactions',
             'envelope_limit_exceeded',
             'profile_invite',
+            'announcements',
         ]);
 
         $this->assertTrue($user->refresh()->wantsNotification(NotificationSettings::LEDGER_EXPIRED));
@@ -166,6 +172,7 @@ class NotificationSettingsTest extends TestCase
                 'contributor_transactions' => true,
                 'envelope_limit_exceeded' => true,
                 'profile_invite' => true,
+                'announcements' => true,
             ]);
 
         $response->assertInvalid('master');

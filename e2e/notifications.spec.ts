@@ -115,6 +115,7 @@ test('every notification toggle is enabled — none is marked "Coming soon"', as
         'Ledger expired',
         'Contributor transactions',
         'Envelope limit exceeded',
+        'Announcements',
     ]) {
         await expect(page.getByRole('switch', { name })).toBeEnabled();
     }

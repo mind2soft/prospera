@@ -25,6 +25,7 @@ final class NotificationSettingsTest extends TestCase
             'contributor_transactions' => true,
             'envelope_limit_exceeded' => true,
             'profile_invite' => true,
+            'announcements' => true,
         ]);
     }
 

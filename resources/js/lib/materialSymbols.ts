@@ -51,6 +51,7 @@ export const MATERIAL_SYMBOLS = [
     'more-vert',
     'north',
     'north-east',
+    'notifications',
     'notifications-outline',
     'person',
     'person-add',

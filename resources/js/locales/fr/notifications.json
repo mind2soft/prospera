@@ -1,0 +1,22 @@
+{
+    "notifications": {
+        "bell": "Notifications",
+        "bellWithUnread": "Notifications ({count})",
+        "title": "Notifications",
+        "description": "Vos dernières annonces et mises à jour.",
+        "empty": "Vous êtes à jour — aucune nouvelle notification.",
+        "loadError": "Impossible de charger vos notifications.",
+        "markRead": "Marquer comme lue",
+        "markAllRead": "Tout marquer comme lu",
+        "markAllReadDone": "Toutes les notifications sont marquées comme lues.",
+        "updateFailed": "Impossible de mettre à jour vos notifications.",
+        "readStatus": "Lue",
+        "unreadStatus": "Non lue",
+        "demo": {
+            "title": "Bienvenue dans votre centre de notifications",
+            "body": "Les annonces concernant vos enveloppes, vos grand livres et vos budgets apparaîtront ici.",
+            "actionLabel": "Ouvrir les paramètres de notifications",
+            "plainTitle": "Votre compte est prêt"
+        }
+    }
+}

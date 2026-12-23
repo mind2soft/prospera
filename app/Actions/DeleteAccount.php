@@ -116,6 +116,11 @@ class DeleteAccount
             ]);
         }
 
+        // The notification center's rows (issue #163) are morph-keyed —
+        // no database cascade would take them with the account — so they
+        // are deleted here, with the account (docs/notifications.md).
+        $user->notifications()->delete();
+
         $user->delete();
     }
 
