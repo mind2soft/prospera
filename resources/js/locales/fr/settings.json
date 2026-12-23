@@ -48,6 +48,8 @@
             "envelope_limit_exceededDescription": "Les dépenses d'une enveloppe dépassent son allocation sur le budget publié du mois.",
             "profile_invite": "Invitations de profil",
             "profile_inviteDescription": "Quelqu'un partage un profil financier avec vous (les invitations que vous envoyez sont toujours remises).",
+            "announcements": "Annonces",
+            "announcementsDescription": "Un court courriel préventif quand il y a du nouveau dans votre centre de notifications — les détails restent dans l'application.",
             "allOff": "Toutes les notifications sont désactivées — activez « Activer les notifications par courriel » pour en recevoir.",
             "saveFailed": "Impossible d'enregistrer vos paramètres de notification."
         },

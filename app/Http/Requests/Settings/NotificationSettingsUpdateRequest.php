@@ -22,6 +22,7 @@ class NotificationSettingsUpdateRequest extends FormRequest
             NotificationSettings::CONTRIBUTOR_TRANSACTIONS => ['required', 'boolean'],
             NotificationSettings::ENVELOPE_LIMIT_EXCEEDED => ['required', 'boolean'],
             NotificationSettings::PROFILE_INVITE => ['required', 'boolean'],
+            NotificationSettings::ANNOUNCEMENTS => ['required', 'boolean'],
         ];
     }
 }

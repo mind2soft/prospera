@@ -6,7 +6,10 @@ the notifications themselves are shipped by their own issues.
 
 > **Status:** every toggle has an email behind it — **payment reminders**,
 > **ledger expired**, **contributor transactions**, **envelope limit
-> exceeded** and **profile invitations** are all sent today.
+> exceeded** and **profile invitations** are all sent today. The
+> **notification center** ([#163](https://github.com/mind2soft/prospera/issues/163))
+> ships with the **announcements** toggle: the mechanism (center rows +
+> heads-up email) is implemented; the first producer is #162.
 
 ## Catalog & semantics
 
@@ -21,6 +24,7 @@ regardless of the individual switches.**
 | **Contributor transactions** | on | Implemented ([#51](https://github.com/mind2soft/prospera/issues/51)) | Another user records a transaction in a ledger you are the owner of — one email per transaction (the recipient list stays narrow to ledger owners to avoid noisy group mails; broader audiences can be added later). |
 | **Envelope limit exceeded** | on | Implemented ([#52](https://github.com/mind2soft/prospera/issues/52)) | Recorded spending for an envelope within a month **exceeds its allocation on that month's published budget** — checked when the exceeding transaction is recorded; recipients are the envelope owner + envelope contributors. Amounts are masked for recipients holding less than `viewer` permission on the envelope. |
 | **Profile invitations** | on | Implemented | Someone shares a financial profile with you — the invite email with the accept link to the invite confirmation (issue #39). The toggle only gates emails **received**; invitations you send are always delivered to their recipients. |
+| **Announcements** | on | Implemented ([#163](https://github.com/mind2soft/prospera/issues/163)) | A row lands in the [notification center](#notification-center) — the toggle gates only the generic **heads-up email** (`App\Mail\Announcement`); the center row is always written. The email carries no details and no links. First producer: #162. |
 
 Timing notes: notifications are queued per-event emails (no digests — a
 digest mode can be added later as a new option without a schema break).
@@ -225,6 +229,7 @@ type NotificationSettings = {
     contributor_transactions: boolean;
     envelope_limit_exceeded: boolean;
     profile_invite: boolean;
+    announcements: boolean;
 };
 ```
 
@@ -265,10 +270,72 @@ time.
 - Every notification email carries a short "Manage your notifications"
   footer link to **Settings → Notifications** (requires login) — except the
   account-creation variant of the profile invitation, whose recipient has no
-  account to manage settings with.
+  account to manage settings with, and the announcement heads-up, which
+  carries **no links at all** ([Notification center](#notification-center)).
 - Recipients holding less than `viewer` permission on a resource receive the
   notification **without the amounts** (see
   [envelopes](envelope.md) — amount-masking rule).
+
+## Notification center
+
+[#163](https://github.com/mind2soft/prospera/issues/163) ships the center
+every system notification lands in: the top-bar bell with its unread badge,
+and the sheet it opens — rows of **Laravel's `notifications` table** (the
+database channel), newest first, no pagination or delete in v1. The bell
+lives in `AppSidebarHeader` (every app layout), so it is reachable from
+everywhere including the settings pages; the sheet renders
+`GET /data/notifications` (latest 20), marks rows read individually or in
+bulk (`POST /data/notifications/{notification}/read`,
+`POST /data/notifications/read-all`), and the badge reads
+`GET /data/notifications/unread-count`. Ownership is scoped to the
+user's own relation — another user's row is a 404, never a leak. Account
+deletion removes the rows explicitly (`DeleteAccount`).
+
+### The announcement payload contract
+
+[`App\Notifications\Announcement`](../app/Notifications/Announcement.php)
+is the v1 row type — the **database channel only**, written inside the
+producer's transaction (a rolled-back action never leaves a ghost row).
+Its `data` is the payload contract the center renders:
+
+- `title` — **full vue-i18n message key** of the headline (required).
+- `body` — optional vue-i18n key of a one-line detail.
+- `params` — optional replacement values for those keys — **display values
+  only**, and scalars only (the constructor rejects anything else, so no
+  structured value can ride along either). The `notifications.data` column
+  is **plaintext JSON**: encrypted amounts and any other sensitive value
+  must never ride along (docs/encryption.md). Producers ship the catalog
+  entries for their keys with the keys they use; the center renders a
+  missing key as the key itself (`missingWarn: false`), never as an error.
+- `action` — optional `{label, url}`: a vue-i18n key and an **app-internal
+  path**, validated in the constructor (must start with `/`, no `//` prefix,
+  no `://`, no backslash, no control characters) — a notification can never
+  point off-site, not even through the parser tricks (`/\evil.com` resolves
+  off-site in browsers). Actionable examples: ledger close/re-open, "enough
+  transactions to create a budget".
+
+### The heads-up email is a mailable, not a channel
+
+The generic "you have a new notification" email is **not** a notification
+channel: `Announcement::via()` returns `['database']` only. The email is
+the separate [`App\Mail\Announcement`](../app/Mail/Announcement.php)
+mailable that the producer queues with `Mail::queue()` **after** the
+announcement row's transaction commits — the app-wide queued-mail
+convention above: a rolled-back action never leaves a sent email behind,
+and the row and the mail stay independently testable. (A mail channel on
+the notification would send the mailable **inline** at `notify()` time —
+before the commit — breaking both guarantees.)
+
+The email obeys the hard rule from the issue: **no sensitive information
+and no links** — only OTPs and mentions of Prospera. It carries the
+recipient's user id only; user, verified address and the `announcements`
+toggle are re-resolved at send time (the gate helper contract), and the
+locale too. Not `ShouldBeEncrypted`: the payload holds no links and no
+user content — the one id is not sensitive — while every other mailable
+encrypts because its payload carries them. The `announcements` toggle
+gates **the email only**: the center row is always written, and the
+producer checks the gate at dispatch (the mailable re-checks at send
+time).
 
 ## API
 
@@ -276,6 +343,10 @@ time.
 | ------ | ---- | ----------- |
 | `GET` | `/settings/notifications` | The settings page (current settings as props, defaults applied). |
 | `PATCH` | `/settings/notifications` | Autosave — the page sends the full catalog (master included) so the stored object is always complete. Auth + CSRF. |
+| `GET` | `/data/notifications` | The center's list — the user's latest 20 notifications, newest first (`{notifications: [{id, data, read_at, created_at}]}`). Auth + verified + profile. |
+| `GET` | `/data/notifications/unread-count` | The bell's badge count (`{count}`). |
+| `POST` | `/data/notifications/{notification}/read` | Mark one row read (`{notification: {...}}`). Another user's row is a 404. |
+| `POST` | `/data/notifications/read-all` | Mark every unread row read (`{count}` — how many were marked). |
 
 ## UI
 
@@ -284,5 +355,15 @@ master switch visually emphasized. Individual rows show the localized
 description under the toggle. **Autosave** (no save buttons — project
 convention); master off keeps the individual rows interactive but
 semantically ignored — grayed, with an "all notifications are off" hint.
-Every toggle controls an implemented email; a toggle added before its
-notification ships must not be offered as a control that does nothing.
+Every toggle controls an implemented mechanism; a toggle must never be
+offered as a control that does nothing — the **announcements** toggle
+ships with its mechanism (the center rows and the gated heads-up email)
+in #163, and its first producer (#162) ships with its catalog entries.
+
+**Top bar**: the notification bell (`NotificationCenter.vue`, mounted in
+`AppSidebarHeader`) with the unread badge (filled bell + destructive
+count badge when unread, outline bell otherwise); it opens the
+notification **sheet** (right side, `sm:max-w-md`) — the list above, per-row
+mark-as-read, and a bulk "mark all as read". The badge count refetches on
+window focus (the app default is off) so producers' queued rows show up
+when the user returns; no polling in v1.

@@ -10,6 +10,7 @@ use App\Http\Controllers\EnvelopeScheduleController;
 use App\Http\Controllers\FinancialProfileController;
 use App\Http\Controllers\FinancialProfileInviteController;
 use App\Http\Controllers\LedgerController;
+use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\OnboardingController;
 use App\Http\Controllers\TiersController;
 use App\Http\Middleware\EnsureAccountHasProfile;
@@ -202,6 +203,17 @@ Route::middleware(['auth', 'verified', EnsureAccountHasProfile::class])->group(f
             Route::put('{profile}/layout', [DashboardOverviewController::class, 'save'])->name('layout.save');
             Route::get('{profile}', [DashboardOverviewController::class, 'data'])->name('data');
         })->whereNumber('profile');
+
+        // The notification center (issue #163): the authenticated user's
+        // own rows in Laravel's `notifications` table. Ownership is scoped
+        // to the user's relation inside the controller — another user's
+        // row is a 404, never a leak.
+        Route::prefix('notifications')->name('notifications.')->group(function () {
+            Route::get('/', [NotificationController::class, 'index'])->name('index');
+            Route::get('unread-count', [NotificationController::class, 'unreadCount'])->name('unread-count');
+            Route::post('read-all', [NotificationController::class, 'readAll'])->name('read-all');
+            Route::post('{notification}/read', [NotificationController::class, 'read'])->name('read');
+        });
     });
 });
 

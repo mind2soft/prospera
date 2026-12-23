@@ -42,6 +42,14 @@ final class NotificationSettings implements Arrayable
     public const PROFILE_INVITE = 'profile_invite';
 
     /**
+     * The notification center received a new notification (issue #163):
+     * the generic "you have a new notification" announcement email. The
+     * database-channel row itself is always written — this toggle gates
+     * the email heads-up only.
+     */
+    public const ANNOUNCEMENTS = 'announcements';
+
+    /**
      * The togglable notification types (everything but the master switch).
      *
      * @var list<string>
@@ -52,6 +60,7 @@ final class NotificationSettings implements Arrayable
         self::CONTRIBUTOR_TRANSACTIONS,
         self::ENVELOPE_LIMIT_EXCEEDED,
         self::PROFILE_INVITE,
+        self::ANNOUNCEMENTS,
     ];
 
     /** @var list<string> */
@@ -64,6 +73,7 @@ final class NotificationSettings implements Arrayable
         public readonly bool $contributorTransactions = true,
         public readonly bool $envelopeLimitExceeded = true,
         public readonly bool $profileInvite = true,
+        public readonly bool $announcements = true,
     ) {}
 
     /**
@@ -90,6 +100,7 @@ final class NotificationSettings implements Arrayable
             contributorTransactions: (bool) ($settings[self::CONTRIBUTOR_TRANSACTIONS] ?? true),
             envelopeLimitExceeded: (bool) ($settings[self::ENVELOPE_LIMIT_EXCEEDED] ?? true),
             profileInvite: (bool) ($settings[self::PROFILE_INVITE] ?? true),
+            announcements: (bool) ($settings[self::ANNOUNCEMENTS] ?? true),
         );
     }
 
@@ -105,6 +116,7 @@ final class NotificationSettings implements Arrayable
             contributorTransactions: $values[self::CONTRIBUTOR_TRANSACTIONS] ?? $this->contributorTransactions,
             envelopeLimitExceeded: $values[self::ENVELOPE_LIMIT_EXCEEDED] ?? $this->envelopeLimitExceeded,
             profileInvite: $values[self::PROFILE_INVITE] ?? $this->profileInvite,
+            announcements: $values[self::ANNOUNCEMENTS] ?? $this->announcements,
         );
     }
 
@@ -126,6 +138,7 @@ final class NotificationSettings implements Arrayable
             self::CONTRIBUTOR_TRANSACTIONS => $this->contributorTransactions,
             self::ENVELOPE_LIMIT_EXCEEDED => $this->envelopeLimitExceeded,
             self::PROFILE_INVITE => $this->profileInvite,
+            self::ANNOUNCEMENTS => $this->announcements,
         };
     }
 
@@ -141,6 +154,7 @@ final class NotificationSettings implements Arrayable
             self::CONTRIBUTOR_TRANSACTIONS => $this->contributorTransactions,
             self::ENVELOPE_LIMIT_EXCEEDED => $this->envelopeLimitExceeded,
             self::PROFILE_INVITE => $this->profileInvite,
+            self::ANNOUNCEMENTS => $this->announcements,
         ];
     }
 }

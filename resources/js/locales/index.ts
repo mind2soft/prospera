@@ -14,6 +14,7 @@ import envelopes from './en/envelopes.json';
 import help from './en/help.json';
 import layout from './en/layout.json';
 import ledger from './en/ledger.json';
+import notifications from './en/notifications.json';
 import onboarding from './en/onboarding.json';
 import privacy from './en/privacy.json';
 import publicMessages from './en/public.json';
@@ -30,6 +31,7 @@ import envelopesFr from './fr/envelopes.json';
 import helpFr from './fr/help.json';
 import layoutFr from './fr/layout.json';
 import ledgerFr from './fr/ledger.json';
+import notificationsFr from './fr/notifications.json';
 import onboardingFr from './fr/onboarding.json';
 import privacyFr from './fr/privacy.json';
 import publicMessagesFr from './fr/public.json';
@@ -48,6 +50,7 @@ const en = {
     ...help,
     ...layout,
     ...ledger,
+    ...notifications,
     ...onboarding,
     ...privacy,
     ...publicMessages,
@@ -67,6 +70,7 @@ const fr = {
     ...helpFr,
     ...layoutFr,
     ...ledgerFr,
+    ...notificationsFr,
     ...onboardingFr,
     ...privacyFr,
     ...publicMessagesFr,

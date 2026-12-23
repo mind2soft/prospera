@@ -1,0 +1,22 @@
+{
+    "notifications": {
+        "bell": "Notifications",
+        "bellWithUnread": "Notifications ({count})",
+        "title": "Notifications",
+        "description": "Your latest announcements and updates.",
+        "empty": "You're all caught up — no new notifications.",
+        "loadError": "Could not load your notifications.",
+        "markRead": "Mark as read",
+        "markAllRead": "Mark all as read",
+        "markAllReadDone": "All notifications marked as read.",
+        "updateFailed": "Could not update your notifications.",
+        "readStatus": "Read",
+        "unreadStatus": "Unread",
+        "demo": {
+            "title": "Welcome to your notification center",
+            "body": "Announcements about your envelopes, ledgers and budgets will appear here.",
+            "actionLabel": "Open notification settings",
+            "plainTitle": "Your account is all set up"
+        }
+    }
+}

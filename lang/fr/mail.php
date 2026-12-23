@@ -85,4 +85,15 @@ return [
         'manage_notifications' => 'Gérer vos notifications :',
     ],
 
+    // Le centre de notifications (issue #163) : la cloche a reçu une
+    // nouvelle notification — le courriel d'avertissement générique. Aucun
+    // détail, aucun lien (exception documentée au pied « Gérer vos
+    // notifications ») : c'est le centre lui-même qui porte ce que dit la
+    // notification.
+    'announcement' => [
+        'subject' => '[Prospera] Vous avez une nouvelle notification',
+        'intro' => 'Vous avez une nouvelle notification dans votre centre de notifications Prospera.',
+        'outro' => 'Ouvrez le centre de notifications depuis la cloche dans la barre supérieure pour la lire.',
+    ],
+
 ];

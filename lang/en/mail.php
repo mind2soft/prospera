@@ -82,4 +82,14 @@ return [
         'manage_notifications' => 'Manage your notifications:',
     ],
 
+    // The notification center (issue #163): the bell received a new
+    // notification — the generic heads-up mail. No details, no links (the
+    // documented exception to the "Manage your notifications" footer):
+    // the center itself carries whatever the notification says.
+    'announcement' => [
+        'subject' => '[Prospera] You have a new notification',
+        'intro' => 'You have a new notification in your Prospera notification center.',
+        'outro' => 'Open the notification center from the bell in the top bar to read it.',
+    ],
+
 ];

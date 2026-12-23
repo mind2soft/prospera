@@ -58,6 +58,11 @@ const TOGGLES = [
         label: 'settings.notifications.profile_invite',
         description: 'settings.notifications.profile_inviteDescription',
     },
+    {
+        key: 'announcements',
+        label: 'settings.notifications.announcements',
+        description: 'settings.notifications.announcementsDescription',
+    },
 ] as const satisfies ReadonlyArray<{
     key: keyof NotificationSettings;
     label: string;
