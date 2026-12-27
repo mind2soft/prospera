@@ -152,8 +152,8 @@ data fetching.
   viewers never see it; the API answers `403`) opening a right drawer that
   lists the envelope's schedules view-only, with a localized summary, the
   signed amount, the reminder and the next dates. Adding and editing happen
-  in a dialog; deleting asks for confirmation. Both warn how many generated
-  entries in open ledgers are affected. See
+  in a dialog; deleting asks for confirmation. Neither references ledger
+  rows — schedules never record them. See
   [scheduled transactions — UI](scheduled-transactions.md#ui-implemented).
 
 ## Integrity rules
@@ -173,8 +173,7 @@ data fetching.
   they are purged instead, since their stored sign follows the old direction
   (see [Undoable deletion](undoable-deletion.md)).
 - Active schedules also block explicit envelope deletion and direction
-  changes, as do generated transactions (they reference the envelope like
-  any transaction). Soft-deleted schedules are purged before an otherwise valid
+  changes. Soft-deleted schedules are purged before an otherwise valid
   direction change and cascade with a deleted envelope. Envelope ownership
   transfers preserve their key material and amounts independently of any
   profile (see [scheduled transactions](scheduled-transactions.md)).

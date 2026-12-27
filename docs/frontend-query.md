@@ -145,10 +145,10 @@ Other mutation composables intentionally remain non-optimistic:
   `useRemoveEnvelopeShare`, and `useTransferEnvelopeOwnership`) affect
   effective permission and masking data. Do not optimistically alter
   access-control state.
-- **Schedule creation/editing** returns timezone-aware previews and may rewrite
-  generated ledger entries (`useSaveSchedule`). Schedule deletion only removes
-  the known list row; its success still invalidates reports and dashboard
-  aggregates.
+- **Schedule creation/editing** returns timezone-aware previews and refreshes
+  the schedule list (`useSaveSchedule`). Schedule deletion removes the known
+  list row optimistically and refreshes the list; no ledger or dashboard
+  caches are touched, since schedules never record rows.
 - **Dashboard layout save/removal** (`useSaveDashboardLayout` and
   `useRemoveDashboardWidget`) uses revision checks, autosave queues, and
   conflict handling. Those concurrency protocols remain authoritative.

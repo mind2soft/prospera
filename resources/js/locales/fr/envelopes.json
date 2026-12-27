@@ -64,7 +64,7 @@
         "schedules": {
             "drawer": {
                 "title": "Échéanciers",
-                "description": "Opérations récurrentes de « {name} », inscrites automatiquement dans les registres ouverts couverts par un budget publié. Les montants affichés sont ceux du profil actif. Les dates de récurrence sont communes à tous les profils qui utilisent cette enveloppe.",
+                "description": "Dates récurrentes de « {name} ». Les échéanciers ne servent qu’à notifier le propriétaire de l’enveloppe — ils n’enregistrent aucune écriture. Les montants affichés sont ceux du profil actif. Les dates de récurrence sont communes à tous les profils qui utilisent cette enveloppe.",
                 "loadError": "Impossible de charger les échéanciers.",
                 "empty": "Aucun échéancier pour le moment. Ajoutez-en un pour une paie, un loyer ou tout montant qui revient à dates connues.",
                 "add": "Ajouter un échéancier",
@@ -93,11 +93,11 @@
             "dialog": {
                 "newTitle": "Nouvel échéancier",
                 "editTitle": "Modifier l’échéancier",
-                "description": "Les opérations sont inscrites à ces dates dans les registres ouverts, pour chaque mois où un budget publié attribue cette enveloppe.",
+                "description": "Un échéancier n’enregistre aucune transaction — il ne sert qu’à notifier le propriétaire de l’enveloppe de ses dates. Enregistrez vous-même chaque échéance dans le grand livre.",
                 "amount": "Montant",
                 "inCurrency": "({currency})",
-                "expenseHint": "Inscrit comme dépense de cette enveloppe.",
-                "revenueHint": "Inscrit comme revenu de cette enveloppe.",
+                "expenseHint": "Le montant attendu est une dépense de cette enveloppe.",
+                "revenueHint": "Le montant attendu est un revenu de cette enveloppe.",
                 "period": "Répétition",
                 "startDate": "Date de début",
                 "onceDate": "Date",
@@ -143,7 +143,7 @@
             },
             "delete": {
                 "title": "Supprimer l’échéancier ?",
-                "description": "« {summary} » n’inscrira plus d’opérations. Ses écritures sont retirées des registres ouverts ; les registres fermés conservent les leurs.",
+                "description": "« {summary} » ne vous notifiera plus de ses dates. Aucune écriture du grand livre n’est touchée.",
                 "confirm": "Supprimer l’échéancier"
             },
             "toast": {

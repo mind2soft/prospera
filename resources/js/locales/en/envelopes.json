@@ -64,7 +64,7 @@
         "schedules": {
             "drawer": {
                 "title": "Schedules",
-                "description": "Recurring transactions of “{name}”, posted automatically in open ledgers covered by a published budget. Amounts shown here are for the active profile; all profiles using this envelope share the recurrence dates.",
+                "description": "Recurring dates of “{name}”. Schedules only notify the envelope owner — they never record ledger entries. Amounts shown here are for the active profile; all profiles using this envelope share the recurrence dates.",
                 "loadError": "Could not load the schedules.",
                 "empty": "No schedules yet. Add one for a paycheck, rent or any amount that comes back on known dates.",
                 "add": "Add schedule",
@@ -93,11 +93,11 @@
             "dialog": {
                 "newTitle": "New schedule",
                 "editTitle": "Edit schedule",
-                "description": "Transactions are posted on these dates in open ledgers, for every month a published budget assigns this envelope.",
+                "description": "A schedule never records transactions — it only notifies the envelope owner of its dates. Record each occurrence yourself in the ledger.",
                 "amount": "Amount",
                 "inCurrency": "({currency})",
-                "expenseHint": "Recorded as an expense of this envelope.",
-                "revenueHint": "Recorded as revenue of this envelope.",
+                "expenseHint": "The expected amount is an expense of this envelope.",
+                "revenueHint": "The expected amount is revenue of this envelope.",
                 "period": "Repeats",
                 "startDate": "Start date",
                 "onceDate": "Date",
@@ -143,7 +143,7 @@
             },
             "delete": {
                 "title": "Delete schedule?",
-                "description": "“{summary}” will stop posting transactions. Its entries are removed from open ledgers; closed ledgers keep theirs.",
+                "description": "“{summary}” will stop notifying you of its dates. No ledger entries are affected.",
                 "confirm": "Delete schedule"
             },
             "toast": {
