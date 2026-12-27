@@ -96,8 +96,8 @@ export function useDeleteSchedule() {
                               ),
                 },
             ],
-            // The existing invalidation covers the list plus the generated
-            // ledger rows and dashboard aggregates; do not refetch twice.
+            // The success invalidation refreshes the schedule list; do not
+            // refetch twice.
             invalidateOnSuccess: false,
         },
         onSuccess: (_data, { envelopeId }) => invalidate(envelopeId),

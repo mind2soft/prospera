@@ -159,6 +159,15 @@ final class RemoveScheduledLedgerConceptMigrationTest extends TestCase
             'event_at' => '2026-06-10 00:00:00',
             'note' => 'groceries',
         ]);
+        // A future MANUAL row: the delete targets auto-recorded rows only
+        // (schedule_id not null), so this one survives whatever its date.
+        $futureManual = $this->ledger->transactions()->create([
+            'user_id' => $this->owner->id,
+            'envelope_id' => $this->envelope->id,
+            'amount' => -99.00,
+            'event_at' => '2026-06-20 00:00:00',
+            'note' => 'rent',
+        ]);
 
         $this->runMigration();
 
@@ -167,5 +176,12 @@ final class RemoveScheduledLedgerConceptMigrationTest extends TestCase
         $this->assertSame($this->owner->id, $untouched->user_id);
         $this->assertSame('groceries', $untouched->note);
         $this->assertSame(-4250, $untouched->amountMinorUnits());
+
+        $survivor = Transaction::query()->find($futureManual->id);
+        $this->assertNotNull($survivor);
+        $this->assertSame($this->owner->id, $survivor->user_id);
+        $this->assertSame('rent', $survivor->note);
+        $this->assertSame(-9900, $survivor->amountMinorUnits());
+        $this->assertSame('2026-06-20 00:00:00', $survivor->event_at->toDateTimeString());
     }
 }
