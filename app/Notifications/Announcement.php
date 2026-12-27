@@ -17,10 +17,13 @@ use InvalidArgumentException;
  * action created and a rolled-back one never leaves a ghost behind. The
  * generic "you have a new notification" email is **not** a channel here —
  * it is the separate {@see \App\Mail\Announcement} mailable that the
- * producer queues with `Mail::queue()` **after** the transaction commits,
- * following the app-wide queued-mail convention (docs/notifications.md):
- * a rolled-back action never leaves a sent email behind, and the row and
- * the mail each stay independently testable.
+ * producer queues with `Mail::queue()`: after the transaction commits
+ * (the app-wide convention, docs/notifications.md), or — as the
+ * schedule-notifications producer (#162) does — **inside** the claim's
+ * transaction, which keeps "a rolled-back run never mails" only because
+ * the shipped `database` queue commits the job row with the claim. Either
+ * way a rolled-back action never leaves a sent email behind, and the row
+ * and the mail each stay independently testable.
  *
  * `data` is the payload contract the notification center renders
  * (docs/notifications.md):
@@ -53,10 +56,10 @@ class Announcement extends Notification
      * The database channel only — the row **is** the notification center
      * and is always written. The announcement email is deliberately not a
      * channel here: it is the separate {@see \App\Mail\Announcement}
-     * mailable the producer queues with `Mail::queue()` after the
-     * transaction commits, so the mail follows the app-wide queued-mail
-     * convention and a rolled-back action never leaves a sent email
-     * behind.
+     * mailable the producer queues with `Mail::queue()` — after the
+     * transaction commits (the app-wide convention), or inside the
+     * claim's transaction on the `database` queue (#162) — so a
+     * rolled-back action never leaves a sent email behind.
      *
      * @return list<string>
      */

@@ -17,6 +17,18 @@
             "body": "Les annonces concernant vos enveloppes, vos grand livres et vos budgets apparaîtront ici.",
             "actionLabel": "Ouvrir les paramètres de notifications",
             "plainTitle": "Votre compte est prêt"
+        },
+        "schedules": {
+            "upcoming": {
+                "title": "Transaction planifiée à venir",
+                "body": "La transaction planifiée pour {envelope} est prévue le {date}.",
+                "action": "Voir l'enveloppe"
+            },
+            "passed": {
+                "title": "Transaction planifiée passée",
+                "body": "La transaction planifiée pour {envelope} était prévue le {date}. Enregistrez-la dans votre grand livre quand vous êtes prêt.",
+                "action": "Ouvrir le grand livre"
+            }
         }
     }
 }

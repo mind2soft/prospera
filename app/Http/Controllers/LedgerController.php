@@ -11,6 +11,7 @@ use App\Http\Requests\Ledger\StoreLedgerRequest;
 use App\Http\Requests\Ledger\StoreTransactionRequest;
 use App\Http\Requests\Ledger\TransactionNoteSuggestionsRequest;
 use App\Jobs\CheckEnvelopeLimit;
+use App\Jobs\CheckScheduleSatisfaction;
 use App\Jobs\ReconcileLedgerSchedules;
 use App\Mail\ContributorTransaction;
 use App\Models\Budget;
@@ -530,6 +531,16 @@ class LedgerController extends Controller
         // group) call it; revenue envelopes and every other precondition
         // are the checker's business, not the caller's.
         dispatch(new CheckEnvelopeLimit($transaction->id));
+
+        // Schedule notifications (issue #162): a manual recording within
+        // max($1, 1% of the scheduled amount) of a schedule's amount
+        // satisfies that schedule's closest occurrence — resetting the
+        // upcoming/passed announcements. Queued like the check above
+        // (after commit; the job re-loads and re-resolves everything), so
+        // a rolled-back insert never resets anything. The daily
+        // `schedules:notify` run never reads transactions: this job is the
+        // only writer of the satisfaction state.
+        dispatch(new CheckScheduleSatisfaction($transaction->id));
 
         return response()->json([
             'transaction' => $this->serializeTransaction(

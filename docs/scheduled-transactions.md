@@ -6,8 +6,10 @@
 incrementally. **The recurrence resolver, encrypted storage, owner-only
 definition API, transaction provenance and materialization into open ledgers
 (with the daily `schedules:sync` catch-up), the owner-only schedules drawer
-on the Envelopes page and the daily payment reminders (`schedules:remind`)
-are implemented.**
+on the Envelopes page, the daily payment reminders (`schedules:remind`) and
+the daily schedule notifications (`schedules:notify`, issue
+[#162](https://github.com/mind2soft/prospera/issues/162)) are
+implemented.**
 
 ## Calendar rules (implemented)
 
@@ -404,7 +406,11 @@ reminds every occurrence `D` with `D − lead ≤ today ≤ D`, where the lead i
 `month`). `n = 0` reminds on the day itself. Occurrences come from the
 canonical resolver over the window `[today, today + lead]` (the application
 calendar day, UTC, like `ledgers:notify-expired`). Schedules with a null
-`reminder_days` and soft-deleted schedules get none.
+`reminder_days` and soft-deleted schedules get none. The window math lives
+in `App\Services\Schedules\ScheduleReminderWindow::upcoming` — extracted
+with [#162](https://github.com/mind2soft/prospera/issues/162) and shared
+with the daily [schedule notifications](#schedule-notifications-implemented),
+so both runs act on exactly the same occurrences.
 
 - **Calendar-month leads.** The `month` unit uses calendar-month arithmetic,
   never a fixed number of days: an occurrence `D` is reminded from
@@ -480,14 +486,108 @@ that the recipient is still eligible (above) and verified, and the
   text view prints with `{!! !!}` (no `&amp;`) and ends with the "Manage your
   notifications" link to Settings → Notifications.
 
+## Schedule notifications (implemented)
+
+[Issue #162](https://github.com/mind2soft/prospera/issues/162) turns the
+same occurrences into **notification-center** rows
+([notifications](notifications.md)): the envelope **owner** alone learns —
+in their bell, plus the generic heads-up email gated on the
+**announcements** toggle — when an occurrence is upcoming and when it
+passed unrecorded. A manual recording matching the schedule's amount
+**resets** the announcements for that occurrence.
+
+### The daily run
+
+`php artisan schedules:notify`
+(`App\Console\Commands\NotifyScheduleOccurrences`) runs daily
+(`->daily()->withoutOverlapping()->onOneServer()`) over **every active
+schedule**:
+
+- **Upcoming** — occurrences whose reminder window has opened: exactly the
+  `schedules:remind` lead math, shared through
+  `ScheduleReminderWindow::upcoming`. Schedules with a null
+  `reminder_days` have no window and are never upcoming.
+- **Passed** — occurrences in `[today − 31 days, yesterday]`
+  (`ScheduleReminderWindow::PASSED_LOOKBACK_DAYS`): every schedule, with
+  or without a reminder. The window is longer than one day to catch
+  occurrences missed during scheduler downtime; an occurrence due **today**
+  is still upcoming, never passed.
+
+The run iterates schedules in chunks (`chunkById(200)`, envelope
+eager-loaded), reports and continues past a failing schedule, and exits
+non-zero when any schedule failed. It never reads transactions — the
+satisfaction job below is the only writer of that state.
+
+### State: `schedule_occurrence_notifications`
+
+One row per (schedule, occurrence date) — the unique index **is** the row
+identity — with three nullable flags: `upcoming_notified_at` and
+`passed_notified_at` (the per-kind claims) and `satisfied_at`. Each claim
+is atomic: `insertOrIgnore` wins the row, or an
+`UPDATE … WHERE <column> IS NULL AND satisfied_at IS NULL` adopts an
+existing row. The center row and the queued heads-up email commit **inside
+the claim's transaction** (the `database` queue commits the job row with
+the claim), so re-runs, overlapping runs and catch-ups never
+double-announce, and a rolled-back run leaves neither behind. The claim is
+keyed on the date: an edit moving an occurrence re-arms only the new date.
+Rows cascade with their schedule (hard deletion only — soft-deleted
+schedules keep them) and are pruned once older than 45 days — slack beyond
+the 31-day lookback, so the prune and the announce order within a run
+never matters.
+
+The center row is written for the owner **always**; only the heads-up
+email is gated (verified + `announcements` toggle, checked at dispatch and
+re-checked at send time — the standard contract). The payload carries the
+envelope name and the occurrence date in `isoFormat('LL')` under the
+owner's preferred locale (fallback `en`) and nothing else — the `data`
+column is plaintext JSON, so no amount ever rides along (see
+[encryption](encryption.md)). Actions are app-internal: upcoming →
+`/envelopes`, passed → `/ledger`. Copy lives under
+`notifications.schedules.{upcoming,passed}.{title,body,action}`
+(`resources/js/locales/{en,fr}/notifications.json`).
+
+### Reset: manual recordings satisfy occurrences
+
+Recording a manual transaction dispatches
+[`App\Jobs\CheckScheduleSatisfaction`](../app/Jobs/CheckScheduleSatisfaction.php)
+**after commit** (ID-only payload; the row is re-loaded and every value
+re-resolved at run time, so a transaction deleted before the job ran
+simply skips). The job pairs the recording with the schedule's **closest
+occurrence** within `[event date − 31 days, event date + 31 days]` — a tie
+keeps the earlier date, and one transaction satisfies **at most one**
+occurrence — when the recorded magnitude is within
+
+```
+max($1, 1% of the scheduled amount)   (inclusive boundary)
+```
+
+of the schedule's amount for the recording's ledger profile
+(`ProfileScheduleAmounts::read`; a published budget may override the
+template default). Comparison happens in PHP in exact minor units — SQL
+never computes on encrypted amounts. "Recorded" means **manual**
+transactions: system rows (`user_id` null — the reconciler's, not a
+human's) never satisfy. Satisfaction stamps `satisfied_at`, which
+suppresses **both** kinds for that (schedule, occurrence): the daily
+run's claim update and the announcement both check the flag.
+
+### Transitional behavior (until #161)
+
+On `main`, schedules still **auto-record** their ledger rows
+([Materialization](#materialization-implemented), `user_id = null`), and
+the reset above counts manual recordings only — so passed announcements
+also fire for occurrences the reconciler already recorded. Issue
+[#161](https://github.com/mind2soft/prospera/issues/161) (schedules
+notify-only) removes the auto-recording; until it lands, the passed
+announcements are this transitional behavior.
+
 The recurrence unit suite runs without a database or Laravel boot:
 
 ```bash
 vendor/bin/phpunit tests/Unit/Schedules
 vendor/bin/phpunit tests/Feature/EnvelopeScheduleStorageTest.php tests/Unit/Security
 vendor/bin/phpunit tests/Feature/EnvelopeScheduleApiTest.php
-php artisan test tests/Feature/PaymentReminderTest.php
+php artisan test tests/Feature/PaymentReminderTest.php tests/Feature/ScheduleNotificationTest.php
 php artisan test --filter='ScheduleMaterializationTest|ScheduleLimitNotificationTest|PostgresScheduleDeletionTest|EnvelopeLimitCheckerTest'
 npx vitest run resources/js/lib/schedule.test.ts
-TZ=UTC npm run e2e -- e2e/schedule-api.spec.ts e2e/schedules.spec.ts e2e/ledger.spec.ts e2e/notifications.spec.ts
+TZ=UTC npm run e2e -- e2e/schedule-api.spec.ts e2e/schedules.spec.ts e2e/ledger.spec.ts e2e/notifications.spec.ts e2e/schedule-notifications.spec.ts
 ```

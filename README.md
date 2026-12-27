@@ -213,6 +213,10 @@ are reconciled daily in every open ledger as an idempotent catch-up for lost
 jobs or downtime (`php artisan schedules:sync`), and payment reminders are
 queued daily, once per schedule occurrence and recipient, skipping
 occurrences already past (`php artisan schedules:remind` — see
+[docs/scheduled-transactions.md](docs/scheduled-transactions.md)), and
+upcoming and passed schedule occurrences are announced in the
+notification center — once per occurrence, reset by a matching manual
+recording (`php artisan schedules:notify` — see
 [docs/scheduled-transactions.md](docs/scheduled-transactions.md)), and the
 financial retention prune deletes ledgers 7 years after their end date,
 published budgets 7 years past their effective month and budget drafts

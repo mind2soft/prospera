@@ -6,10 +6,13 @@ the notifications themselves are shipped by their own issues.
 
 > **Status:** every toggle has an email behind it — **payment reminders**,
 > **ledger expired**, **contributor transactions**, **envelope limit
-> exceeded** and **profile invitations** are all sent today. The
-> **notification center** ([#163](https://github.com/mind2soft/prospera/issues/163))
-> ships with the **announcements** toggle: the mechanism (center rows +
-> heads-up email) is implemented; the first producer is #162.
+> exceeded**, **profile invitations** and — through the center's heads-up
+> email — **announcements** are all sent today. The **notification center**
+> ([#163](https://github.com/mind2soft/prospera/issues/163)) ships with
+> the **announcements** toggle: the mechanism (center rows + heads-up
+> email) and its first producer, schedule notifications
+> ([#162](https://github.com/mind2soft/prospera/issues/162)), are
+> implemented.
 
 ## Catalog & semantics
 
@@ -24,7 +27,7 @@ regardless of the individual switches.**
 | **Contributor transactions** | on | Implemented ([#51](https://github.com/mind2soft/prospera/issues/51)) | Another user records a transaction in a ledger you are the owner of — one email per transaction (the recipient list stays narrow to ledger owners to avoid noisy group mails; broader audiences can be added later). |
 | **Envelope limit exceeded** | on | Implemented ([#52](https://github.com/mind2soft/prospera/issues/52)) | Recorded spending for an envelope within a month **exceeds its allocation on that month's published budget** — checked when the exceeding transaction is recorded; recipients are the envelope owner + envelope contributors. Amounts are masked for recipients holding less than `viewer` permission on the envelope. |
 | **Profile invitations** | on | Implemented | Someone shares a financial profile with you — the invite email with the accept link to the invite confirmation (issue #39). The toggle only gates emails **received**; invitations you send are always delivered to their recipients. |
-| **Announcements** | on | Implemented ([#163](https://github.com/mind2soft/prospera/issues/163)) | A row lands in the [notification center](#notification-center) — the toggle gates only the generic **heads-up email** (`App\Mail\Announcement`); the center row is always written. The email carries no details and no links. First producer: #162. |
+| **Announcements** | on | Implemented ([#163](https://github.com/mind2soft/prospera/issues/163)) | A row lands in the [notification center](#notification-center) — the toggle gates only the generic **heads-up email** (`App\Mail\Announcement`); the center row is always written. The email carries no details and no links. First producer: schedule notifications ([#162](https://github.com/mind2soft/prospera/issues/162)) — upcoming and passed occurrences of a [scheduled transaction](scheduled-transactions.md#schedule-notifications-implemented), owner-only. |
 
 Timing notes: notifications are queued per-event emails (no digests — a
 digest mode can be added later as a new option without a schema break).
@@ -200,6 +203,22 @@ and the **crossing** is notified.
   the body (the ledger page's month navigation is client-side state with
   no URL today).
 
+**Announcements** ([#163](https://github.com/mind2soft/prospera/issues/163),
+first producer [#162](https://github.com/mind2soft/prospera/issues/162)):
+the daily `php artisan schedules:notify` run writes an **owner-only**
+center row for every upcoming occurrence of a schedule whose reminder
+window has opened and every occurrence that passed within the 31-day
+lookback, and queues the generic heads-up email for the envelope **owner**
+(verified + `announcements` toggle checked at dispatch, re-checked at send
+time). A manual transaction recorded within `max($1, 1% of the scheduled
+amount)` of the scheduled amount **satisfies** the occurrence, suppressing
+both kinds — the reset is the only way an announcement stops. The center
+rows carry the envelope name and the localized occurrence date only (no
+amounts ever ride the plaintext `data` column) and their actions point at
+app-internal pages; the heads-up email carries no details and no links.
+The full rules live in
+[scheduled-transactions.md](scheduled-transactions.md#schedule-notifications-implemented).
+
 **Invite emails and unregistered recipients**: the profile-invitation email
 may target an email address that has no Prospera account yet. Such
 recipients have no settings to honor and always receive the invite (they
@@ -357,8 +376,10 @@ convention); master off keeps the individual rows interactive but
 semantically ignored — grayed, with an "all notifications are off" hint.
 Every toggle controls an implemented mechanism; a toggle must never be
 offered as a control that does nothing — the **announcements** toggle
-ships with its mechanism (the center rows and the gated heads-up email)
-in #163, and its first producer (#162) ships with its catalog entries.
+shipped with its mechanism (the center rows and the gated heads-up email)
+in #163, and its first producer — schedule notifications (#162) — shipped
+with its catalog entries (`notifications.schedules.*` in
+`resources/js/locales/{en,fr}/notifications.json`).
 
 **Top bar**: the notification bell (`NotificationCenter.vue`, mounted in
 `AppSidebarHeader`) with the unread badge (filled bell + destructive
