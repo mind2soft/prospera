@@ -25,9 +25,13 @@ use Illuminate\Queue\SerializesModels;
  * the gate helper contract). Not `ShouldBeEncrypted`: the payload holds
  * no links and no user content — the one id is not sensitive — while
  * every other mailable in the app encrypts because its payload carries
- * them. The producer queues it with `Mail::queue()` **after** the
- * announcement row's transaction commits — gated on the recipient's
- * `announcements` toggle at dispatch, and re-checked here at send time.
+ * them. The producer queues it with `Mail::queue()`: after the
+ * announcement row's transaction commits (the app-wide convention), or —
+ * as the schedule-notifications producer (#162) does — inside the
+ * claim's transaction, which keeps "a rolled-back run never mails" only
+ * because the shipped `database` queue commits the job row with the
+ * claim. Gated on the recipient's `announcements` toggle at dispatch,
+ * and re-checked here at send time.
  */
 class Announcement extends Mailable implements ShouldQueue
 {

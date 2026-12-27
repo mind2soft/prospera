@@ -17,6 +17,18 @@
             "body": "Announcements about your envelopes, ledgers and budgets will appear here.",
             "actionLabel": "Open notification settings",
             "plainTitle": "Your account is all set up"
+        },
+        "schedules": {
+            "upcoming": {
+                "title": "Upcoming scheduled transaction",
+                "body": "The scheduled transaction for {envelope} is due on {date}.",
+                "action": "View envelope"
+            },
+            "passed": {
+                "title": "Passed scheduled transaction",
+                "body": "The scheduled transaction for {envelope} was due on {date}. Record it in your ledger when you're ready.",
+                "action": "Open ledger"
+            }
         }
     }
 }

@@ -7,8 +7,8 @@ namespace App\Console\Commands;
 use App\Mail\PaymentReminder;
 use App\Models\EnvelopeSchedule;
 use App\Models\User;
-use App\Services\Schedules\ScheduleOccurrenceResolver;
 use App\Services\Schedules\ScheduleReminderRecipients;
+use App\Services\Schedules\ScheduleReminderWindow;
 use App\Services\Schedules\ScheduleRule;
 use App\Settings\NotificationSettings;
 use Carbon\CarbonImmutable;
@@ -39,7 +39,7 @@ class SendScheduleReminders extends Command
 
     protected $description = 'Queue payment reminders for upcoming scheduled transactions, once per occurrence and recipient';
 
-    public function handle(ScheduleOccurrenceResolver $resolver, ScheduleReminderRecipients $recipients): int
+    public function handle(ScheduleReminderRecipients $recipients, ScheduleReminderWindow $window): int
     {
         $today = ScheduleRule::parseDate(now()->toDateString());
         $queued = 0;
@@ -50,11 +50,11 @@ class SendScheduleReminders extends Command
         EnvelopeSchedule::query()
             ->whereNotNull('reminder_days')
             ->with('envelope:id,user_id')
-            ->chunkById(200, function (Collection $schedules) use ($resolver, $recipients, $today, &$queued, &$failed): void {
+            ->chunkById(200, function (Collection $schedules) use ($recipients, $window, $today, &$queued, &$failed): void {
                 /** @var Collection<int, EnvelopeSchedule> $schedules */
                 foreach ($schedules as $schedule) {
                     try {
-                        $queued += $this->remind($schedule, $today, $resolver, $recipients);
+                        $queued += $this->remind($schedule, $today, $recipients, $window);
                     } catch (Throwable $exception) {
                         report($exception);
                         $this->error("Schedule {$schedule->id}: reminders could not be queued (reported; retried on the next run).");
@@ -74,11 +74,11 @@ class SendScheduleReminders extends Command
     private function remind(
         EnvelopeSchedule $schedule,
         CarbonImmutable $today,
-        ScheduleOccurrenceResolver $resolver,
         ScheduleReminderRecipients $recipients,
+        ScheduleReminderWindow $window,
     ): int {
         $envelope = $schedule->envelope;
-        $dates = $this->occurrences($schedule, $today, $resolver);
+        $dates = $window->upcoming($schedule, $today);
 
         if ($envelope === null || $dates === []) {
             return 0;
@@ -116,45 +116,5 @@ class SendScheduleReminders extends Command
         }
 
         return $queued;
-    }
-
-    /**
-     * Upcoming occurrences whose reminder window has opened.
-     *
-     * A `day` lead opens `reminder_days` days before the occurrence (the
-     * issue-#15 rule, unchanged). A `month` lead opens on the occurrence's
-     * calendar day `reminder_days` months earlier, clamped to that month's
-     * last day (`subMonthsNoOverflow`: March 31 reminds from February 28).
-     * The resolver already drops occurrences before today; the explicit
-     * start-date filter keeps the month arithmetic exact instead of
-     * shifting the window's far edge.
-     *
-     * @return list<string> ISO dates, today included
-     */
-    private function occurrences(
-        EnvelopeSchedule $schedule,
-        CarbonImmutable $today,
-        ScheduleOccurrenceResolver $resolver,
-    ): array {
-        $days = (int) $schedule->reminder_days;
-        $never = ScheduleRule::parseDate('9999-12-31');
-
-        if ($schedule->reminder_unit === EnvelopeSchedule::REMINDER_UNIT_MONTH) {
-            // Over-resolve past the window's far edge, then keep exactly the
-            // occurrences whose clamped reminder start date has arrived.
-            $horizon = $today->addMonthsNoOverflow($days)->addDays(31)->min($never);
-            $dates = $resolver->resolve($schedule->rule(), $today->toDateString(), $horizon->toDateString());
-
-            return array_values(array_filter(
-                $dates,
-                fn (string $date): bool => ScheduleRule::parseDate($date)->subMonthsNoOverflow($days) <= $today,
-            ));
-        }
-
-        return $resolver->resolve(
-            $schedule->rule(),
-            $today->toDateString(),
-            $today->addDays($days)->min($never)->toDateString(),
-        );
     }
 }

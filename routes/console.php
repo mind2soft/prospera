@@ -35,6 +35,15 @@ Schedule::command('schedules:sync')->daily()->withoutOverlapping()->onOneServer(
 // skipped, never reminded late.
 Schedule::command('schedules:remind')->daily()->withoutOverlapping()->onOneServer();
 
+// Schedule notifications (issue #162, docs/scheduled-transactions.md):
+// upcoming and passed occurrences announced in the notification center,
+// owner-only, claimed once per (schedule, occurrence, kind) in
+// schedule_occurrence_notifications — re-runs and catch-ups never
+// double-announce. A manual transaction within the tolerance of the
+// scheduled amount satisfies the occurrence (CheckScheduleSatisfaction,
+// dispatched on recording), suppressing its announcements.
+Schedule::command('schedules:notify')->daily()->withoutOverlapping()->onOneServer();
+
 // Undoable transaction deletion (issue #48, docs/undoable-deletion.md):
 // deleted transactions stay restorable for Transaction::UNDO_WINDOW_SECONDS
 // (3 minutes), then this sweep removes them for good. The overlap lock expires

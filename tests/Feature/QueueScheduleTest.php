@@ -71,6 +71,16 @@ class QueueScheduleTest extends TestCase
         $this->assertTrue($run->onOneServer);
     }
 
+    public function test_schedule_notifications_run_daily_without_overlapping(): void
+    {
+        $run = $this->scheduled('schedules:notify');
+
+        $this->assertNotNull($run, 'schedules:notify is not scheduled');
+        $this->assertSame('0 0 * * *', $run->expression);
+        $this->assertTrue($run->withoutOverlapping);
+        $this->assertTrue($run->onOneServer);
+    }
+
     public function test_the_retention_prune_runs_daily_without_overlapping(): void
     {
         $run = $this->scheduled('retention:prune');

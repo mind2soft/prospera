@@ -504,12 +504,16 @@ final class EnvelopeScheduleStorageTest extends TestCase
     public function test_new_migration_is_reversible_without_touching_existing_profile_data(): void
     {
         $key = FinancialProfileKey::query()->sole()->wrapped_key;
-        // Reverse order, like migrate:rollback: scoped amounts, reminders,
-        // and provenance have FKs to envelope_schedules.
+        // Reverse order, like migrate:rollback: occurrence notifications,
+        // scoped amounts, reminders, and provenance have FKs to
+        // envelope_schedules.
+        $occurrenceNotifications = require database_path('migrations/2026_12_23_000001_create_schedule_occurrence_notifications_table.php');
         $profileAmounts = require database_path('migrations/2026_11_28_000002_add_profile_schedule_amounts.php');
         $reminders = require database_path('migrations/2026_11_17_000004_create_schedule_reminders_table.php');
         $provenance = require database_path('migrations/2026_11_17_000003_add_schedule_provenance_to_transactions.php');
         $migration = require database_path('migrations/2026_11_17_000001_create_envelope_schedules_table.php');
+        $occurrenceNotifications->down();
+        $this->assertFalse(Schema::hasTable('schedule_occurrence_notifications'));
         $profileAmounts->down();
         $this->assertFalse(Schema::hasTable('profile_schedule_amounts'));
         $reminders->down();
@@ -524,6 +528,11 @@ final class EnvelopeScheduleStorageTest extends TestCase
         $provenance->up();
         $reminders->up();
         $profileAmounts->up();
+        $occurrenceNotifications->up();
+        $this->assertTrue(Schema::hasColumn('transactions', 'schedule_id'));
+        $this->assertTrue(Schema::hasTable('schedule_reminders'));
+        $this->assertTrue(Schema::hasTable('profile_schedule_amounts'));
+        $this->assertTrue(Schema::hasTable('schedule_occurrence_notifications'));
         $this->assertTrue(Schema::hasColumn('transactions', 'schedule_id'));
         $this->assertTrue(Schema::hasTable('schedule_reminders'));
         $this->assertTrue(Schema::hasTable('profile_schedule_amounts'));
