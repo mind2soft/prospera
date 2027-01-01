@@ -60,6 +60,12 @@ Schedule::command('amounts:verify')->daily()->withoutOverlapping()->onOneServer(
 // there is no last-run watermark, so re-runs and catch-ups converge.
 Schedule::command('retention:prune')->daily()->withoutOverlapping()->onOneServer();
 
+// API activity retention (issue #148): /api audit rows are personal data —
+// 12 months by default, then purged, exactly as the privacy policy
+// promises. Date-based and idempotent like retention:prune; attributed
+// rows already leave with their user on account deletion.
+Schedule::command('api-audit:purge')->daily()->withoutOverlapping()->onOneServer();
+
 // Queued emails (docs/notifications.md). The production host is shared
 // hosting with no long-lived worker: the scheduler drains the queue every
 // minute instead. Each run stops once the queue is empty or after 50s (the

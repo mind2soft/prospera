@@ -2,6 +2,7 @@
 
 use App\Exceptions\ApiJsonErrors;
 use App\Exceptions\LocalizedJsonErrors;
+use App\Http\Middleware\AuditApiRequests;
 use App\Http\Middleware\AuthenticateApiKey;
 use App\Http\Middleware\EnsureApiEntitlement;
 use App\Http\Middleware\HandleAppearance;
@@ -44,13 +45,14 @@ return Application::configure(basePath: dirname(__DIR__))
             AddLinkHeadersForPreloadedAssets::class,
         ]);
 
-        // The public API's stack (issue #148), outermost first: version
-        // negotiation, bearer-key authentication, the api.access tier gate,
-        // then the per-key and per-user rate limits. These run ahead of the
-        // api group's SubstituteBindings: a refusal must never depend on a
-        // model's existence, and bindings resolve only for requests that
-        // passed every gate.
+        // The public API's stack (issue #148), outermost first: the audit
+        // trail, version negotiation, bearer-key authentication, the
+        // api.access tier gate, then the per-key and per-user rate limits.
+        // These run ahead of the api group's SubstituteBindings: a refusal
+        // must never depend on a model's existence, and bindings resolve
+        // only for requests that passed every gate.
         $middleware->api(prepend: [
+            AuditApiRequests::class,
             NegotiateApiVersion::class,
             AuthenticateApiKey::class,
             EnsureApiEntitlement::class,

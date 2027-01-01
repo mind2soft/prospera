@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Api\ApiScope;
 use App\Exceptions\ApiJsonErrors;
+use App\Http\Middleware\AuditApiRequests;
 use App\Http\Middleware\AuthenticateApiKey;
 use App\Http\Middleware\EnsureApiEntitlement;
 use App\Http\Middleware\NegotiateApiVersion;
@@ -40,6 +41,7 @@ class ApiStackTest extends TestCase
 
         $this->assertSame(
             [
+                AuditApiRequests::class,
                 NegotiateApiVersion::class,
                 AuthenticateApiKey::class,
                 EnsureApiEntitlement::class,

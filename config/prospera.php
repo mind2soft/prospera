@@ -54,4 +54,19 @@ return [
 
     'financial_retention_years' => (int) env('FINANCIAL_RETENTION_YEARS', 7),
 
+    /*
+    |--------------------------------------------------------------------------
+    | API Activity Retention
+    |--------------------------------------------------------------------------
+    |
+    | Months an /api audit row is kept before `api-audit:purge` (scheduled
+    | daily) deletes it — the retention window the privacy policy publishes
+    | (issue #148). Activity logs are personal data: attributed rows leave
+    | with their user on account deletion; this window is what remains for
+    | operator-only security events.
+    |
+    */
+
+    'api_audit_retention_months' => (int) env('API_AUDIT_RETENTION_MONTHS', 12),
+
 ];

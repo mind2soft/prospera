@@ -32,33 +32,51 @@ class ApiJsonErrors
             return null;
         }
 
-        if ($e instanceof ApiException) {
-            return self::envelope($e->errorCode, $e->getMessage(), $e->detail, $request);
+        $code = self::codeFor($e);
+
+        if ($code === null) {
+            return null;
         }
 
-        if ($e instanceof ValidationException) {
-            return self::envelope(
-                ErrorCode::ValidationFailed,
-                ErrorCode::ValidationFailed->message(),
-                ['errors' => $e->errors()],
-                $request,
-            );
-        }
+        /** @var array<string, mixed> $detail */
+        $detail = match (true) {
+            $e instanceof ApiException => $e->detail,
+            $e instanceof ValidationException => ['errors' => $e->errors()],
+            default => [],
+        };
 
-        if ($e instanceof NotFoundHttpException) {
-            return self::envelope(ErrorCode::ResourceNotFound, ErrorCode::ResourceNotFound->message(), [], $request);
-        }
+        $response = self::envelope(
+            $code,
+            $e instanceof ApiException ? $e->getMessage() : $code->message(),
+            $detail,
+            $request,
+        );
 
         // ThrottleRequestsException extends TooManyRequestsHttpException; the
         // rate limiter's own headers (Retry-After) ride along.
         if ($e instanceof ThrottleRequestsException) {
-            $response = self::envelope(ErrorCode::RateLimited, ErrorCode::RateLimited->message(), [], $request);
             $response->headers->add($e->getHeaders());
-
-            return $response;
         }
 
-        return null;
+        return $response;
+    }
+
+    /**
+     * The documented error code of an exception, or null when the stack
+     * itself failed and no code applies. Shared with the audit trail
+     * (AuditApiRequests), so a refusal is recorded under the same
+     * vocabulary the client was answered with.
+     */
+    public static function codeFor(Throwable $e): ?ErrorCode
+    {
+        return match (true) {
+            $e instanceof ApiException => $e->errorCode,
+            $e instanceof ValidationException => ErrorCode::ValidationFailed,
+            $e instanceof NotFoundHttpException => ErrorCode::ResourceNotFound,
+            // ThrottleRequestsException extends TooManyRequestsHttpException.
+            $e instanceof ThrottleRequestsException => ErrorCode::RateLimited,
+            default => null,
+        };
     }
 
     /**
