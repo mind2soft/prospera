@@ -121,4 +121,47 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
             ->withPivot('is_owner', 'is_default')
             ->withTimestamps();
     }
+
+    /**
+     * The operator-granted entitlements this user holds (issue #148). Rows
+     * are written only by the entitlements artisan commands; revocations are
+     * recorded, never deleted.
+     *
+     * @return HasMany<UserEntitlement, $this>
+     */
+    public function entitlements(): HasMany
+    {
+        return $this->hasMany(UserEntitlement::class);
+    }
+
+    /**
+     * Whether this user currently holds the given entitlement (issue #148).
+     *
+     * The gate keys off the config/tiers.php catalog — no parallel list: an
+     * entitlement identifier names the feature that carries it in
+     * `entitlement`, and the user qualifies when they hold an active grant
+     * (not revoked, not expired) of any plan the feature ships on. Fail
+     * closed: an unknown entitlement identifier is denied, never allowed.
+     */
+    public function hasEntitlement(string $key): bool
+    {
+        $feature = null;
+
+        foreach (config('tiers.features', []) as $candidate) {
+            if (($candidate['entitlement'] ?? null) === $key) {
+                $feature = $candidate;
+
+                break;
+            }
+        }
+
+        if ($feature === null) {
+            return false;
+        }
+
+        return $this->entitlements()
+            ->active()
+            ->whereIn('plan', $feature['tiers'])
+            ->exists();
+    }
 }
