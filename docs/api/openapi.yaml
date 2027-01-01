@@ -1,0 +1,2496 @@
+# =============================================================================
+# Prospera — OpenAPI 3.1 specification for the v1 scoped public API
+# =============================================================================
+# Issue #148. This file is the SINGLE SOURCE OF TRUTH for the public API's
+# routes, request/response validation, documentation, and the CI contract
+# tests that will be generated from it. The session (cookie/CSRF) JSON API
+# under /data is a separate surface; this spec covers the keyed public API
+# only, and every payload below mirrors the serializers the session API
+# already produces (see app/Http/Controllers/*).
+#
+# Conventions used throughout:
+#   * 2-space YAML indentation, comments explaining every non-obvious choice.
+#   * `x-scope` on every operation: the single scope the operation requires.
+#     Single-scope rule: exactly one scope per operation; a parent scope is
+#     never implied or checked in addition (frozen decision, issue #148).
+#   * `x-audit-class` on every operation: `user-attributable` for everything
+#     shipped in v1; the `operator-only` class is reserved (see info below).
+#   * Amounts are JSON numbers in currency units over TLS (plaintext in
+#     transit, encrypted at rest — docs/encryption.md). Schedule amounts are
+#     integer minor units; budget amounts are integer whole units. The sign
+#     convention differs per resource and is documented on each schema.
+# =============================================================================
+
+openapi: 3.1.0
+
+info:
+  title: Prospera Public API
+  version: 1.0.0
+  license:
+    name: GNU Affero General Public License v3.0 only
+    identifier: AGPL-3.0-only
+    # The AGPL's network clause (section 13) applies to anyone who modifies
+    # Prospera and lets external users interact with it over a network: the
+    # corresponding source of the modified service — including the parts the
+    # API exposes — must be offered to those users under the same license.
+    # Clients that merely *consume* this API over the network are not
+    # affected by section 13 by virtue of calling it. This note is a plain
+    #-language orientation, NOT legal advice.
+  description: |-
+    The Prospera public API: a scoped, key-authenticated HTTP surface over the
+    same encrypted financial data the web application serves to its session
+    API. This specification is the source of truth for routes, validation,
+    documentation and contract tests (issue #148).
+
+    ## Versioning
+
+    The API is versioned by an **optional** `version` parameter on the
+    `Content-Type` header, not by the URL path. A client may pin a version:
+
+        Content-Type: application/json; version=1
+
+    `version=1` is the only supported value in v1. When the parameter is
+    absent, the latest version is always served — that is the default. A
+    bodyless request that pins (`GET`, `DELETE`) MAY send the header with the
+    version parameter alone; pinning is a permission, never a requirement.
+
+    An unknown or malformed version parameter is rejected with `400` and the
+    stable error code `version_unsupported`. The adjacent case, which the
+    issue leaves open: an absent `Content-Type` is treated as the default
+    (the latest version is served); a `Content-Type` that is not
+    `application/json` is rejected with `415` and the documented extension
+    code `unsupported_media_type` (the media type is checked before the
+    version parameter). Responses echo the negotiated version in their own
+    `Content-Type: application/json; version=1`. There is deliberately no
+    version segment in any path or in the server URL, so a future v2 can
+    reuse every path.
+
+    ## Authentication
+
+    Every request must authenticate with a bearer API key:
+
+        Authorization: Bearer psp_…
+
+    * Keys carry at least 128 bits of entropy and are shown exactly once, at
+      creation. This specification never carries key material: request and
+      response examples use the `psp_…` placeholder only.
+    * The API is served over HTTPS only. Keys are bearer credentials: they
+      must never be placed in query strings, cookies, referers, or log files,
+      and any key exposed there must be considered compromised and revoked.
+    * A key records its owner's last use in `last_used_at`, throttled to at
+      most one write per 5 minutes per key, so hot paths are not slowed by
+      key bookkeeping.
+    * An expired key (`expires_at` in the past) is refused with `401` and code
+      `key_expired`; a revoked key with `401` and code `key_revoked`. A
+      missing, malformed, or unknown key is refused with `401` and code
+      `authentication_required`.
+    * v1 ships no key-management endpoints (see exclusions below); keys are
+      created and revoked in the web application. The `ApiKey` schema
+      documents the stored shape (without key material) so clients and
+      contract tests agree on it.
+
+    ## Tiers and scopes
+
+    Public API access is a paid entitlement (`api.access`, see
+    config/tiers.php). A request from an account whose tier does not ship the
+    entitlement is refused with `402` (or `403`, deployment-dependent) and
+    code `tier_required`.
+
+    The scope vocabulary is exactly the eight scopes below (issue #148 §2);
+    no others exist. Each key is granted a set of scopes. Every operation in
+    v1 requires **exactly one** scope (the single-scope rule); a parent scope
+    is never checked in addition, and no operation is reachable with a
+    superset of scopes it does not name:
+
+    | Scope                | Grants                                              |
+    | -------------------- | --------------------------------------------------- |
+    | `transactions:read`  | list and detail of transactions                     |
+    | `transactions:write` | create, note-update, batch-update, delete, restore  |
+    | `envelopes:read`     | list and detail of envelopes and their schedules    |
+    | `envelopes:write`    | create and update of an envelope's schedules        |
+    | `ledgers:read`       | list and detail of ledgers                          |
+    | `ledgers:write`      | reserved; no v1 operation requires it               |
+    | `budgets:read`       | list and detail of budgets                          |
+    | `budgets:write`      | add/update/remove budget-envelope assignments       |
+
+    Schedules have no scopes of their own: schedule reads fall under
+    `envelopes:read` and schedule writes under `envelopes:write` (the only
+    envelope write operations in v1). `ledgers:write` is reserved — ledger
+    management is a v1 exclusion and stays session-only — so a key's granted
+    set matches the issue's vocabulary and the management UI.
+
+    ## Authorization order (fixed)
+
+    Every request passes these checks in this exact order; the first refusal
+    wins and is the only error the client sees:
+
+    1. **Authentication** — missing/invalid key: `401 authentication_required`;
+       expired: `401 key_expired`; revoked: `401 key_revoked`.
+    2. **Tier** — the owner's tier must ship `api.access`: `402 tier_required`
+       (or `403 tier_required`).
+    3. **Object operations** (a path binds a single resource): object
+       visibility first — if the key's owner cannot see the resource at all,
+       `404 resource_not_found` (never `403`, which would confirm the
+       resource exists) — then scope/permission: if the key lacks the
+       operation's scope, or the owner lacks the resource permission the
+       operation needs (for example a `viewer` attempting a write), `403
+       scope_missing`. The human-readable message distinguishes the two.
+    4. **Collection operations** (a path lists many resources): scope first —
+       a key without the collection's scope gets `403 scope_missing` even
+       when it would see zero rows, so listing is never a probe for data.
+
+    Inside a scope, ordinary resource permissions still apply per operation
+    (recording a transaction needs contributor+ on the ledger *and* on the
+    envelope; schedules are owner-only; budget assignments need contributor+
+    on the envelope). Refusals of that kind surface as `403 scope_missing`
+    (object operations) or per-row `forbidden` results (batch updates).
+
+    ## Errors
+
+    Every non-2xx response uses one JSON error envelope:
+
+        {
+          "error": {
+            "code": "resource_not_found",
+            "message": "Ledger 42 was not found.",
+            "status": 404
+          }
+        }
+
+    `code` is stable and machine-readable; `message` is human-readable and
+    may change; `status` mirrors the HTTP status. `detail` (optional) carries
+    machine-readable context whose shape varies by code — e.g. the failed
+    precondition name for `finance_version_required`, a per-field errors map
+    for `validation_failed`, or the current assignment for
+    `revision_conflict`.
+
+    All documented codes and their statuses:
+
+    | Status | Code                      | Meaning                                          |
+    | ------ | ------------------------- | ------------------------------------------------ |
+    | 400    | `version_unsupported`     | unknown or malformed `version` parameter         |
+    | 401    | `authentication_required` | missing, malformed, or unknown key               |
+    | 401    | `key_expired`             | key past its `expires_at`                        |
+    | 401    | `key_revoked`             | key revoked                                      |
+    | 402    | `tier_required`           | tier lacks the `api.access` entitlement          |
+    | 403    | `tier_required`           | tier refusal enforced as 403 (deployment dep.)   |
+    | 403    | `scope_missing`           | key lacks the scope, or owner lacks permission   |
+    | 404    | `resource_not_found`      | resource not visible to the key's owner          |
+    | 409    | `revision_conflict`       | stale `expected_revision` on an assignment       |
+    | 415    | `unsupported_media_type`  | `Content-Type` present but not `application/json` |
+    | 422    | `validation_failed`       | request payload or query failed validation       |
+    | 428    | `finance_version_required`| a write-safeguard precondition was not met       |
+    | 429    | `rate_limited`            | rate limit exceeded                              |
+
+    Three codes are documented extensions needed by flows the session API
+    already has: `validation_failed` (422), `revision_conflict` (409, stale
+    `expected_revision` on a budget-envelope assignment), and
+    `unsupported_media_type` (415, a present-but-non-JSON `Content-Type`).
+
+    ## Rate limits
+
+    v1 defaults: **60 requests per minute per key** and **600 requests per
+    hour per user** (aggregated across all of the user's keys). Exceeding a
+    limit returns `429` with code `rate_limited` and a `Retry-After` header
+    (seconds). Limits are enforced before any resource access.
+
+    ## Write safeguards (money)
+
+    Two precondition headers protect money writes against stale clients
+    (docs/financial-locking.md):
+
+    * `X-Prospera-Finance-Version: 1` — required on every v1 write that
+      changes stored money (transaction create, batch update, schedule
+      create/update, budget-envelope add/update). A missing or wrong value is
+      refused with `428` and code `finance_version_required`. Deletions and
+      restores carry no money change and do not require it (mirroring the
+      session API).
+    * `X-Prospera-Currency-Revision: {profile_id}:{currency_revision}` —
+      required on money writes (and on the currency-sensitive reads that
+      snapshot) whenever the affected financial profile's `currency_revision`
+      is greater than 0; ignored while it is 0. It proves the client read the
+      data under the profile's current currency and cannot write amounts
+      computed under a since-converted currency. A mismatch is refused with
+      `428` and code `finance_version_required` (the `detail.precondition`
+      field names the failed precondition). The same header is required on
+      the v1 reads that mirror the session API's currency-revision snapshot:
+      `GET /ledgers` with a `profile_id`, `GET /ledgers/{ledgerId}/transactions`,
+      and `GET /budgets/{budgetId}`.
+
+    Budget-envelope amount edits additionally carry an optimistic
+    compare-and-write guard: `expected_revision` must equal the assignment's
+    current `revision`, or the write is refused with `409 revision_conflict`
+    and the current assignment in `detail` (first writer wins, no silent
+    overwrite — docs/budget.md).
+
+    ## Amounts, masking, and privacy
+
+    * Amounts travel as JSON numbers in the profile's currency units over
+      TLS; they are encrypted at rest (docs/encryption.md). Inputs are always
+      positive magnitudes — the server derives the stored sign from the
+      envelope direction (expenses stored negative), and read payloads expose
+      the stored signed value.
+    * Schedule amounts are integer **minor units** (cents); budget amounts
+      are integer **whole units** (budgets store no fractional units).
+    * Transaction rows on envelopes the key's owner cannot view are masked
+      server-side: `amount` and `note` are `null`, `masked` is `true`, and
+      `remaining_allocated` is `null`. Envelope metadata (id, name, color,
+      direction) is still returned — metadata-only visibility (docs/envelope.md).
+    * Planned budget amounts are visible to anyone who may read the budget;
+      envelope amount privacy governs transaction data only.
+
+    ## Audit logging
+
+    Prospera audits API activity in two classes:
+
+    * **user-attributable** — everything a key's owner caused: key use,
+      reads and writes, per-row batch outcomes. Logged as metadata only: key
+      id, user id, operation, resource ids, outcome, timestamp. Amounts,
+      notes, names, and other payload content are never logged.
+    * **operator-only** — administrative acts (key issuance/revocation, tier
+      changes, retention enforcement). No v1 endpoint performs these; the
+      class is reserved so future operator endpoints log consistently.
+
+    Audit records are retained for **12 months**, then purged.
+
+    ## License
+
+    Prospera is licensed **AGPL-3.0-only**. If you modify Prospera and allow
+    users to interact with it over a network, AGPL section 13 requires you to
+    offer those users the corresponding source of your modified version.
+    Consuming this API does not by itself impose source-delivery obligations
+    on your client. This summary is not legal advice.
+
+    ## v1 exclusions
+
+    The following are deliberately **not** part of v1 (frozen scope): ledger
+    create/close/reopen/delete, budget publish/clone, shares/permissions
+    management, ownership transfer, invites, profile administration, and
+    dashboard layouts. Outside the frozen matrix as well: envelope
+    create/update/delete, schedule deletion (the session API has one; the v1
+    matrix is read/write only), note-suggestion queries, budget create/delete,
+    key management, webhooks, and pagination on collections other than
+    schedules (which mirror the session API's paginated schedule listing).
+  x-v1-exclusions:
+    - ledger create
+    - ledger close
+    - ledger reopen
+    - ledger delete
+    - budget publish
+    - budget clone
+    - shares and permissions management
+    - ownership transfer
+    - invites
+    - profile administration
+    - dashboard layouts
+
+x-scopes:
+  # The EXACT scope vocabulary from issue #148 §2 — eight scopes, no others.
+  # Every operation names exactly one of these in its x-scope extension
+  # (single-scope rule). Schedules have no scopes of their own: schedule
+  # reads fall under envelopes:read and schedule writes under envelopes:write
+  # (the only envelope write operations in v1). ledgers:write carries no v1
+  # operation — ledger management is a v1 exclusion and stays session-only —
+  # and is reserved so a granted key set matches the issue's vocabulary.
+  - id: transactions:read
+    description: List and read transactions.
+  - id: transactions:write
+    description: Create, note-update, batch-update, delete, and restore transactions.
+  - id: envelopes:read
+    description: List and read envelopes and their schedules (recurring amounts).
+  - id: envelopes:write
+    description: Create and update an envelope's schedules — the only envelope write operations in v1.
+  - id: ledgers:read
+    description: List and read ledgers.
+  - id: ledgers:write
+    description: Reserved — part of the issue's exact scope set; no v1 operation requires it because ledger management stays session-only.
+  - id: budgets:read
+    description: List and read budgets.
+  - id: budgets:write
+    description: Add, update, and remove budget-envelope assignments.
+
+servers:
+  # Deployment placeholder (issue #148): replace with the production API host
+  # before publishing. HTTPS only — API keys are bearer credentials and are
+  # never accepted over plaintext HTTP. The base path carries the unversioned
+  # /api prefix the public API is mounted under as a separate route group;
+  # every path below is relative to it. There is intentionally no version
+  # segment in the server URL or in any path; the version travels in the
+  # Content-Type parameter.
+  - url: https://api.prospera.example/api
+    description: Prospera public API (placeholder host; /api base path)
+
+security:
+  - bearerAuth: []
+
+tags:
+  - name: Ledgers
+    description: Read-only ledger access. Ledger state changes are v1 exclusions.
+  - name: Transactions
+    description: List, read, record, annotate, batch-edit, delete, and restore transactions.
+  - name: Envelopes
+    description: Read-only envelope access. Envelope management is outside the v1 matrix.
+  - name: Schedules
+    description: Owner-only schedule definitions for an envelope (reminders only — a schedule never records a transaction, docs/scheduled-transactions.md).
+  - name: Budgets
+    description: Read-only budget access plus draft budget-envelope assignments.
+
+paths:
+  # ===========================================================================
+  # Ledgers
+  # ===========================================================================
+  /ledgers:
+    get:
+      tags: [Ledgers]
+      summary: List ledgers
+      description: |-
+        Lists the ledgers visible to the key's owner, newest first
+        (`created_at` descending), across all of the owner's profiles — or
+        scoped to one profile with `profile_id` (an unknown or invisible
+        `profile_id` is `404 resource_not_found`, mirroring the session API's
+        profile-membership check).
+
+        Collection operation: the scope is checked **first** (step 4 of the
+        authorization order) — a key without `ledgers:read` gets `403
+        scope_missing` even when it would see zero ledgers.
+
+        When `profile_id` is given, the response is a currency-revision
+        snapshot: send `X-Prospera-Currency-Revision` while that profile's
+        `currency_revision` is greater than 0, or the read is refused with
+        `428 finance_version_required`.
+
+        v1 collections are unpaginated (mirroring the session API); the
+        schedule listing is the only paginated collection.
+      operationId: listLedgers
+      x-scope: ledgers:read
+      x-audit-class: user-attributable
+      x-domain-service: 'App\Http\Controllers\LedgerController::apiIndex'
+      parameters:
+        - $ref: '#/components/parameters/ProfileIdQuery'
+        - $ref: '#/components/parameters/CurrencyRevisionHeader'
+      responses:
+        '200':
+          description: The visible ledgers.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerListResponse'
+        '400':
+          $ref: '#/components/responses/UnsupportedVersion'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/TierRequired'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '428':
+          $ref: '#/components/responses/PreconditionFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /ledgers/{ledgerId}:
+    get:
+      tags: [Ledgers]
+      summary: Read one ledger
+      description: |-
+        Returns a single ledger. Object operation: visibility is checked
+        first — a ledger the key's owner cannot see is `404
+        resource_not_found` (never 403, which would confirm it exists) —
+        then scope: a visible ledger with a key lacking `ledgers:read` is
+        `403 scope_missing`.
+
+        The session API has no ledger-detail endpoint; this operation mirrors
+        the ledger row shape the session list and create responses already
+        return (judgment call, recorded in the issue #148 delivery notes).
+      operationId: getLedger
+      x-scope: ledgers:read
+      x-audit-class: user-attributable
+      x-domain-service: 'App\Http\Controllers\LedgerController::apiIndex'
+      x-domain-notes: 'No session ledger-detail endpoint exists; the API composes the detail response from the same visibility query (the profile_id branch or Ledger::visibleTo) and the private serializeLedger that apiIndex uses, with the same permission resolution.'
+      parameters:
+        - $ref: '#/components/parameters/LedgerId'
+      responses:
+        '200':
+          description: The ledger.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerResponse'
+        '400':
+          $ref: '#/components/responses/UnsupportedVersion'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/TierRequired'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  # ===========================================================================
+  # Transactions
+  # ===========================================================================
+  /ledgers/{ledgerId}/transactions:
+    get:
+      tags: [Transactions]
+      summary: List a ledger's transactions in a date range
+      description: |-
+        Returns the ledger's transactions with `event_at` inside the inclusive
+        `from_date`..`to_date` range, ordered by `event_at` then `id` (the
+        session API's ordering). The span is bounded to 366 days (inclusive);
+        `to_date` must be on or after `from_date`.
+
+        Object operation on the route-bound ledger: an invisible ledger is
+        `404 resource_not_found` before any scope refusal. Rows on envelopes
+        the owner cannot view are masked (`amount`/`note` null, `masked`
+        true).
+
+        This read is a currency-revision snapshot (mirroring the session
+        API): send `X-Prospera-Currency-Revision` while the ledger's profile
+        has `currency_revision` greater than 0, or the read is refused with
+        `428 finance_version_required`.
+      operationId: listLedgerTransactions
+      x-scope: transactions:read
+      x-audit-class: user-attributable
+      x-domain-service: 'App\Http\Controllers\LedgerController::transactions'
+      parameters:
+        - $ref: '#/components/parameters/LedgerId'
+        - $ref: '#/components/parameters/FromDate'
+        - $ref: '#/components/parameters/ToDate'
+        - $ref: '#/components/parameters/CurrencyRevisionHeader'
+      responses:
+        '200':
+          description: The transactions in the range, each with its monthly remaining-allocated figure.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionListResponse'
+        '400':
+          $ref: '#/components/responses/UnsupportedVersion'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/TierRequired'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '428':
+          $ref: '#/components/responses/PreconditionFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+    post:
+      tags: [Transactions]
+      summary: Record a transaction
+      description: |-
+        Records a manually entered transaction on the ledger. The caller's
+        owner needs contributor+ on the ledger (`record` ability) **and**
+        contributor+ on the target envelope; the ledger must be open (a
+        closed ledger is `422 validation_failed`). Authorization runs before
+        payload validation and before the ledger's state is reported, so a
+        viewer is refused, not told the ledger is closed.
+
+        The amount is a positive magnitude in currency units; the stored sign
+        is derived from the envelope direction (expenses negative —
+        docs/ledger.md). The response omits `remaining_allocated` (a
+        range-view concept).
+
+        Write safeguards: `X-Prospera-Finance-Version: 1` is required
+        (`428 finance_version_required` otherwise), and
+        `X-Prospera-Currency-Revision` is required while the ledger's profile
+        has `currency_revision` greater than 0.
+      operationId: createLedgerTransaction
+      x-scope: transactions:write
+      x-audit-class: user-attributable
+      x-domain-service: 'App\Http\Controllers\LedgerController::addTransaction'
+      x-domain-notes: 'After the insert commits, the controller dispatches the asynchronous envelope-limit check (App\Services\EnvelopeLimitChecker via the CheckEnvelopeLimit job); revenue-envelope and allocation-crossing enforcement is the checker business, off the request path.'
+      parameters:
+        - $ref: '#/components/parameters/LedgerId'
+        - $ref: '#/components/parameters/FinanceVersionHeader'
+        - $ref: '#/components/parameters/CurrencyRevisionHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransactionCreate'
+      responses:
+        '201':
+          description: The recorded transaction.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionResponse'
+        '400':
+          $ref: '#/components/responses/UnsupportedVersion'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/TierRequired'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '428':
+          $ref: '#/components/responses/PreconditionFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /ledgers/{ledgerId}/transactions/batch:
+    patch:
+      tags: [Transactions]
+      summary: Batch-update transactions in a ledger
+      description: |-
+        Sparse batch update of manual transactions (docs/ledger.md): omitted
+        fields mean "unchanged". The route is ledger-nested — the session API
+        scopes batches to one ledger and the public flat surface allows at
+        most one parent level (judgment call, recorded in the issue #148
+        delivery notes).
+
+        The key's owner must at least view the ledger; the per-transaction
+        update policy (owner: any entry; contributor: own entries) decides
+        each row's outcome. Results are returned **in request order**: each
+        entry is either `{id, status: "updated", transaction}` or
+        `{id, status: "failed", code: "not_found" | "forbidden"}`. Row-level
+        failures are not error-envelope errors — the overall response is 200.
+
+        `note` and `clear_note` are mutually exclusive: a blank `note` is
+        never a clear signal; clearing requires `clear_note: true`.
+
+        Write safeguards: `X-Prospera-Finance-Version: 1` is required, and
+        `X-Prospera-Currency-Revision` is required while the ledger's profile
+        has `currency_revision` greater than 0.
+      operationId: batchUpdateLedgerTransactions
+      x-scope: transactions:write
+      x-audit-class: user-attributable
+      x-domain-service: 'App\Http\Controllers\LedgerController::batchUpdateTransactions'
+      parameters:
+        - $ref: '#/components/parameters/LedgerId'
+        - $ref: '#/components/parameters/FinanceVersionHeader'
+        - $ref: '#/components/parameters/CurrencyRevisionHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransactionBatchUpdate'
+      responses:
+        '200':
+          description: Per-transaction outcomes, in request order.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionBatchResponse'
+        '400':
+          $ref: '#/components/responses/UnsupportedVersion'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/TierRequired'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '428':
+          $ref: '#/components/responses/PreconditionFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /transactions/{transactionId}:
+    get:
+      tags: [Transactions]
+      summary: Read one transaction
+      description: |-
+        Returns a single transaction. The session API has no transaction-detail
+        endpoint; the v1 matrix requires one (judgment call, recorded in the
+        issue #148 delivery notes). The payload matches the transaction rows
+        the session API returns, minus `remaining_allocated` (a range-view
+        concept, omitted outside range listings).
+
+        Masking applies: rows on envelopes the owner cannot view come back
+        with `amount`/`note` null and `masked` true. Object operation:
+        invisible transaction → `404 resource_not_found`; visible without
+        `transactions:read` → `403 scope_missing`.
+      operationId: getTransaction
+      x-scope: transactions:read
+      x-audit-class: user-attributable
+      x-domain-service: 'App\Http\Controllers\LedgerController::transactions'
+      x-domain-notes: 'No session transaction-detail endpoint exists; the API composes the detail response from the same visibility-scoped report (transactionReport) and the private serializeTransaction that the listing uses.'
+      parameters:
+        - $ref: '#/components/parameters/TransactionId'
+      responses:
+        '200':
+          description: The transaction.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionResponse'
+        '400':
+          $ref: '#/components/responses/UnsupportedVersion'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/TierRequired'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+    delete:
+      tags: [Transactions]
+      summary: Delete a transaction (undoable)
+      description: |-
+        Soft-deletes a transaction: it disappears everywhere at once but stays
+        restorable during the undo window (180 seconds;
+        docs/undoable-deletion.md) before the purge run removes it for good.
+        The ledger must be open.
+
+        Responds `204 No Content` with no body. No money safeguard headers are
+        required — deletion changes no stored amount (mirroring the session
+        API). Object operation: invisible transaction → `404`; visible without
+        `transactions:write` (or without delete permission) → `403
+        scope_missing`.
+      operationId: deleteTransaction
+      x-scope: transactions:write
+      x-audit-class: user-attributable
+      x-domain-service: 'App\Http\Controllers\LedgerController::destroyTransaction'
+      parameters:
+        - $ref: '#/components/parameters/TransactionId'
+      responses:
+        '204':
+          description: Deleted. No body.
+        '400':
+          $ref: '#/components/responses/UnsupportedVersion'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/TierRequired'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /transactions/{transactionId}/note:
+    patch:
+      tags: [Transactions]
+      summary: Update or clear a transaction's note
+      description: |-
+        Sets the transaction's note. `note` must be present and may be null;
+        values are trimmed and a trimmed-empty string clears the note. Notes
+        are capped at 200 characters. The transaction's ledger must be open,
+        and the caller must still be able to view the note under the current
+        envelope grant (re-checked under the ledger → envelope → transaction
+        lock order).
+
+        `X-Prospera-Currency-Revision` is required while the transaction's
+        profile has `currency_revision` greater than 0 (the session API
+        checks it here too). `X-Prospera-Finance-Version` is not required —
+        a note is not money (mirroring the session API).
+      operationId: updateTransactionNote
+      x-scope: transactions:write
+      x-audit-class: user-attributable
+      x-domain-service: 'App\Http\Controllers\LedgerController::updateTransactionNote'
+      parameters:
+        - $ref: '#/components/parameters/TransactionId'
+        - $ref: '#/components/parameters/CurrencyRevisionHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TransactionNoteUpdate'
+      responses:
+        '200':
+          description: The updated transaction.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionResponse'
+        '400':
+          $ref: '#/components/responses/UnsupportedVersion'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/TierRequired'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '428':
+          $ref: '#/components/responses/PreconditionFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /transactions/{transactionId}/restore:
+    post:
+      tags: [Transactions]
+      summary: Restore a deleted transaction
+      description: |-
+        Undoes a deletion within the undo window (180 seconds). Restoring a
+        transaction that is not deleted is a no-op that still succeeds with
+        `204`; a transaction past its window is `422 validation_failed`; a
+        purged or unknown transaction is `404 resource_not_found`. The
+        ledger must be open, and restoring one's own entry requires
+        contributor+ on its envelope (as if recording it again).
+
+        Responds `204 No Content`. No safeguard headers are required (no
+        stored amount changes — mirroring the session API).
+      operationId: restoreTransaction
+      x-scope: transactions:write
+      x-audit-class: user-attributable
+      x-domain-service: 'App\Http\Controllers\LedgerController::restoreTransaction'
+      parameters:
+        - $ref: '#/components/parameters/TransactionId'
+      responses:
+        '204':
+          description: Restored (or already restored — a no-op). No body.
+        '400':
+          $ref: '#/components/responses/UnsupportedVersion'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/TierRequired'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  # ===========================================================================
+  # Envelopes
+  # ===========================================================================
+  /envelopes:
+    get:
+      tags: [Envelopes]
+      summary: List envelopes
+      description: |-
+        Lists every envelope visible to the key's owner, ordered by direction
+        then name — including metadata-only envelopes (permission `none`):
+        their id, name, direction, and color are public to the owner; their
+        amounts are not (docs/envelope.md).
+
+        Collection operation: scope first — a key without `envelopes:read`
+        gets `403 scope_missing` even with an empty result set. Unpaginated
+        in v1 (mirroring the session API).
+      operationId: listEnvelopes
+      x-scope: envelopes:read
+      x-audit-class: user-attributable
+      x-domain-service: 'App\Http\Controllers\EnvelopeController::apiIndex'
+      responses:
+        '200':
+          description: The visible envelopes.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnvelopeListResponse'
+        '400':
+          $ref: '#/components/responses/UnsupportedVersion'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/TierRequired'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /envelopes/{envelopeId}:
+    get:
+      tags: [Envelopes]
+      summary: Read one envelope
+      description: |-
+        Returns a single envelope. The session API has no envelope-detail
+        endpoint; the v1 matrix requires one, and the payload mirrors the
+        envelope row shape the session list already returns (judgment call,
+        recorded in the issue #148 delivery notes).
+
+        Object operation: invisible envelope → `404 resource_not_found`;
+        visible without `envelopes:read` → `403 scope_missing`. An envelope
+        visible only as metadata comes back with `permission: "none"` and
+        carries no money data.
+      operationId: getEnvelope
+      x-scope: envelopes:read
+      x-audit-class: user-attributable
+      x-domain-service: 'App\Http\Controllers\EnvelopeController::apiIndex'
+      x-domain-notes: 'No session envelope-detail endpoint exists; the API composes the detail response from the same visibility query (visibleEnvelopes) and the private serializeEnvelope that the listing uses, with the same effective-permission resolution.'
+      parameters:
+        - $ref: '#/components/parameters/EnvelopeId'
+      responses:
+        '200':
+          description: The envelope.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EnvelopeResponse'
+        '400':
+          $ref: '#/components/responses/UnsupportedVersion'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/TierRequired'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  # ===========================================================================
+  # Envelope schedules
+  # ===========================================================================
+  /envelopes/{envelopeId}/schedules:
+    get:
+      tags: [Schedules]
+      summary: List an envelope's schedules
+      description: |-
+        Lists the envelope's schedule definitions with an upcoming-occurrence
+        preview (up to five dates from the caller's calendar day), ordered by
+        id. The only paginated collection in v1 (mirroring the session API):
+        `page` (default 1) and `per_page` (default 50, max 100) with a
+        `meta` block.
+
+        Schedules are **owner-only**: the key's owner must own the envelope.
+        A visible-but-not-owner envelope is `403 scope_missing`; an invisible
+        envelope is `404 resource_not_found` (the session policy's shape).
+
+        Passing `profile` switches amounts to that profile's scoped values
+        and requires the profile to be visible (`404` otherwise) plus the
+        `X-Prospera-Currency-Revision` header while that profile's
+        `currency_revision` is greater than 0 (`428` otherwise).
+      operationId: listEnvelopeSchedules
+      x-scope: envelopes:read
+      x-audit-class: user-attributable
+      x-domain-service: 'App\Http\Controllers\EnvelopeScheduleController::index'
+      x-domain-notes: 'Row-locked listing (DB::transaction + sharedLock); each row resolves profile-scoped amounts via App\Services\Schedules\ProfileScheduleAmounts::read and occurrence previews via App\Services\Schedules\ScheduleOccurrencePreview::next (delegating to ScheduleOccurrenceResolver::resolve).'
+      parameters:
+        - $ref: '#/components/parameters/EnvelopeId'
+        - $ref: '#/components/parameters/SchedulePage'
+        - $ref: '#/components/parameters/SchedulePerPage'
+        - $ref: '#/components/parameters/ScheduleProfileQuery'
+        - $ref: '#/components/parameters/CurrencyRevisionHeader'
+      responses:
+        '200':
+          description: A page of schedules with occurrence previews.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduleListResponse'
+        '400':
+          $ref: '#/components/responses/UnsupportedVersion'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/TierRequired'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '428':
+          $ref: '#/components/responses/PreconditionFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+    post:
+      tags: [Schedules]
+      summary: Create a schedule
+      description: |-
+        Creates a schedule definition on the envelope. Schedules only drive
+        reminders — they never record transactions; the owner records each
+        payment manually (docs/scheduled-transactions.md).
+
+        Owner-only (see the listing). `amount` is the positive **minor-unit**
+        magnitude (0..99999999999); the server signs it from the envelope
+        direction (expenses negative). Passing `profile` stores a
+        profile-scoped amount instead of the template amount and requires the
+        `X-Prospera-Currency-Revision` header while that profile's
+        `currency_revision` is greater than 0.
+
+        Period rules (validated after merge, under the envelope lock):
+        `weekly`/`biweekly` require 1..7 `weekdays`; `monthly`/`yearly`
+        require `day_of_month` (1..31); `yearly` additionally requires
+        `month` (1..12); other periods must omit those fields. `end_date`,
+        when present, must be on or after `start_date`. `reminder_unit`
+        `month` bounds `reminder_days` to 0..12; `day` bounds it to 0..366;
+        a null `reminder_days` clears the unit.
+
+        Write safeguard: `X-Prospera-Finance-Version: 1` is required.
+      operationId: createEnvelopeSchedule
+      x-scope: envelopes:write
+      x-audit-class: user-attributable
+      x-domain-service: 'App\Http\Controllers\EnvelopeScheduleController::store'
+      x-domain-notes: 'store() creates the schedule under an envelope row lock (FormRequest authorizes before validating) and writes the profile-scoped amount via App\Services\Schedules\ProfileScheduleAmounts::write when the profile parameter is present.'
+      parameters:
+        - $ref: '#/components/parameters/EnvelopeId'
+        - $ref: '#/components/parameters/FinanceVersionHeader'
+        - $ref: '#/components/parameters/CurrencyRevisionHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScheduleCreate'
+      responses:
+        '201':
+          description: The created schedule.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduleResponse'
+        '400':
+          $ref: '#/components/responses/UnsupportedVersion'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/TierRequired'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '428':
+          $ref: '#/components/responses/PreconditionFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /envelopes/{envelopeId}/schedules/{scheduleId}:
+    patch:
+      tags: [Schedules]
+      summary: Update a schedule
+      description: |-
+        Partially updates a schedule definition. Omitted fields keep their
+        current values; the merge happens under the envelope lock so a
+        concurrent edit cannot be overwritten with stale values. Changing
+        `period` discards omitted fields that no longer apply (an explicitly
+        supplied irrelevant field is still a `422`). Amount sign is re-derived
+        from the envelope direction, exactly as on create.
+
+        Owner-only, and the schedule must belong to the route-bound envelope
+        (otherwise `404 resource_not_found`). `X-Prospera-Finance-Version: 1`
+        is required. Writing an amount on a template that a profile
+        references — or passing `profile` — requires the
+        `X-Prospera-Currency-Revision` header while any referencing profile's
+        `currency_revision` is greater than 0.
+
+        Schedule deletion exists in the session API but is **not** part of the
+        v1 matrix (read/write only) — a recorded judgment call.
+      operationId: updateEnvelopeSchedule
+      x-scope: envelopes:write
+      x-audit-class: user-attributable
+      x-domain-service: 'App\Http\Controllers\EnvelopeScheduleController::update'
+      x-domain-notes: 'update() re-locks the envelope and the schedule row, merges under the lock, and writes the profile-scoped amount via App\Services\Schedules\ProfileScheduleAmounts::write when the amount changes.'
+      parameters:
+        - $ref: '#/components/parameters/EnvelopeId'
+        - $ref: '#/components/parameters/ScheduleId'
+        - $ref: '#/components/parameters/FinanceVersionHeader'
+        - $ref: '#/components/parameters/CurrencyRevisionHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScheduleUpdate'
+      responses:
+        '200':
+          description: The updated schedule.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScheduleResponse'
+        '400':
+          $ref: '#/components/responses/UnsupportedVersion'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/TierRequired'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '428':
+          $ref: '#/components/responses/PreconditionFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  # ===========================================================================
+  # Budgets
+  # ===========================================================================
+  /budgets:
+    get:
+      tags: [Budgets]
+      summary: List budgets
+      description: |-
+        Lists the budgets visible to the key's owner, newest first
+        (`created_at` descending) — or scoped to one profile with `profile_id`
+        (unknown/invisible profile → `404 resource_not_found`, mirroring the
+        session API).
+
+        Collection operation: scope first — a key without `budgets:read` gets
+        `403 scope_missing` even with an empty result set. Unpaginated in v1
+        (mirroring the session API).
+      operationId: listBudgets
+      x-scope: budgets:read
+      x-audit-class: user-attributable
+      x-domain-service: 'App\Http\Controllers\BudgetController::index'
+      parameters:
+        - $ref: '#/components/parameters/ProfileIdQuery'
+      responses:
+        '200':
+          description: The visible budgets.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BudgetListResponse'
+        '400':
+          $ref: '#/components/responses/UnsupportedVersion'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/TierRequired'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /budgets/{budgetId}:
+    get:
+      tags: [Budgets]
+      summary: Read one budget
+      description: |-
+        Returns the budget with its envelope assignments and shares. Object
+        operation: invisible budget → `404 resource_not_found`; visible
+        without `budgets:read` → `403 scope_missing`.
+
+        This read is a currency-revision snapshot (mirroring the session
+        API): send `X-Prospera-Currency-Revision` while the budget's profile
+        has `currency_revision` greater than 0, or the read is refused with
+        `428 finance_version_required`.
+      operationId: getBudget
+      x-scope: budgets:read
+      x-audit-class: user-attributable
+      x-domain-service: 'App\Http\Controllers\BudgetController::show'
+      parameters:
+        - $ref: '#/components/parameters/BudgetId'
+        - $ref: '#/components/parameters/CurrencyRevisionHeader'
+      responses:
+        '200':
+          description: The budget detail.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BudgetResponse'
+        '400':
+          $ref: '#/components/responses/UnsupportedVersion'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/TierRequired'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '428':
+          $ref: '#/components/responses/PreconditionFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /budgets/{budgetId}/envelopes:
+    post:
+      tags: [Budgets]
+      summary: Assign an envelope to a draft budget
+      description: |-
+        Adds an envelope assignment to a **draft** budget (a published budget
+        is `422 validation_failed`). The key's owner needs contributor+ on
+        the envelope (metadata-only or viewer envelopes cannot be assigned —
+        `422 validation_failed` on `envelope_id`); an envelope already
+        assigned is also `422`.
+
+        `amount` is a positive integer in whole currency units (1..999999999;
+        budgets store no fractional units). The server signs it from the
+        envelope direction (expenses negative — docs/budget.md). The new
+        assignment's `revision` starts at 1.
+
+        Write safeguards: `X-Prospera-Finance-Version: 1` and
+        `X-Prospera-Currency-Revision` (while the budget's profile has
+        `currency_revision` greater than 0) are both required.
+      operationId: addBudgetEnvelope
+      x-scope: budgets:write
+      x-audit-class: user-attributable
+      x-domain-service: 'App\Http\Controllers\BudgetController::addEnvelope'
+      parameters:
+        - $ref: '#/components/parameters/BudgetId'
+        - $ref: '#/components/parameters/FinanceVersionHeader'
+        - $ref: '#/components/parameters/CurrencyRevisionHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BudgetEnvelopeCreate'
+      responses:
+        '201':
+          description: The created assignment.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BudgetEnvelopeResponse'
+        '400':
+          $ref: '#/components/responses/UnsupportedVersion'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/TierRequired'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '428':
+          $ref: '#/components/responses/PreconditionFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /budgets/{budgetId}/envelopes/{envelopeId}:
+    patch:
+      tags: [Budgets]
+      summary: Change a budget assignment's planned amount (and type)
+      description: |-
+        Updates the planned amount — and optionally the type — of an
+        assignment on a **draft** budget. This is the v1 "planned-amount
+        change" operation: the frozen matrix lists budget-envelope
+        update and planned-amount change, and the session API performs both
+        in one endpoint (amount is required on every update), so v1 keeps a
+        single PATCH operation (judgment call, recorded in the issue #148
+        delivery notes).
+
+        `expected_revision` is the assignment `revision` the client edited
+        against (compare-and-write, docs/budget.md): a stale value is
+        refused with `409 revision_conflict` and the current assignment in
+        `detail.envelope` — never a silent overwrite. A successful update
+        bumps `revision`.
+
+        Write safeguards: `X-Prospera-Finance-Version: 1` and
+        `X-Prospera-Currency-Revision` (while the budget's profile has
+        `currency_revision` greater than 0) are both required.
+      operationId: updateBudgetEnvelope
+      x-scope: budgets:write
+      x-audit-class: user-attributable
+      x-domain-service: 'App\Http\Controllers\BudgetController::updateEnvelope'
+      parameters:
+        - $ref: '#/components/parameters/BudgetId'
+        - $ref: '#/components/parameters/EnvelopeId'
+        - $ref: '#/components/parameters/FinanceVersionHeader'
+        - $ref: '#/components/parameters/CurrencyRevisionHeader'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BudgetEnvelopeUpdate'
+      responses:
+        '200':
+          description: The updated assignment.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BudgetEnvelopeResponse'
+        '400':
+          $ref: '#/components/responses/UnsupportedVersion'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/TierRequired'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/RevisionConflict'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '428':
+          $ref: '#/components/responses/PreconditionFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+    delete:
+      tags: [Budgets]
+      summary: Remove a budget assignment
+      description: |-
+        Removes an envelope assignment from a **draft** budget (a published
+        budget is `422 validation_failed`; an unknown assignment is `404
+        resource_not_found`). Responds `204 No Content`.
+
+        No safeguard headers are required — removal changes no stored amount
+        (mirroring the session API).
+      operationId: removeBudgetEnvelope
+      x-scope: budgets:write
+      x-audit-class: user-attributable
+      x-domain-service: 'App\Http\Controllers\BudgetController::removeEnvelope'
+      parameters:
+        - $ref: '#/components/parameters/BudgetId'
+        - $ref: '#/components/parameters/EnvelopeId'
+      responses:
+        '204':
+          description: Removed. No body.
+        '400':
+          $ref: '#/components/responses/UnsupportedVersion'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '402':
+          $ref: '#/components/responses/TierRequired'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '415':
+          $ref: '#/components/responses/UnsupportedMediaType'
+        '422':
+          $ref: '#/components/responses/ValidationFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: psp_
+      description: |-
+        API keys of the form `psp_…` carrying at least 128 bits of entropy,
+        shown once at creation and never returned by any endpoint. Keys are
+        bearer credentials: send them only in the `Authorization` header over
+        HTTPS — never in query strings, cookies, or logs. A key's `last_used_at`
+        is throttled to at most one write per 5 minutes per key.
+
+  # ---------------------------------------------------------------------------
+  # Parameters
+  # ---------------------------------------------------------------------------
+  parameters:
+    LedgerId:
+      name: ledgerId
+      in: path
+      required: true
+      description: Id of the ledger.
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+
+    TransactionId:
+      name: transactionId
+      in: path
+      required: true
+      description: Id of the transaction.
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+
+    EnvelopeId:
+      name: envelopeId
+      in: path
+      required: true
+      description: |-
+        Id of the envelope. On budget-envelope routes this is the envelope
+        the assignment points at (assignments are keyed by envelope id).
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+
+    ScheduleId:
+      name: scheduleId
+      in: path
+      required: true
+      description: |-
+        Id of the schedule. The schedule must belong to the route-bound
+        envelope, or the response is `404 resource_not_found`.
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+
+    BudgetId:
+      name: budgetId
+      in: path
+      required: true
+      description: Id of the budget.
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+
+    FromDate:
+      name: from_date
+      in: query
+      required: true
+      description: |-
+        Inclusive start of the transaction range, an ISO calendar date
+        (`YYYY-MM-DD`). The span with `to_date` is bounded to 366 days
+        (inclusive).
+      schema:
+        type: string
+        format: date
+
+    ToDate:
+      name: to_date
+      in: query
+      required: true
+      description: |-
+        Inclusive end of the transaction range, an ISO calendar date
+        (`YYYY-MM-DD`), on or after `from_date`.
+      schema:
+        type: string
+        format: date
+
+    ProfileIdQuery:
+      name: profile_id
+      in: query
+      required: false
+      description: |-
+        Restricts the listing to one financial profile. An unknown or
+        invisible profile is `404 resource_not_found`. Without it, the
+        listing covers every profile the key's owner belongs to.
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+
+    SchedulePage:
+      name: page
+      in: query
+      required: false
+      description: Schedule listing page (1-based). Default 1.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 1000000
+        default: 1
+
+    SchedulePerPage:
+      name: per_page
+      in: query
+      required: false
+      description: Schedules per page (max 100). Default 50.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 50
+
+    ScheduleProfileQuery:
+      name: profile
+      in: query
+      required: false
+      description: |-
+        Reads amounts scoped to this financial profile instead of the
+        envelope's template amount. The profile must be visible to the
+        key's owner, and the `X-Prospera-Currency-Revision` header applies
+        while its `currency_revision` is greater than 0.
+      schema:
+        type: integer
+        format: int64
+        minimum: 1
+
+    FinanceVersionHeader:
+      name: X-Prospera-Finance-Version
+      in: header
+      required: true
+      description: |-
+        Money-write safeguard: must be exactly `1`, the current finance
+        serialization protocol version (docs/financial-locking.md). A
+        missing or different value is refused with `428` and code
+        `finance_version_required`.
+      schema:
+        type: string
+        enum: ['1']
+
+    CurrencyRevisionHeader:
+      name: X-Prospera-Currency-Revision
+      in: header
+      required: false
+      description: |-
+        Currency-revision precondition, formatted `{profile_id}:{currency_revision}`
+        (e.g. `7:3`). Required on money writes and on the currency-sensitive
+        snapshot reads while the affected profile's `currency_revision` is
+        greater than 0; ignored while it is 0. A missing or mismatched value
+        is refused with `428` and code `finance_version_required` (the
+        `detail.precondition` field names it `currency_revision`). Clients
+        read the current value from the profile via the web application.
+      schema:
+        type: string
+        pattern: '^[1-9][0-9]*:[0-9]+$'
+
+  # ---------------------------------------------------------------------------
+  # Reusable error responses (one error envelope for the whole API)
+  # ---------------------------------------------------------------------------
+  responses:
+    Unauthorized:
+      description: |-
+        Authentication failed. `error.code` is one of `authentication_required`
+        (missing, malformed, or unknown key), `key_expired` (key past its
+        `expires_at`), or `key_revoked` (key revoked).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            authentication_required:
+              value:
+                error:
+                  code: authentication_required
+                  message: Missing or invalid API key.
+                  status: 401
+            key_expired:
+              value:
+                error:
+                  code: key_expired
+                  message: This API key has expired.
+                  status: 401
+            key_revoked:
+              value:
+                error:
+                  code: key_revoked
+                  message: This API key was revoked.
+                  status: 401
+
+    TierRequired:
+      description: |-
+        The key's owner tier does not ship the `api.access` entitlement.
+        `error.code` is `tier_required`.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            tier_required:
+              value:
+                error:
+                  code: tier_required
+                  message: The public API requires a tier that includes API access.
+                  status: 402
+
+    Forbidden:
+      description: |-
+        Authorization refused after authentication and tier. `error.code` is
+        `scope_missing` — either the key lacks the operation's single scope,
+        or the owner lacks the resource permission the operation needs (the
+        human-readable message distinguishes the two). Object operations
+        check visibility first, so a resource the owner cannot see is a 404,
+        never a 403; collections check scope first.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            scope_missing:
+              value:
+                error:
+                  code: scope_missing
+                  message: This API key was not granted the transactions:write scope required for this operation.
+                  status: 403
+
+    NotFound:
+      description: |-
+        The resource does not exist or is not visible to the key's owner.
+        `error.code` is `resource_not_found`. Visibility is checked before
+        scope on object operations, so a 404 never confirms existence.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            resource_not_found:
+              value:
+                error:
+                  code: resource_not_found
+                  message: Ledger 42 was not found.
+                  status: 404
+
+    UnsupportedVersion:
+      description: |-
+        The request's `Content-Type` carries a `version` parameter that is
+        unknown or malformed. The parameter is optional — when it is absent
+        the latest version is served — and v1 accepts only `version=1` when
+        pinned. `error.code` is `version_unsupported`.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            version_unsupported:
+              value:
+                error:
+                  code: version_unsupported
+                  message: 'Unsupported API version parameter. Pin version=1, or omit the parameter for the latest version.'
+                  status: 400
+
+    UnsupportedMediaType:
+      description: |-
+        The request's `Content-Type` is present but is not `application/json`.
+        An absent `Content-Type` is treated as the default (the latest version
+        is served) and is not an error; the media type is checked before the
+        version parameter. `error.code` is `unsupported_media_type` — a
+        documented extension beyond the frozen stable code set.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            unsupported_media_type:
+              value:
+                error:
+                  code: unsupported_media_type
+                  message: 'Unsupported media type. The API accepts application/json only.'
+                  status: 415
+
+    ValidationFailed:
+      description: |-
+        The request payload or query failed validation. `error.code` is
+        `validation_failed` (a documented extension beyond the frozen stable
+        set — the session API already answers invalid payloads with 422).
+        `detail.errors` maps field names to human-readable messages.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            validation_failed:
+              value:
+                error:
+                  code: validation_failed
+                  message: The given data failed validation.
+                  status: 422
+                  detail:
+                    errors:
+                      amount:
+                        - The amount field is required.
+
+    RevisionConflict:
+      description: |-
+        The assignment's `expected_revision` did not match the stored
+        revision (compare-and-write; first writer wins). `error.code` is
+        `revision_conflict` (a documented extension beyond the frozen stable
+        set). `detail.envelope` carries the current assignment so the client
+        can reconcile instead of overwriting.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            revision_conflict:
+              value:
+                error:
+                  code: revision_conflict
+                  message: This amount was changed elsewhere while you were editing. Reload the budget to see the latest amounts.
+                  status: 409
+                  detail:
+                    envelope:
+                      envelope_id: 9
+                      name: Groceries
+                      color: '#eab308'
+                      direction: expense
+                      amount: -1200
+                      type: variable
+                      revision: 4
+
+    PreconditionFailed:
+      description: |-
+        A money-write safeguard precondition was not met. `error.code` is
+        `finance_version_required` for both preconditions; `detail` names
+        the failed one: `precondition: "finance_version"` (missing or wrong
+        `X-Prospera-Finance-Version`) or `precondition: "currency_revision"`
+        (missing or mismatched `X-Prospera-Currency-Revision` while the
+        profile's `currency_revision` is greater than 0).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            finance_version:
+              value:
+                error:
+                  code: finance_version_required
+                  message: 'This write requires the X-Prospera-Finance-Version: 1 header.'
+                  status: 428
+                  detail:
+                    precondition: finance_version
+            currency_revision:
+              value:
+                error:
+                  code: finance_version_required
+                  message: The profile currency changed since this data was read. Reload before writing.
+                  status: 428
+                  detail:
+                    precondition: currency_revision
+
+    RateLimited:
+      description: |-
+        Rate limit exceeded (v1 defaults: 60 requests per minute per key,
+        600 requests per hour per user across all of the user's keys).
+        `error.code` is `rate_limited`. The response carries a `Retry-After`
+        header with the number of seconds to wait.
+      headers:
+        Retry-After:
+          description: Seconds to wait before retrying.
+          schema:
+            type: integer
+            minimum: 0
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Error'
+          examples:
+            rate_limited:
+              value:
+                error:
+                  code: rate_limited
+                  message: Rate limit exceeded. Slow down and retry after the Retry-After interval.
+                  status: 429
+
+  # ---------------------------------------------------------------------------
+  # Schemas
+  # ---------------------------------------------------------------------------
+  schemas:
+    # --- Error envelope ------------------------------------------------------
+    ErrorCode:
+      type: string
+      description: |-
+        Stable, machine-readable error code. The first nine values are the
+        frozen v1 set; `validation_failed`, `revision_conflict`, and
+        `unsupported_media_type` are documented extensions required by flows
+        the session API already has (invalid payloads, stale
+        `expected_revision`, non-JSON content types).
+      enum:
+        - authentication_required
+        - key_expired
+        - key_revoked
+        - tier_required
+        - scope_missing
+        - resource_not_found
+        - version_unsupported
+        - finance_version_required
+        - rate_limited
+        - validation_failed
+        - revision_conflict
+        - unsupported_media_type
+
+    Error:
+      type: object
+      description: The single JSON error envelope used by every non-2xx response.
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message, status]
+          properties:
+            code:
+              $ref: '#/components/schemas/ErrorCode'
+            message:
+              type: string
+              description: Human-readable explanation. May change between releases; only `code` is stable.
+            status:
+              type: integer
+              description: Mirrors the HTTP status code.
+            detail:
+              description: |-
+                Optional machine-readable context; its shape varies by code:
+                `{errors: {field: [messages]}}` for `validation_failed`,
+                `{envelope: BudgetEnvelope}` for `revision_conflict`,
+                `{precondition: "finance_version" | "currency_revision"}`
+                for `finance_version_required`. Absent for the remaining codes.
+
+    # --- API key (documentation only — no v1 endpoint returns it) ------------
+    ApiKey:
+      type: object
+      description: |-
+        The stored shape of an API key, **without key material** (the secret
+        is shown once at creation and never returned). v1 ships no key
+        management endpoints; this schema exists so clients, operators, and
+        contract tests agree on the shape. Keys inherit their owner's tier
+        at request time (the tier gate is evaluated per request), so no tier
+        is stored on the key.
+      x-documentation-only: true
+      required: [id, scopes, created_at]
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Internal key id (audit logs reference this, never the secret).
+        name:
+          type: ['string', 'null']
+          description: Optional label chosen at creation.
+        scopes:
+          type: array
+          description: The scopes granted to this key (see the x-scopes vocabulary).
+          items:
+            type: string
+            enum:
+              - transactions:read
+              - transactions:write
+              - envelopes:read
+              - envelopes:write
+              - ledgers:read
+              - ledgers:write
+              - budgets:read
+              - budgets:write
+        created_at:
+          type: string
+          format: date-time
+        last_used_at:
+          type: ['string', 'null']
+          format: date-time
+          description: |-
+            Last successful use, throttled to at most one write per 5 minutes
+            per key so hot paths are not slowed by key bookkeeping.
+        expires_at:
+          type: ['string', 'null']
+          format: date-time
+          description: Null for keys without an expiry. Past values are refused with `key_expired`.
+        revoked_at:
+          type: ['string', 'null']
+          format: date-time
+          description: Non-null once revoked; revoked keys are refused with `key_revoked`.
+
+    # --- Shared enums ---------------------------------------------------------
+    Permission:
+      type: string
+      description: |-
+        The caller's effective permission on a resource (docs/shared-finances.md).
+        `none` means metadata-only visibility (envelopes only); budgets and
+        ledgers resolve profile members to at least `viewer`.
+      enum: [owner, contributor, viewer, none]
+
+    Direction:
+      type: string
+      description: The envelope's money direction; the server derives stored amount signs from it.
+      enum: [expense, revenue]
+
+    BudgetEnvelopeType:
+      type: string
+      description: fixed = recurrent commitments; variable = discretionary expectations (docs/budget.md).
+      enum: [fixed, variable]
+
+    SchedulePeriod:
+      type: string
+      enum: [once, weekly, biweekly, monthly, yearly]
+
+    ReminderUnit:
+      type: string
+      description: |-
+        Unit of `reminder_days`: `day` (legacy default, max 366) or `month`
+        (calendar months, clamped at month ends, max 12).
+      enum: [day, month]
+
+    # --- Ledger ----------------------------------------------------------------
+    Ledger:
+      type: object
+      description: A ledger row, exactly as the session API serializes it.
+      required: [id, profile_id, name, start_date, end_date, starting_balance, closed_at, status, created_at, permission]
+      properties:
+        id:
+          type: integer
+          format: int64
+        profile_id:
+          type: integer
+          format: int64
+          description: The financial profile the ledger belongs to (immutable).
+        name:
+          type: string
+        start_date:
+          type: string
+          format: date
+        end_date:
+          type: string
+          format: date
+        starting_balance:
+          type: number
+          description: |-
+            Signed balance in currency units (debts negative), encrypted at
+            rest and decrypted for authorized readers (docs/encryption.md).
+        closed_at:
+          type: ['string', 'null']
+          format: date-time
+        status:
+          type: string
+          enum: [open, closed]
+          description: Derived from `closed_at`; closed ledgers reject writes.
+        created_at:
+          type: ['string', 'null']
+          format: date-time
+        permission:
+          $ref: '#/components/schemas/Permission'
+
+    LedgerListResponse:
+      type: object
+      required: [ledgers]
+      properties:
+        ledgers:
+          type: array
+          items:
+            $ref: '#/components/schemas/Ledger'
+
+    LedgerResponse:
+      type: object
+      required: [ledger]
+      properties:
+        ledger:
+          $ref: '#/components/schemas/Ledger'
+
+    # --- Transaction -------------------------------------------------------------
+    TransactionUser:
+      type: object
+      description: The user who entered the transaction.
+      required: [id, name]
+      properties:
+        id:
+          type: ['integer', 'null']
+          format: int64
+          description: Null when the account was deleted (the id is nulled on delete).
+        name:
+          type: string
+          description: The user's name, or the localized placeholder "Former member" when the account is gone.
+
+    Transaction:
+      type: object
+      description: |-
+        A transaction row with its envelope's display info. Rows on envelopes
+        the caller cannot view are masked: `amount` and `note` are null and
+        `masked` is true. `amount` is the stored signed value in currency
+        units (expenses negative).
+      required: [id, ledger_id, envelope_id, name, color, direction, amount, masked, note, event_at, created_at, user]
+      properties:
+        id:
+          type: integer
+          format: int64
+        ledger_id:
+          type: integer
+          format: int64
+        envelope_id:
+          type: integer
+          format: int64
+        name:
+          type: string
+          description: The envelope's name (denormalized into the row for display).
+        color:
+          type: string
+          description: The envelope's display color.
+        direction:
+          $ref: '#/components/schemas/Direction'
+        amount:
+          type: ['number', 'null']
+          description: Signed currency units; null when masked.
+        masked:
+          type: boolean
+          description: True when the caller lacks envelope-viewer+ permission (metadata-only row).
+        note:
+          type: ['string', 'null']
+          description: The optional note (max 200 characters); null when masked or absent.
+        event_at:
+          type: string
+          format: date
+          description: The calendar day the transaction belongs to.
+        created_at:
+          type: ['string', 'null']
+          format: date-time
+        user:
+          $ref: '#/components/schemas/TransactionUser'
+
+    TransactionWithRemaining:
+      description: 'A range-listing row: the transaction plus its per-month remaining-allocated figure.'
+      allOf:
+        - $ref: '#/components/schemas/Transaction'
+        - type: object
+          required: [remaining_allocated]
+          properties:
+            remaining_allocated:
+              type: ['number', 'null']
+              description: |-
+                Published budget amount for the row's month and envelope minus
+                all transactions recorded against that envelope in that whole
+                calendar month (docs/ledger.md — allocation reporting). Null
+                when masked or when the envelope/month has no allocation.
+
+    TransactionListResponse:
+      type: object
+      required: [transactions]
+      properties:
+        transactions:
+          type: array
+          description: Ordered by `event_at` then `id`.
+          items:
+            $ref: '#/components/schemas/TransactionWithRemaining'
+
+    TransactionResponse:
+      type: object
+      description: Single-transaction envelope (create, note update, detail). `remaining_allocated` is omitted outside range listings.
+      required: [transaction]
+      properties:
+        transaction:
+          $ref: '#/components/schemas/Transaction'
+
+    TransactionCreate:
+      type: object
+      description: Recording payload. Amounts are positive magnitudes; the server signs from the envelope direction.
+      required: [envelope_id, amount, event_at]
+      properties:
+        envelope_id:
+          type: integer
+          format: int64
+          description: The envelope to record against; requires contributor+ on it.
+        amount:
+          type: number
+          description: |-
+            Positive currency-unit magnitude, at most two decimal places,
+            up to 999999999.99 (the session API's regex: `(0|[1-9]\d{0,8})(\.\d{1,2})?`, > 0).
+          exclusiveMinimum: 0
+          maximum: 999999999.99
+        event_at:
+          type: string
+          format: date
+          description: The calendar day the transaction belongs to.
+        note:
+          type: ['string', 'null']
+          maxLength: 200
+          description: Optional note; trimmed server-side.
+
+    TransactionNoteUpdate:
+      type: object
+      description: Note update payload. `note` must be present; null (or a trimmed-empty string) clears it.
+      required: [note]
+      properties:
+        note:
+          type: ['string', 'null']
+          maxLength: 200
+
+    TransactionBatchUpdate:
+      type: object
+      description: |-
+        Sparse batch update. Omitted shared fields mean "unchanged". `note`
+        and `clear_note` are mutually exclusive — a blank `note` is never a
+        clear signal; clearing requires `clear_note: true`. Server-assigned
+        fields (`user_id`, `ledger_id`) are never accepted.
+      required: [transaction_ids]
+      properties:
+        transaction_ids:
+          type: array
+          minItems: 1
+          maxItems: 100
+          uniqueItems: true
+          description: The transactions to update (all must belong to the route-bound ledger).
+          items:
+            type: integer
+            format: int64
+        envelope_id:
+          type: integer
+          format: int64
+          description: Move all listed transactions to this envelope (contributor+ required on it).
+        amount:
+          type: number
+          description: Positive currency-unit magnitude, at most two decimal places, up to 999999999.99; re-signed from each target envelope's direction.
+          exclusiveMinimum: 0
+          maximum: 999999999.99
+        event_at:
+          type: string
+          format: date
+        note:
+          type: ['string', 'null']
+          maxLength: 200
+          description: Mutually exclusive with `clear_note`.
+        clear_note:
+          type: boolean
+          description: Set true to clear notes; mutually exclusive with `note`.
+
+    TransactionBatchResult:
+      description: |-
+        One row's outcome, in request order. Updated rows carry the full
+        transaction; failed rows carry a stable row code (`not_found` — the
+        id is unknown or outside the ledger; `forbidden` — the caller may not
+        update that row). Row codes are per-row statuses, not error-envelope
+        codes.
+      oneOf:
+        - type: object
+          required: [id, status, transaction]
+          properties:
+            id:
+              type: integer
+              format: int64
+            status:
+              type: string
+              const: updated
+            transaction:
+              $ref: '#/components/schemas/Transaction'
+        - type: object
+          required: [id, status, code]
+          properties:
+            id:
+              type: integer
+              format: int64
+            status:
+              type: string
+              const: failed
+            code:
+              type: string
+              enum: [not_found, forbidden]
+
+    TransactionBatchResponse:
+      type: object
+      required: [results]
+      properties:
+        results:
+          type: array
+          description: One entry per requested id, in request order.
+          items:
+            $ref: '#/components/schemas/TransactionBatchResult'
+
+    # --- Envelope ----------------------------------------------------------------
+    Envelope:
+      type: object
+      description: An envelope row. Metadata-only envelopes (permission `none`) carry no money data.
+      required: [id, name, direction, color, permission]
+      properties:
+        id:
+          type: integer
+          format: int64
+        name:
+          type: string
+          maxLength: 60
+        direction:
+          $ref: '#/components/schemas/Direction'
+        color:
+          type: string
+        permission:
+          $ref: '#/components/schemas/Permission'
+
+    EnvelopeListResponse:
+      type: object
+      required: [envelopes]
+      properties:
+        envelopes:
+          type: array
+          description: Ordered by direction then name.
+          items:
+            $ref: '#/components/schemas/Envelope'
+
+    EnvelopeResponse:
+      type: object
+      required: [envelope]
+      properties:
+        envelope:
+          $ref: '#/components/schemas/Envelope'
+
+    # --- Schedules ------------------------------------------------------------------
+    Schedule:
+      type: object
+      description: |-
+        A schedule definition. Amounts are signed integer **minor units**
+        (expenses negative), read from the profile-scoped row when a profile
+        view applies, else from the envelope template. Schedules only remind;
+        they never record transactions.
+      required:
+        [id, envelope_id, amount, period, start_date, end_date, weekdays,
+         day_of_month, month, reminder_days, reminder_unit, created_at,
+         updated_at, next_occurrences]
+      properties:
+        id:
+          type: integer
+          format: int64
+        envelope_id:
+          type: integer
+          format: int64
+        amount:
+          type: integer
+          description: Signed minor units (e.g. -1250 = 12.50 expense).
+        period:
+          $ref: '#/components/schemas/SchedulePeriod'
+        start_date:
+          type: string
+          format: date
+          description: First eligible date (ISO calendar date).
+        end_date:
+          type: ['string', 'null']
+          format: date
+          description: Inclusive last eligible date, on or after `start_date`.
+        weekdays:
+          type: array
+          description: ISO weekdays (Monday = 1 … Sunday = 7), sorted; weekly/biweekly schedules only.
+          items:
+            type: integer
+            minimum: 1
+            maximum: 7
+        day_of_month:
+          type: ['integer', 'null']
+          minimum: 1
+          maximum: 31
+          description: Required for monthly/yearly schedules.
+        month:
+          type: ['integer', 'null']
+          minimum: 1
+          maximum: 12
+          description: Required for yearly schedules.
+        reminder_days:
+          type: ['integer', 'null']
+          minimum: 0
+          description: Remind this far ahead; bounded by `reminder_unit` (366 days / 12 months).
+        reminder_unit:
+          oneOf:
+            - $ref: '#/components/schemas/ReminderUnit'
+            - type: 'null'
+          description: Null when `reminder_days` is null.
+        created_at:
+          type: ['string', 'null']
+          format: date-time
+        updated_at:
+          type: ['string', 'null']
+          format: date-time
+        next_occurrences:
+          type: array
+          description: Up to five upcoming ISO dates, including the caller's calendar day.
+          items:
+            type: string
+            format: date
+
+    SchedulePagination:
+      type: object
+      description: Pagination meta for the schedule listing (the only paginated v1 collection).
+      required: [current_page, last_page, per_page, total]
+      properties:
+        current_page:
+          type: integer
+        last_page:
+          type: integer
+        per_page:
+          type: integer
+        total:
+          type: integer
+
+    ScheduleListResponse:
+      type: object
+      required: [schedules, meta]
+      properties:
+        schedules:
+          type: array
+          items:
+            $ref: '#/components/schemas/Schedule'
+        meta:
+          $ref: '#/components/schemas/SchedulePagination'
+
+    ScheduleResponse:
+      type: object
+      required: [schedule]
+      properties:
+        schedule:
+          $ref: '#/components/schemas/Schedule'
+
+    ScheduleCreate:
+      type: object
+      description: |-
+        Creation payload. `amount` is the positive minor-unit magnitude; the
+        server signs it from the envelope direction. Period-conditional rules
+        (weekdays/day_of_month/month requirements, end_date ordering,
+        reminder bounds) are described on the operation and validated after
+        merge under the envelope lock. Server-assigned fields (`id`,
+        `envelope_id`, timestamps) are never accepted.
+      required: [amount, period, start_date]
+      properties:
+        amount:
+          type: integer
+          minimum: 0
+          maximum: 99999999999
+          description: Positive minor-unit magnitude (same ceiling as transaction amounts in minor units).
+        period:
+          $ref: '#/components/schemas/SchedulePeriod'
+        start_date:
+          type: string
+          format: date
+        end_date:
+          type: ['string', 'null']
+          format: date
+        weekdays:
+          type: array
+          maxItems: 7
+          description: Required (min 1) for weekly/biweekly; must be empty for other periods.
+          items:
+            type: integer
+            minimum: 1
+            maximum: 7
+        day_of_month:
+          type: ['integer', 'null']
+          minimum: 1
+          maximum: 31
+          description: Required for monthly/yearly; prohibited for other periods.
+        month:
+          type: ['integer', 'null']
+          minimum: 1
+          maximum: 12
+          description: Required for yearly; prohibited for other periods.
+        reminder_days:
+          type: ['integer', 'null']
+          minimum: 0
+          maximum: 366
+          description: Bounded to 0..12 when `reminder_unit` is `month`.
+        reminder_unit:
+          $ref: '#/components/schemas/ReminderUnit'
+        profile:
+          type: integer
+          format: int64
+          minimum: 1
+          description: Store a profile-scoped amount instead of the template amount; requires profile visibility and the currency-revision header while that profile's revision is greater than 0.
+
+    ScheduleUpdate:
+      type: object
+      description: |-
+        Partial update: omitted fields keep current values. The merge runs
+        under the envelope lock, so concurrent edits cannot be clobbered.
+        Changing `period` discards omitted fields that no longer apply;
+        explicitly supplied irrelevant fields are refused with 422.
+      properties:
+        amount:
+          type: integer
+          minimum: 0
+          maximum: 99999999999
+        period:
+          $ref: '#/components/schemas/SchedulePeriod'
+        start_date:
+          type: string
+          format: date
+        end_date:
+          type: ['string', 'null']
+          format: date
+        weekdays:
+          type: array
+          maxItems: 7
+          items:
+            type: integer
+            minimum: 1
+            maximum: 7
+        day_of_month:
+          type: ['integer', 'null']
+          minimum: 1
+          maximum: 31
+        month:
+          type: ['integer', 'null']
+          minimum: 1
+          maximum: 12
+        reminder_days:
+          type: ['integer', 'null']
+          minimum: 0
+          maximum: 366
+        reminder_unit:
+          $ref: '#/components/schemas/ReminderUnit'
+        profile:
+          type: integer
+          format: int64
+          minimum: 1
+
+    # --- Budgets --------------------------------------------------------------------
+    Share:
+      type: object
+      description: A profile member's effective permission on a budget (docs/shared-finances.md).
+      required: [user_id, name, permission, explicit]
+      properties:
+        user_id:
+          type: integer
+          format: int64
+        name:
+          type: string
+        permission:
+          $ref: '#/components/schemas/Permission'
+        explicit:
+          type: boolean
+          description: False for implicit profile-member viewers (no share row; not revocable).
+
+    Budget:
+      type: object
+      description: A budget row. Drafts carry `effective_year`/`effective_month` 0 and a null `published_at`.
+      required: [id, profile_id, effective_year, effective_month, published_at, created_at, permission]
+      properties:
+        id:
+          type: integer
+          format: int64
+        profile_id:
+          type: integer
+          format: int64
+        effective_year:
+          type: integer
+          description: Stamped on publish; 0 while draft.
+        effective_month:
+          type: integer
+          description: Stamped on publish; 0 while draft.
+        published_at:
+          type: ['string', 'null']
+          format: date-time
+        created_at:
+          type: ['string', 'null']
+          format: date-time
+        permission:
+          $ref: '#/components/schemas/Permission'
+
+    BudgetDetail:
+      description: 'Budget detail: the budget row plus its assignments and shares.'
+      allOf:
+        - $ref: '#/components/schemas/Budget'
+        - type: object
+          required: [envelopes, shares]
+          properties:
+            envelopes:
+              type: array
+              description: The budget's envelope assignments.
+              items:
+                $ref: '#/components/schemas/BudgetEnvelope'
+            shares:
+              type: array
+              items:
+                $ref: '#/components/schemas/Share'
+
+    BudgetListResponse:
+      type: object
+      required: [budgets]
+      properties:
+        budgets:
+          type: array
+          description: Ordered by `created_at` descending (drafts first in the UI; the API keeps creation order).
+          items:
+            $ref: '#/components/schemas/Budget'
+
+    BudgetResponse:
+      type: object
+      required: [budget]
+      properties:
+        budget:
+          $ref: '#/components/schemas/BudgetDetail'
+
+    BudgetEnvelope:
+      type: object
+      description: |-
+        A budget-envelope assignment. `amount` is the stored signed integer in
+        whole currency units (expenses negative); `revision` bumps on every
+        successful amount/type edit and drives compare-and-write.
+      required: [envelope_id, name, color, direction, amount, type, revision]
+      properties:
+        envelope_id:
+          type: integer
+          format: int64
+        name:
+          type: string
+          description: The envelope's name (denormalized for display).
+        color:
+          type: string
+        direction:
+          $ref: '#/components/schemas/Direction'
+        amount:
+          type: integer
+          description: Signed whole currency units (expenses negative).
+        type:
+          $ref: '#/components/schemas/BudgetEnvelopeType'
+        revision:
+          type: integer
+          minimum: 1
+
+    BudgetEnvelopeResponse:
+      type: object
+      required: [envelope]
+      properties:
+        envelope:
+          $ref: '#/components/schemas/BudgetEnvelope'
+
+    BudgetEnvelopeCreate:
+      type: object
+      description: Assignment payload for a draft budget. Amount is a positive integer in whole units; the server signs it from the envelope direction.
+      required: [envelope_id, type, amount]
+      properties:
+        envelope_id:
+          type: integer
+          format: int64
+          description: Requires contributor+ on the envelope; metadata-only/viewer envelopes are refused with 422.
+        type:
+          $ref: '#/components/schemas/BudgetEnvelopeType'
+        amount:
+          type: integer
+          minimum: 1
+          maximum: 999999999
+
+    BudgetEnvelopeUpdate:
+      type: object
+      description: |-
+        Planned-amount change payload. `expected_revision` is the assignment
+        revision the client edited against; a stale value is refused with
+        `409 revision_conflict` and the current assignment, never a silent
+        overwrite.
+      required: [amount, expected_revision]
+      properties:
+        amount:
+          type: integer
+          minimum: 1
+          maximum: 999999999
+        type:
+          $ref: '#/components/schemas/BudgetEnvelopeType'
+        expected_revision:
+          type: integer
+          minimum: 1
