@@ -1,8 +1,12 @@
 <?php
 
+use App\Exceptions\ApiJsonErrors;
 use App\Exceptions\LocalizedJsonErrors;
+use App\Http\Middleware\AuthenticateApiKey;
+use App\Http\Middleware\EnsureApiEntitlement;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\NegotiateApiVersion;
 use App\Http\Middleware\RequireFinanceWriteVersion;
 use App\Http\Middleware\SecurityHeaders;
 use App\Http\Middleware\SetLocale;
@@ -16,6 +20,12 @@ use Illuminate\Routing\Middleware\SubstituteBindings;
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
         web: __DIR__.'/../routes/web.php',
+        // Wayfinder boots the application to scan routes for the frontend's
+        // route catalog (issue #148): the bearer-token surface belongs there
+        // nowhere, so its file is skipped while the generator runs.
+        api: app(Application::class)->runningConsoleCommand('wayfinder:generate')
+            ? null
+            : __DIR__.'/../routes/api.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
@@ -33,13 +43,31 @@ return Application::configure(basePath: dirname(__DIR__))
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
         ]);
+
+        // The public API's stack (issue #148), outermost first: version
+        // negotiation, bearer-key authentication, the api.access tier gate,
+        // then the per-key and per-user rate limits. These run ahead of the
+        // api group's SubstituteBindings: a refusal must never depend on a
+        // model's existence, and bindings resolve only for requests that
+        // passed every gate.
+        $middleware->api(prepend: [
+            NegotiateApiVersion::class,
+            AuthenticateApiKey::class,
+            EnsureApiEntitlement::class,
+            'throttle:api-key',
+            'throttle:api-user',
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => LocalizedJsonErrors::wantsJson($request),
         );
 
+        // /api answers with its own error envelope (issue #148); every
+        // other request keeps the localized JSON bodies.
         $exceptions->render(
-            fn (Throwable $e, Request $request) => LocalizedJsonErrors::render($e, $request),
+            fn (Throwable $e, Request $request) => $request->is('api/*')
+                ? ApiJsonErrors::render($e, $request)
+                : LocalizedJsonErrors::render($e, $request),
         );
     })->create();
