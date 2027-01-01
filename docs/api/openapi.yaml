@@ -15,6 +15,10 @@
 #     never implied or checked in addition (frozen decision, issue #148).
 #   * `x-audit-class` on every operation: `user-attributable` for everything
 #     shipped in v1; the `operator-only` class is reserved (see info below).
+#   * `x-domain-service` on every operation: the Class::method it routes
+#     through in the app; `x-domain-compose: true` marks the three detail
+#     reads whose named source is reused logic, not a delegation target
+#     (codegen convention — see the info "Domain-service mapping" section).
 #   * Amounts are JSON numbers in currency units over TLS (plaintext in
 #     transit, encrypted at rest — docs/encryption.md). Schedule amounts are
 #     integer minor units; budget amounts are integer whole units. The sign
@@ -96,6 +100,14 @@ info:
     entitlement is refused with `402` (or `403`, deployment-dependent) and
     code `tier_required`.
 
+    The open-tier gate is a product/billing decision for the hosted service,
+    not a DRM lock. Entitlements are enforced as a service policy, documented
+    as such: the `api.access` check must not — and this specification does not
+    — describe or implement gating in a way that contractually or technically
+    prevents self-hosters from exercising their AGPL freedoms. A self-hosted
+    Prospera runs under the operator's own policy; nothing in this API
+    contractually binds a self-hoster's deployment (see License below).
+
     The scope vocabulary is exactly the eight scopes below (issue #148 §2);
     no others exist. Each key is granted a set of scopes. Every operation in
     v1 requires **exactly one** scope (the single-scope rule); a parent scope
@@ -138,6 +150,10 @@ info:
     4. **Collection operations** (a path lists many resources): scope first —
        a key without the collection's scope gets `403 scope_missing` even
        when it would see zero rows, so listing is never a probe for data.
+       Nested collections (only `GET /ledgers/{ledgerId}/transactions` in
+       v1) resolve the parent within the owner's permissions after the
+       scope check — `404` when the parent is invisible — then filter the
+       child results by owner visibility.
 
     Inside a scope, ordinary resource permissions still apply per operation
     (recording a transaction needs contributor+ on the ledger *and* on the
@@ -226,10 +242,11 @@ info:
     ## Amounts, masking, and privacy
 
     * Amounts travel as JSON numbers in the profile's currency units over
-      TLS; they are encrypted at rest (docs/encryption.md). Inputs are always
-      positive magnitudes — the server derives the stored sign from the
-      envelope direction (expenses stored negative), and read payloads expose
-      the stored signed value.
+      TLS; they are encrypted at rest (docs/encryption.md). Transaction and
+      budget inputs are always positive magnitudes and schedule inputs are
+      non-negative (0 is allowed) — the server derives the stored sign from
+      the envelope direction (expenses stored negative), and read payloads
+      expose the stored signed value.
     * Schedule amounts are integer **minor units** (cents); budget amounts
       are integer **whole units** (budgets store no fractional units).
     * Transaction rows on envelopes the key's owner cannot view are masked
@@ -238,18 +255,35 @@ info:
       direction) is still returned — metadata-only visibility (docs/envelope.md).
     * Planned budget amounts are visible to anyone who may read the budget;
       envelope amount privacy governs transaction data only.
+    * Server-emitted localized strings — currently only the `Former member`
+      placeholder on `TransactionUser.name` — render in the key owner's
+      preferred locale (`users.locale`), falling back to the app's default
+      locale when the owner has none. The caller's `Accept-Language` is
+      deliberately not consulted: it describes the calling tool, not the
+      data's owner, and honoring it would make responses non-deterministic
+      per key (contract tests would depend on client headers). This mirrors
+      the app's own localization chain (`SetLocale`), minus the
+      browser-following fallback, which has no meaning for keyed clients.
 
     ## Audit logging
 
     Prospera audits API activity in two classes:
 
     * **user-attributable** — everything a key's owner caused: key use,
-      reads and writes, per-row batch outcomes. Logged as metadata only: key
-      id, user id, operation, resource ids, outcome, timestamp. Amounts,
-      notes, names, and other payload content are never logged.
-    * **operator-only** — administrative acts (key issuance/revocation, tier
-      changes, retention enforcement). No v1 endpoint performs these; the
-      class is reserved so future operator endpoints log consistently.
+      reads and writes, per-row batch outcomes, and key lifecycle events
+      (creation, revocation, expiration), which are recorded per key and
+      visible to the key's owner in their activity view — owner-visible
+      records, not operator-side acts. Logged as metadata only: key id,
+      owning user, method, route, resolved resource ids, response status
+      (with a documented failure-reason code for expired/revoked-key
+      refusals), source IP, timestamp. Amounts, notes, names, and other
+      payload content are never logged. Source IP is part of the record
+      because the privacy policy discloses API audit logging and must name
+      it (the docs phase updates the policy accordingly).
+    * **operator-only** — genuinely operator-side acts (tier grants,
+      retention enforcement) that v1 does not expose. No v1 endpoint performs
+      these; the class is reserved so future operator endpoints log
+      consistently.
 
     Audit records are retained for **12 months**, then purged.
 
@@ -271,6 +305,26 @@ info:
     matrix is read/write only), note-suggestion queries, budget create/delete,
     key management, webhooks, and pagination on collections other than
     schedules (which mirror the session API's paginated schedule listing).
+
+    ## Domain-service mapping (x-domain-service)
+
+    Every operation names the `Class::method` it routes through in the
+    current application — verified against the actual controllers and
+    services — in `x-domain-service`; `x-domain-notes` records composition
+    details (issue #148 requires the operation matrix to map every exposed
+    operation to the underlying domain service).
+
+    Codegen convention: the three detail reads that have no session endpoint
+    (`getLedger`, `getEnvelope`, `getTransaction`) carry
+    `x-domain-compose: true`. For those operations `x-domain-service` names
+    the source whose visibility query and serializer the hand-written body
+    reuses — it is not a method the generated controller may invoke directly
+    (`LedgerController::transactions`, for example, is a range-listing
+    method that requires `from_date`/`to_date`, which a single-row read does
+    not have). A generator must branch on the flag: `x-domain-compose: true`
+    means the body is a hand-written composition against the named source's
+    contracts; when the flag is absent, the operation delegates directly to
+    `x-domain-service`.
   x-v1-exclusions:
     - ledger create
     - ledger close
@@ -410,7 +464,8 @@ paths:
       x-scope: ledgers:read
       x-audit-class: user-attributable
       x-domain-service: 'App\Http\Controllers\LedgerController::apiIndex'
-      x-domain-notes: 'No session ledger-detail endpoint exists; the API composes the detail response from the same visibility query (the profile_id branch or Ledger::visibleTo) and the private serializeLedger that apiIndex uses, with the same permission resolution.'
+      x-domain-compose: true
+      x-domain-notes: 'Hand-written composition (x-domain-compose), not a delegation: no session ledger-detail endpoint exists, so the body reuses apiIndex source logic — the same visibility query (the profile_id branch or Ledger::visibleTo) and the private serializeLedger serializer — with the same permission resolution. A generated controller must not invoke apiIndex directly for this read.'
       parameters:
         - $ref: '#/components/parameters/LedgerId'
       responses:
@@ -448,10 +503,18 @@ paths:
         session API's ordering). The span is bounded to 366 days (inclusive);
         `to_date` must be on or after `from_date`.
 
-        Object operation on the route-bound ledger: an invisible ledger is
-        `404 resource_not_found` before any scope refusal. Rows on envelopes
-        the owner cannot view are masked (`amount`/`note` null, `masked`
-        true).
+        Nested collection — the only one in v1 (issue #148 §5 step 4), so
+        the collection rule applies with a parent resolution in between:
+        (1) the single mapped scope is checked first — a key without
+        `transactions:read` gets `403 scope_missing`, never an empty
+        collection; (2) with the scope present, the parent ledger is
+        resolved within the owner's permissions — an invisible ledger is
+        `404 resource_not_found`; (3) child results are then filtered by
+        owner visibility. Invisible children are absent from the list; in
+        this ledger model every envelope of a visible ledger is at least
+        metadata-visible, so step 3 resolves to masking: rows on envelopes
+        the owner cannot view come back with `amount`/`note` null and
+        `masked` true (docs/envelope.md).
 
         This read is a currency-revision snapshot (mirroring the session
         API): send `X-Prospera-Currency-Revision` while the ledger's profile
@@ -632,11 +695,18 @@ paths:
         with `amount`/`note` null and `masked` true. Object operation:
         invisible transaction → `404 resource_not_found`; visible without
         `transactions:read` → `403 scope_missing`.
+
+        Unlike the range listing, this read takes no currency-revision
+        snapshot: a single-row read cannot seed a derived write, and every
+        money write carries its own `428` preconditions, so
+        `X-Prospera-Currency-Revision` would be dead weight here — a
+        deliberate asymmetry, not an oversight.
       operationId: getTransaction
       x-scope: transactions:read
       x-audit-class: user-attributable
       x-domain-service: 'App\Http\Controllers\LedgerController::transactions'
-      x-domain-notes: 'No session transaction-detail endpoint exists; the API composes the detail response from the same visibility-scoped report (transactionReport) and the private serializeTransaction that the listing uses.'
+      x-domain-compose: true
+      x-domain-notes: 'Hand-written composition (x-domain-compose), not a delegation: no session transaction-detail endpoint exists, so the body reuses the transactions() source logic — the same visibility-scoped report (transactionReport) and the private serializeTransaction serializer. transactions() is a range-listing method requiring from_date/to_date; a generated controller must not bind it directly for this single-row read.'
       parameters:
         - $ref: '#/components/parameters/TransactionId'
       responses:
@@ -816,6 +886,7 @@ paths:
       x-scope: envelopes:read
       x-audit-class: user-attributable
       x-domain-service: 'App\Http\Controllers\EnvelopeController::apiIndex'
+      x-domain-notes: 'The session apiIndex() also runs DashboardViewIdentity::check() (App\Support\DashboardViewIdentity) — a session-tab guard keyed on the X-Prospera-Dashboard-User header that 401s on mismatch. Generated API controllers must strip it: it is a session concern, and bearer clients never send the header nor encounter the guard.'
       responses:
         '200':
           description: The visible envelopes.
@@ -854,7 +925,8 @@ paths:
       x-scope: envelopes:read
       x-audit-class: user-attributable
       x-domain-service: 'App\Http\Controllers\EnvelopeController::apiIndex'
-      x-domain-notes: 'No session envelope-detail endpoint exists; the API composes the detail response from the same visibility query (visibleEnvelopes) and the private serializeEnvelope that the listing uses, with the same effective-permission resolution.'
+      x-domain-compose: true
+      x-domain-notes: 'Hand-written composition (x-domain-compose), not a delegation: no session envelope-detail endpoint exists, so the body reuses apiIndex source logic — the same visibility query (visibleEnvelopes) and the private serializeEnvelope serializer — with the same effective-permission resolution. The session method also runs DashboardViewIdentity::check() (App\Support\DashboardViewIdentity), a session-tab guard keyed on the X-Prospera-Dashboard-User header that 401s on mismatch; generated API controllers must strip it — a session concern that bearer clients never send and never encounter.'
       parameters:
         - $ref: '#/components/parameters/EnvelopeId'
       responses:
@@ -946,8 +1018,9 @@ paths:
         reminders — they never record transactions; the owner records each
         payment manually (docs/scheduled-transactions.md).
 
-        Owner-only (see the listing). `amount` is the positive **minor-unit**
-        magnitude (0..99999999999); the server signs it from the envelope
+        Owner-only (see the listing). `amount` is the non-negative
+        **minor-unit** magnitude (0..99999999999); the server signs it from
+        the envelope
         direction (expenses negative). Passing `profile` stores a
         profile-scoped amount instead of the template amount and requires the
         `X-Prospera-Currency-Revision` header while that profile's
@@ -1915,7 +1988,12 @@ components:
           description: Null when the account was deleted (the id is nulled on delete).
         name:
           type: string
-          description: The user's name, or the localized placeholder "Former member" when the account is gone.
+          description: |-
+            The user's name, or the localized placeholder "Former member"
+            when the account is gone. Localized strings render in the key
+            owner's preferred locale (users.locale), falling back to the
+            app's default locale when unset — never the caller's
+            Accept-Language, so responses are deterministic per key.
 
     Transaction:
       type: object
@@ -2179,6 +2257,7 @@ components:
           description: Inclusive last eligible date, on or after `start_date`.
         weekdays:
           type: array
+          uniqueItems: true
           description: ISO weekdays (Monday = 1 … Sunday = 7), sorted; weekly/biweekly schedules only.
           items:
             type: integer
@@ -2251,7 +2330,8 @@ components:
     ScheduleCreate:
       type: object
       description: |-
-        Creation payload. `amount` is the positive minor-unit magnitude; the
+        Creation payload. `amount` is the non-negative minor-unit magnitude;
+        the
         server signs it from the envelope direction. Period-conditional rules
         (weekdays/day_of_month/month requirements, end_date ordering,
         reminder bounds) are described on the operation and validated after
@@ -2263,7 +2343,7 @@ components:
           type: integer
           minimum: 0
           maximum: 99999999999
-          description: Positive minor-unit magnitude (same ceiling as transaction amounts in minor units).
+          description: Non-negative minor-unit magnitude (same ceiling as transaction amounts in minor units).
         period:
           $ref: '#/components/schemas/SchedulePeriod'
         start_date:
@@ -2274,6 +2354,7 @@ components:
           format: date
         weekdays:
           type: array
+          uniqueItems: true
           maxItems: 7
           description: Required (min 1) for weekly/biweekly; must be empty for other periods.
           items:
@@ -2325,6 +2406,7 @@ components:
           format: date
         weekdays:
           type: array
+          uniqueItems: true
           maxItems: 7
           items:
             type: integer
