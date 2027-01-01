@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { useCurrentUrl } from '@/composables/useCurrentUrl';
 import { toUrl } from '@/lib/utils';
+import { edit as editApiKeys } from '@/routes/api-keys';
 import { edit as editAppearance } from '@/routes/appearance';
 import { edit as editNotifications } from '@/routes/notifications';
 import { edit as editProfile } from '@/routes/profile';
@@ -32,6 +33,10 @@ const sidebarNavItems = computed<NavItem[]>(() => [
     {
         title: t('settings.nav.security'),
         href: editSecurity(),
+    },
+    {
+        title: t('settings.nav.apiKeys'),
+        href: editApiKeys(),
     },
     {
         title: t('settings.nav.appearance'),

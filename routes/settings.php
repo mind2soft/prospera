@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Settings\ApiKeyController;
 use App\Http\Controllers\Settings\NotificationSettingsController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
@@ -17,6 +18,16 @@ Route::middleware(['auth'])->group(function () {
     // Unverified accounts may delete themselves too (a mistyped email, an
     // unwanted invite registration).
     Route::delete('settings/account', [ProfileController::class, 'destroy'])->name('profile.destroy');
+});
+
+// API key management (issue #148): session-authenticated and email-verified,
+// but deliberately outside the profile gate — managing keys never needs a
+// financial profile. The endpoints refuse free-tier accounts themselves
+// (the api.access entitlement); the page renders tier messaging instead.
+Route::middleware(['auth', 'verified'])->group(function () {
+    Route::get('settings/api-keys', [ApiKeyController::class, 'edit'])->name('api-keys.edit');
+    Route::post('settings/api-keys', [ApiKeyController::class, 'store'])->name('api-keys.store');
+    Route::delete('settings/api-keys/{apiKey}', [ApiKeyController::class, 'destroy'])->name('api-keys.destroy');
 });
 
 Route::middleware(['auth', 'verified', EnsureAccountHasProfile::class])->group(function () {
