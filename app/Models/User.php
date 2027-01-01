@@ -135,6 +135,18 @@ class User extends Authenticatable implements HasLocalePreference, MustVerifyEma
     }
 
     /**
+     * The user's personal API keys (issue #148). A key acts as its owner
+     * and never exceeds the owner's permissions; rows follow the user on
+     * deletion.
+     *
+     * @return HasMany<ApiKey, $this>
+     */
+    public function apiKeys(): HasMany
+    {
+        return $this->hasMany(ApiKey::class);
+    }
+
+    /**
      * Whether this user currently holds the given entitlement (issue #148).
      *
      * The gate keys off the config/tiers.php catalog — no parallel list: an
