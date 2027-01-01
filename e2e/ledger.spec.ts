@@ -411,7 +411,9 @@ test('ledger page audit', async ({ page }) => {
     await page.getByLabel('Starting balance').fill('2500');
     await page.getByRole('button', { name: 'Create ledger' }).click();
     await expect(page.getByText('Ledger created.')).toBeVisible();
-    await expect(page.getByTestId('selected-ledger')).toContainText('2026');
+    await expect(page.getByTestId('selected-ledger')).toContainText(
+        String(currentYear),
+    );
     await expect(page.getByText('New transaction')).toBeVisible();
     await page.screenshot({
         path: SHOT('09-recreated-ledger'),
